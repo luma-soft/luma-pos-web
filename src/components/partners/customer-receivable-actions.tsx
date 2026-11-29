@@ -2,6 +2,7 @@
 
 import { useImperativeHandle, useMemo, useState, useTransition, type Ref } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
 import { collectCustomerReceivable, createCustomerReceivableEntry } from "@/lib/actions/receivables";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -158,6 +159,7 @@ function QrCreateDialog({ invoices, error, onCreate, onClose }: { invoices: Invo
 
 function CollectDialog({ customerId, overview, error, onError, onClose }: { customerId: string; overview: Overview | null; error: string; onError: (value: string) => void; onClose: () => void }) {
   const t = useTranslations();
+  const router = useRouter();
   const phone = usePhoneLayout();
   const [amount, setAmount] = useState(0);
   const [method, setMethod] = useState<"cash" | "bank_transfer">("cash");
@@ -179,6 +181,8 @@ function CollectDialog({ customerId, overview, error, onError, onClose }: { cust
       const result = await collectCustomerReceivable({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), clientRequestId });
       if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể ghi nhận phiếu thu.");
       onClose();
+      // The backend action does not revalidate; reload the ledger and balance.
+      router.refresh();
     });
   }
   if (phone) {
@@ -224,6 +228,7 @@ function CollectDialog({ customerId, overview, error, onError, onClose }: { cust
 
 function EntryDialog({ customerId, currentDebt, mode, error, onError, onClose }: { customerId: string; currentDebt: number; mode: "adjust" | "discount"; error: string; onError: (value: string) => void; onClose: () => void }) {
   const t = useTranslations();
+  const router = useRouter();
   const phone = usePhoneLayout();
   const [amount, setAmount] = useState<number | null>(null); const [reason, setReason] = useState(""); const [pending, startTransition] = useTransition();
   const [occurredAt, setOccurredAt] = useState(() => localDateTimeValue(new Date()));
@@ -233,7 +238,7 @@ function EntryDialog({ customerId, currentDebt, mode, error, onError, onClose }:
   const reasonRequired = mode === "discount";
   const reasonMissing = reasonRequired && !reason.trim();
   const valid = Boolean(occurredAt) && amount != null && !(mode === "adjust" ? amount === currentDebt : signedAmount === 0) && !reasonMissing && !pending;
-  function submit() { if (!valid || amount == null || !occurredAt) return; startTransition(async () => { const result = await createCustomerReceivableEntry({ customerId, ...(mode === "adjust" ? { targetDebt: amount } : { amount: signedAmount }), type, reason: reason.trim(), occurredAt: new Date(occurredAt).toISOString(), clientRequestId }); if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể tạo chứng từ."); onClose(); }); }
+  function submit() { if (!valid || amount == null || !occurredAt) return; startTransition(async () => { const result = await createCustomerReceivableEntry({ customerId, ...(mode === "adjust" ? { targetDebt: amount } : { amount: signedAmount }), type, reason: reason.trim(), occurredAt: new Date(occurredAt).toISOString(), clientRequestId }); if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể tạo chứng từ."); onClose(); router.refresh(); }); }
   if (phone) {
     const title = mode === "discount" ? "Chiết khấu thanh toán" : "Điều chỉnh công nợ";
     return <DebtSheet title={title} confirmLabel={mode === "discount" ? "Xác nhận" : "Lưu"} confirmDisabled={!valid} pending={pending} onConfirm={submit} onClose={onClose}>
