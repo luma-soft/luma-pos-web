@@ -8,24 +8,28 @@ import { useModalLayer } from "@/components/ui/use-modal-layer";
 export function PartnerDebtDialog({
   title,
   children,
+  footer,
   onClose,
 }: {
   title: string;
   children: ReactNode;
+  /** Pinned below the scrollable body; when set, header and footer stay fixed. */
+  footer?: ReactNode;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLElement>(null);
   useModalLayer({ onEscape: onClose, elementRef: dialogRef });
   return (
     <div className="fixed inset-0 z-[130] flex items-end justify-center bg-slate-950/40 p-3 sm:items-center" onMouseDown={onClose}>
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className="max-h-[92vh] w-full max-w-xl overflow-auto rounded-card bg-surface p-5 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-card bg-surface shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-4 pt-5">
           <h2 className="text-lg font-bold">{title}</h2>
           <button type="button" aria-label="Đóng" onClick={onClose} className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-surface-2 lg:min-h-9 lg:min-w-9">
             <X className="h-4 w-4" />
           </button>
         </div>
-        {children}
+        <div className={cn("flex min-h-0 flex-auto flex-col overflow-auto px-5", footer ? "pb-4" : "pb-5")}>{children}</div>
+        {footer && <div className="shrink-0 space-y-3 px-5 pb-5">{footer}</div>}
       </section>
     </div>
   );

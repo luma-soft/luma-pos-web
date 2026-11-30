@@ -181,8 +181,16 @@ function SupplierPaymentDialog({
   }
 
   return (
-    <PartnerDebtDialog title="Thanh toán nhà cung cấp" onClose={onClose}>
-      <div className="space-y-4">
+    <PartnerDebtDialog
+      title="Thanh toán nhà cung cấp"
+      onClose={onClose}
+      footer={<>
+        <p className={cn("text-xs", valid ? "text-slate-500" : "text-er")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Chưa phân bổ: ${formatCurrency(amount - allocationTotal)}` : ""}{valid ? "" : " — không được vượt số tiền thanh toán."}</p>
+        {error && <p className="text-sm text-er">{error}</p>}
+        <DebtDialogFooter onCancel={onClose} onConfirm={submit} confirmLabel={pending ? "Đang ghi nhận..." : "Xác nhận thanh toán"} disabled={!valid || pending} />
+      </>}
+    >
+      <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
         <DebtBalanceSummary value={overview.currentDebt} tone="warning" />
         <label className="block text-sm font-medium">
           Thời gian
@@ -226,9 +234,9 @@ function SupplierPaymentDialog({
             )}
           </div>
         )}
-        <div>
-          <div className="mb-1.5 text-sm font-medium">Phân bổ phiếu nhập</div>
-          <div className="max-h-56 space-y-2 overflow-auto rounded-lg border border-border p-2">
+        <div className="flex min-h-0 flex-col !shrink">
+          <div className="mb-1.5 shrink-0 text-sm font-medium">Phân bổ phiếu nhập</div>
+          <div className="min-h-28 space-y-2 overflow-auto rounded-lg border border-border p-2">
             {overview.invoices.length === 0 ? (
               <p className="p-2 text-sm text-slate-500">Không có phiếu nhập còn nợ; khoản thanh toán sẽ được ghi nhận chưa phân bổ.</p>
             ) : overview.invoices.map((invoice, index) => (
@@ -245,9 +253,6 @@ function SupplierPaymentDialog({
             ))}
           </div>
         </div>
-        <p className={cn("text-xs", valid ? "text-slate-500" : "text-er")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Chưa phân bổ: ${formatCurrency(amount - allocationTotal)}` : ""}{valid ? "" : " — không được vượt số tiền thanh toán."}</p>
-        {error && <p className="text-sm text-er">{error}</p>}
-        <DebtDialogFooter onCancel={onClose} onConfirm={submit} confirmLabel={pending ? "Đang ghi nhận..." : "Xác nhận thanh toán"} disabled={!valid || pending} />
       </div>
     </PartnerDebtDialog>
   );
