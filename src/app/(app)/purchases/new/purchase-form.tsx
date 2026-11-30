@@ -47,6 +47,7 @@ import { setSelectedProductQuantity } from "@/components/product-search/product-
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
 import { ProductCreateMenu, type ProductKind } from "@/app/(app)/inventory/tabs/product-create-menu";
 import { SupplierCreateDialog } from "@/components/partners/supplier-create-dialog";
+import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 
 type PUnit = { unitName: string; multiplier: number };
 type Line = {
@@ -439,7 +440,7 @@ export function PurchaseForm({
   }
 
   const browseProducts = useMemo(
-    () => catalog.products.filter((product) => product.isStockManaged),
+    () => catalog.products.filter((product) => product.isStockManaged && isCatalogProductSellable(product)),
     [catalog.products],
   );
   const browseSearchResults = useMemo(

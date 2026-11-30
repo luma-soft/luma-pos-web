@@ -15,7 +15,8 @@ import type { TableCartItem, CartModifier } from "@/lib/schemas/table";
 import type { ModifierGroup } from "@/lib/data/modifiers";
 import type { PosProduct } from "@/lib/data/pos";
 import { useProductCatalog } from "@/components/product-catalog-provider";
-import { catalogItemToPosProduct } from "@/lib/pos/product-catalog-adapter";
+import {
+  isCatalogProductSellable, catalogItemToPosProduct } from "@/lib/pos/product-catalog-adapter";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { SplitGuestRow } from "./split-guest-row";
 import { ProductSearchPicker } from "@/components/product-search/product-search-picker";
@@ -86,7 +87,7 @@ export function TableOrder({
     return totals;
   }, [catalog.products]);
   const browseProducts = useMemo(
-    () => catalog.products.map((product) => catalogItemToPosProduct(product, catalog.products, defaultWarehouseId)),
+    () => catalog.products.filter(isCatalogProductSellable).map((product) => catalogItemToPosProduct(product, catalog.products, defaultWarehouseId)),
     [catalog.products, defaultWarehouseId],
   );
   const browseSearchResults = useMemo(

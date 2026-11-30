@@ -45,7 +45,7 @@ export function PricingCatalogContent({
 
   const matchingProducts = useMemo(() => {
     const searchRows = query
-      ? catalog.search(query, { limit: catalog.products.length, sort })
+      ? catalog.search(query, { limit: catalog.products.length, sort, includeInactive: true })
       : catalog.products;
     const lifecycle = searchParams.lifecycle
       || (searchParams.status === "inactive" ? "paused" : searchParams.status)

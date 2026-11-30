@@ -39,6 +39,7 @@ import { ProductSearchResultLayout, ProductSearchStockLabel, productSearchMetaCl
 import { ProductSearchThumbnail } from "@/components/product-search/product-search-thumbnail";
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
+import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 
 type Line = {
   key: string;
@@ -127,7 +128,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   );
   const browseProducts = useMemo(
     () => catalog.products.filter((product) =>
-      product.isStockManaged && (!linkedProductIds || linkedProductIds.has(product.id))),
+      product.isStockManaged && isCatalogProductSellable(product) && (!linkedProductIds || linkedProductIds.has(product.id))),
     [catalog.products, linkedProductIds],
   );
   const browseSearchResults = useMemo(

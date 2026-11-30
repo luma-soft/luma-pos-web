@@ -3177,6 +3177,14 @@ export function PosClient({
             selectedUnitName: l.unitName,
             unavailableLabel: t("products.units.stoppedSale"),
           });
+          // Like KiotViet: show the line discount under the unit price, as the
+          // percentage or the per-unit amount the cashier entered.
+          const lineDiscountPerUnit = Math.max(0, l.unitPrice - eff.price);
+          const lineDiscountLabel = lineDiscountPerUnit <= 0
+            ? null
+            : l.lineDiscountMode === "pct" && (l.lineDiscountValue ?? 0) > 0
+              ? `− ${formatNumber(Math.round(Math.min(100, l.lineDiscountValue ?? 0) * 100) / 100)}%`
+              : `− ${formatNumber(Math.round(lineDiscountPerUnit))}`;
           const linePriceBookName = l.isQuickLine || l.priceBook === undefined
             ? null
             : data.priceBooks.find((book) => (book.isDefault ? "" : book.id) === l.priceBook)?.name ?? "Giá Chung";
@@ -3313,12 +3321,6 @@ export function PosClient({
                       {productDisplayName(l.product)}
                     </Link>
                   )}
-                  {eff.pct > 0 && (
-                    <span className={cn(
-                      "shrink-0 text-xs font-bold rounded px-1",
-                      l.manualPrice ? "text-primary-600 bg-primary-50 dark:bg-primary-950/40" : "text-amber-600 bg-amber-50 dark:bg-amber-950/30"
-                    )}>{eff.pct}</span>
-                  )}
                   {m2 > 0 && <span className="shrink-0 text-xs text-primary-600">≈{m2.toFixed(1)}m²</span>}
                 </div>
                 {unitOptions.length > 0 && (
@@ -3365,9 +3367,16 @@ export function PosClient({
                   >
                     {formatCurrency(eff.price)}
                   </button>
-                  {linePriceBookName && (
-                    <span className="absolute right-0 top-7 rounded bg-sky-50 px-1.5 py-0 text-[11px] font-semibold leading-4 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
-                      {linePriceBookName}
+                  {(lineDiscountLabel || linePriceBookName) && (
+                    <span className="absolute right-0 top-7 flex flex-col items-end gap-0.5">
+                      {lineDiscountLabel && (
+                        <span className="text-xs font-medium leading-4 tabular-nums text-er">{lineDiscountLabel}</span>
+                      )}
+                      {linePriceBookName && (
+                        <span className="rounded bg-sky-50 px-1.5 py-0 text-[11px] font-semibold leading-4 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                          {linePriceBookName}
+                        </span>
+                      )}
                     </span>
                   )}
                 </div>

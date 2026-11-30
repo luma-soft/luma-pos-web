@@ -35,6 +35,7 @@ import { ProductSearchResultLayout, ProductSearchStockLabel, productSearchMetaCl
 import { ProductSearchThumbnail } from "@/components/product-search/product-search-thumbnail";
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
+import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 
 const DEPARTMENTS = [
   "kitchen", "office", "marketing", "management", "security", "maintenance",
@@ -89,7 +90,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
   }, [catalog.products, warehouse]);
 
   const browseProducts = useMemo(
-    () => catalog.products.filter((product) => product.isStockManaged),
+    () => catalog.products.filter((product) => product.isStockManaged && isCatalogProductSellable(product)),
     [catalog.products],
   );
   const browseSearchResults = useMemo(

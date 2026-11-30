@@ -35,10 +35,13 @@ import {
   writeProductSortPreferenceCookie,
   type ProductSort,
 } from "@/lib/product-sort-policy";
+import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { createRefreshQueue } from "@/lib/sync/refresh-queue";
 
 type ProductCatalogStatus = "loading" | "cached" | "synced" | "unavailable";
 type ProductCatalogSyncValue = Awaited<ReturnType<typeof syncProductCatalog>>;
+
+export type CatalogSearchOptions = ProductCatalogSearchOptions & { includeInactive?: boolean };
 
 type ProductCatalogContextValue = {
   snapshot: ProductCatalogSnapshot | null;
@@ -47,7 +50,11 @@ type ProductCatalogContextValue = {
   defaultSort: ProductSort;
   setDefaultSort: (sort: ProductSort) => void;
   refresh: () => Promise<void>;
-  search: (query: string, options?: ProductCatalogSearchOptions) => ProductCatalogItem[];
+  /**
+   * Inactive (ngừng kinh doanh/đã xóa) products stay in the snapshot for the
+   * Inventory list, but search results exclude them unless asked.
+   */
+  search: (query: string, options?: CatalogSearchOptions) => ProductCatalogItem[];
 };
 
 const ProductCatalogContext = createContext<ProductCatalogContextValue | null>(null);
@@ -457,10 +464,16 @@ export function ProductCatalogProvider({
 
   const search = useCallback((
     query: string,
-    options?: ProductCatalogSearchOptions,
+    { includeInactive = false, ...options }: CatalogSearchOptions = {},
   ) => {
     const startedAt = performance.now();
-    const rows = searchProductCatalog(snapshot?.products ?? [], query, { ...options, sort: options?.sort ?? defaultSort });
+    const all = snapshot?.products ?? [];
+    const limit = options.limit ?? 20;
+    const rows = includeInactive
+      ? searchProductCatalog(all, query, { ...options, sort: options.sort ?? defaultSort })
+      : searchProductCatalog(all, query, { ...options, limit: all.length, sort: options.sort ?? defaultSort })
+        .filter(isCatalogProductSellable)
+        .slice(0, limit);
     if (process.env.NODE_ENV !== "production") {
       console.debug("[product-catalog] search", {
         latencyMs: Math.round(performance.now() - startedAt),
