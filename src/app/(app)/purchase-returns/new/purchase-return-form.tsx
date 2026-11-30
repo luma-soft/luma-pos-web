@@ -116,6 +116,16 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
     () => initialPurchase ? new Set(initialPurchase.items.map((item) => item.productId)) : null,
     [initialPurchase],
   );
+  // Saved lines carry the bare product name; show the catalog name with its
+  // attributes (e.g. "Chếch PPR · 32") like the rest of the app.
+  const catalogProductsById = useMemo(
+    () => new Map(catalog.products.map((product) => [product.id, product] as const)),
+    [catalog.products],
+  );
+  const lineName = (line: Line) => {
+    const product = catalogProductsById.get(line.productId);
+    return product ? productDisplayName(product) : line.name;
+  };
   const remainingBySourceLine = useMemo(
     () => new Map(initialPurchase?.items.map((item) =>
       [item.id, Number(item.remainingReturnBaseQuantity)] as const) ?? []),
@@ -455,7 +465,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                     return (
                       <MobileFormLineCard
                         key={line.key}
-                        title={line.name}
+                        title={lineName(line)}
                         subtitle={line.sku}
                         amount={formatCurrency(line.quantity * line.returnUnitCost)}
                         actions={(
@@ -483,9 +493,9 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                               value={line.quantity}
                               onChange={(quantity) => patch(line.key, { quantity })}
                               touchTargets
-                              decrementLabel={t("common.decreaseProductQuantity", { product: line.name })}
-                              inputLabel={t("common.productQuantity", { product: line.name })}
-                              incrementLabel={t("common.increaseProductQuantity", { product: line.name })}
+                              decrementLabel={t("common.decreaseProductQuantity", { product: lineName(line) })}
+                              inputLabel={t("common.productQuantity", { product: lineName(line) })}
+                              incrementLabel={t("common.increaseProductQuantity", { product: lineName(line) })}
                               className={cn("min-h-11", overStock && "border-er text-er")}
                               inputClassName={cn(overStock && "border-er text-er")}
                             />
@@ -546,7 +556,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                     <tr key={line.key}>
                       <td className="px-3 py-2 text-center text-slate-500">{index + 1}</td>
                                             <td className="px-3 py-2">
-                        <div className="truncate font-medium">{line.name}</div>
+                        <div className="truncate font-medium">{lineName(line)}</div>
                         <div className={cn("text-xs", overStock ? "text-er" : "text-slate-400")}>
                           {t(initialPurchase ? "purchaseReturns.remainingToReturn" : "purchaseReturns.availableStock", { stock: formatNumber(initialPurchase ? remainingFromSource(line) : availableStock(line)), unit: line.unitName })}
                         </div>
