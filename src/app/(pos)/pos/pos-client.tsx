@@ -4785,8 +4785,12 @@ function LinePriceEditor({
   );
   const editablePrice = line.freeRestore?.unitPrice ?? line.unitPrice;
   const editableDiscount = line.freeRestore?.lineDiscount ?? line.lineDiscount ?? 0;
-  const editableDiscountMode = line.freeRestore?.lineDiscountMode ?? line.lineDiscountMode ?? "vnd";
   const editableDiscountValue = line.freeRestore?.lineDiscountValue ?? line.lineDiscountValue ?? editableDiscount;
+  // A line without a discount opens in % mode; an existing discount keeps the
+  // unit it was entered in.
+  const editableDiscountMode: LineDiscountMode = editableDiscountValue > 0
+    ? line.freeRestore?.lineDiscountMode ?? line.lineDiscountMode ?? "vnd"
+    : "pct";
   const [editor, setEditor] = useState(() => {
     // Only a line switched to free carries freeRestore. A product whose price is
     // simply 0 must stay editable, so it does not open as "free" (which would
