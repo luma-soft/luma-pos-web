@@ -10,9 +10,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import { ChevronLeft, CircleX, Loader2, Search, X } from "lucide-react";
 import { selectAllInputOnClick } from "@/lib/input-selection";
+import { isPhoneLayout, keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
 import { controlHeightClassName } from "@/components/ui/button-variants";
 import {
@@ -246,12 +246,6 @@ export function ProductSearchPicker<T>({
     return fullScreen && window.matchMedia("(max-width: 1023px)").matches;
   }
 
-  // Phone layouts (full-screen or inline dropdown): picking a result also
-  // dismisses the keyboard; desktop keeps focus in the field for quick re-search.
-  function isPhoneLayout() {
-    return window.matchMedia("(max-width: 1023px)").matches;
-  }
-
   function keepSearchFocus() {
     if (document.activeElement !== inputRef.current) inputRef.current?.focus({ preventScroll: true });
   }
@@ -351,11 +345,7 @@ export function ProductSearchPicker<T>({
         ref={inputRef}
         type="text"
         role="combobox"
-        // Names, SKUs and barcodes: no autocorrect bubble or auto-capitalization.
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
+        {...searchFieldKeyboardProps}
         aria-label={inputAriaLabel ?? placeholder}
         aria-autocomplete="list"
         aria-expanded={open}
@@ -418,19 +408,14 @@ export function ProductSearchPicker<T>({
           ref={listRef}
           id={listboxId}
           role="listbox"
-          data-keyboard-managed=""
+          // Phones: tapping a row or "+" selects it and closes the keyboard in one
+          // tap (quantity fields keep it); dragging the results closes it too.
+          {...keyboardManagedListProps}
           aria-busy={showLoading}
           onFocus={() => {
             if (!isPhoneFullScreen()) return;
             // Keyboard already up (no resize follows): reveal the row right away.
             window.requestAnimationFrame(() => revealFocusedRow(listRef.current));
-          }}
-          onTouchMove={() => {
-            // Dragging the results dismisses the keyboard, like a native list.
-            // Taps never get here, so they still select in a single touch.
-            if (!isPhoneLayout()) return;
-            const field = document.activeElement;
-            if (field instanceof HTMLElement && field.matches("input,textarea")) field.blur();
           }}
           onScroll={(event) => {
             const target = event.currentTarget;
@@ -477,14 +462,6 @@ export function ProductSearchPicker<T>({
                       // a result does not steal focus from the search field.
                       if ((event.target as HTMLElement).closest("input,textarea,select")) return;
                       event.preventDefault();
-                    }}
-                    onClickCapture={(event) => {
-                      // Phones: only quantity fields bring up the keyboard. Rows and steppers
-                      // close it, committing a quantity still being typed before they act on it.
-                      // Not on mousedown: the keyboard resize would make Safari drop the click.
-                      if (!isPhoneLayout() || (event.target as HTMLElement).closest("input,textarea,select")) return;
-                      const field = document.activeElement;
-                      if (field instanceof HTMLElement) flushSync(() => field.blur());
                     }}
                     onClick={() => select(item)}
                     className={cn(active && "bg-surface-2", fullScreen && "max-lg:border-b max-lg:border-border max-lg:bg-transparent")}

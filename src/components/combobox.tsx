@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { positionFloatingMenu } from "@/lib/floating-menu-position";
+import { keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
 
 export interface ComboOption {
   value: string;
@@ -230,6 +231,7 @@ export function SearchableSelect({
             onChange={(e) => setQ(e.target.value)}
             onClick={selectAllInputOnClick}
             onKeyDown={onKeyDown}
+            {...searchFieldKeyboardProps}
             placeholder={placeholder ?? t("search")}
             leftIcon={<Search />}
             className="h-11 rounded-none border-0 bg-transparent focus:ring-0 focus:border-transparent"
@@ -238,6 +240,7 @@ export function SearchableSelect({
       )}
       <div
         ref={listRef}
+        {...keyboardManagedListProps}
         className="min-h-0 flex-1 overflow-auto py-1 max-h-[60dvh] lg:max-h-64"
         onKeyDown={onKeyDown}
         aria-busy={loading}

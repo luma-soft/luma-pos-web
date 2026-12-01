@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { FloatingMenuPortal } from "@/components/ui/floating-menu-portal";
 import { selectAllInputOnClick } from "@/lib/input-selection";
+import { isPhoneLayout, keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { isOrderDateRangeValid } from "@/lib/orders/filter-date-range";
 import { cn } from "@/lib/utils";
 import { usePhoneLayout } from "@/components/use-phone-layout";
@@ -151,7 +152,8 @@ export function LumaWebPicker({
     : options;
 
   useEffect(() => {
-    if (!open || !searchable) return;
+    // Phones open with the options visible; the keyboard waits for a tap on search.
+    if (!open || !searchable || isPhoneLayout()) return;
     const frame = window.requestAnimationFrame(() => {
       searchRef.current?.focus({ preventScroll: true });
     });
@@ -240,6 +242,7 @@ export function LumaWebPicker({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
+          {...keyboardManagedListProps}
           className={cn("rounded-xl border border-border bg-surface p-1.5 shadow-2xl", rowLabel && "max-lg:rounded-[14px]")}
         >
           {searchable && (
@@ -251,6 +254,7 @@ export function LumaWebPicker({
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   onClick={selectAllInputOnClick}
+                  {...searchFieldKeyboardProps}
                   placeholder={searchPlaceholder}
                   className="h-11 min-h-11 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-base outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 lg:h-10 lg:min-h-0 lg:text-sm"
                 />

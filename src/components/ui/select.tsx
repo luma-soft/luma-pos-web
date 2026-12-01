@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { selectAllInputOnClick } from "@/lib/input-selection";
+import { isPhoneLayout, keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
 import { normalizeSearch } from "@/lib/normalize";
 import type { TxValues } from "./_tx";
@@ -140,7 +141,8 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       // The first render has no positioned portal yet. Focus only after it mounts.
       if (!menuRef.current || initializedFocusRef.current) return;
       initializedFocusRef.current = true;
-      if (searchable && openingFocusRef.current === "search") {
+      // Phones open with the options visible; the keyboard waits for a tap on search.
+      if (searchable && openingFocusRef.current === "search" && !isPhoneLayout()) {
         searchRef.current?.focus();
         return;
       }
@@ -329,13 +331,13 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                     }}
                     placeholder={searchPlaceholder ?? t("common.search")}
                     aria-label={searchPlaceholder ?? t("common.search")}
-                    autoComplete="off"
+                    {...searchFieldKeyboardProps}
                     className="h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-base outline-none focus:border-primary-600 min-h-11 lg:min-h-0 lg:text-sm"
                   />
                 </div>
               </div>
             )}
-            <div id={listboxId} role="listbox" aria-labelledby={triggerId} className="min-h-0 overflow-auto py-1">
+            <div id={listboxId} role="listbox" aria-labelledby={triggerId} {...keyboardManagedListProps} className="min-h-0 overflow-auto py-1">
               {filteredOptions.length > 0 ? (
                 filteredOptions.map((option) => {
                   const active = option.value === currentValue;
