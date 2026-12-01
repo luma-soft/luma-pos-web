@@ -8,6 +8,7 @@ import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
 import { ConfirmDialogProvider } from "@/components/confirm-dialog-provider";
 import { DismissKeyboardOnOutsidePress } from "@/components/dismiss-keyboard-on-outside-press";
 import { DATA_TABLE_FILL_INIT } from "@/lib/data-table-fill";
+import { PREFERENCE_INIT } from "@/lib/theme/client-preference";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,9 +32,6 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-/** Chạy trước paint: mode "system" resolve theo OS để không bị flash. */
-const MODE_INIT = `(function(){try{var d=document.documentElement;if(d.dataset.mode==="system"){d.dataset.mode=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}}catch(e){}})()`;
-
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -54,7 +52,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        <Script id="mode-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: MODE_INIT }} />
+        <Script id="mode-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: PREFERENCE_INIT }} />
         <Script id="data-table-fill-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: DATA_TABLE_FILL_INIT }} />
         <ServiceWorkerRegister />
         <SafariChromeColorSync />

@@ -5,6 +5,7 @@ import { Routes } from "@/lib/routes";
 import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
 import { MobileTabBar } from "@/components/mobile-tabbar";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
@@ -41,6 +42,7 @@ export default async function PosLayout({ children }: { children: React.ReactNod
             <div className="h-dvh overflow-hidden bg-canvas pb-(--mobile-tabbar-space) lg:pb-0">
               {children}
               <MobileTabBar role={role} />
+              <PullToRefresh />
             </div>
           </ProductCatalogProvider>
         </AppDataSyncProvider>

@@ -29,6 +29,7 @@ import { MobileListSection, mobileListRowClass } from "@/components/mobile-ui";
 import { setUserLocale } from "@/i18n/locale";
 import type { Locale } from "@/i18n/config";
 import { MODE_COOKIE, THEME_COOKIE, themeMeta, themes, type Theme } from "@/lib/theme/config";
+import { persistAppearancePreference } from "@/lib/theme/client-preference";
 import { Routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -126,10 +127,6 @@ function subscribeRoot(onChange: () => void) {
   return () => observer.disconnect();
 }
 
-function persistCookie(name: string, value: string) {
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
-}
-
 /**
  * Settings root on phones (NativeSettingsView): store, device, quote, product
  * browsing and app groups with the iOS rows, plus the web-only sections at the end.
@@ -156,11 +153,11 @@ export function SettingsMobileRoot({
   const setDark = (dark: boolean) => {
     const next = dark ? "dark" : "light";
     document.documentElement.setAttribute("data-mode", next);
-    persistCookie(MODE_COOKIE, next);
+    persistAppearancePreference(MODE_COOKIE, next);
   };
   const setTheme = (next: Theme) => {
     document.documentElement.setAttribute("data-theme", next);
-    persistCookie(THEME_COOKIE, next);
+    persistAppearancePreference(THEME_COOKIE, next);
     setSheet(null);
   };
   const setLanguage = (next: Locale) => {

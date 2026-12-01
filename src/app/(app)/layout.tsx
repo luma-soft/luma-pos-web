@@ -8,6 +8,7 @@ import { ModeSwitcher } from "@/components/mode-switcher";
 import { AppNav } from "@/components/app-nav";
 import { MobileNavBackdrop } from "@/components/mobile-nav";
 import { MobileTabBar } from "@/components/mobile-tabbar";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { AiAssistantLauncher } from "@/components/ai-assistant-launcher";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
 import { Text } from "@/components/ui/text";
@@ -91,6 +92,7 @@ export default async function AppLayout({
       <main className="min-w-0 flex-1 overflow-x-hidden max-lg:overflow-x-clip">
         <div className="pb-(--mobile-tabbar-space) lg:pb-0">{children}</div>
         <MobileTabBar role={role} />
+        <PullToRefresh />
         {context.features.ai_assistant && store.prefs.ai.openaiApiKeySet && store.prefs.ai.showFloatingLauncher && <AiAssistantLauncher />}
       </main>
       {orderModal}

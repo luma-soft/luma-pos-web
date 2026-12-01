@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Sun, Moon, Monitor } from "lucide-react";
 import { MODE_COOKIE, modes, type Mode } from "@/lib/theme/config";
+import { persistAppearancePreference } from "@/lib/theme/client-preference";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -12,10 +13,6 @@ const ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
 /** DOM mutation tách ra module-scope cho react-compiler. */
 function applyDomMode(resolved: "light" | "dark") {
   document.documentElement.setAttribute("data-mode", resolved);
-}
-
-function persistModeCookie(mode: Mode) {
-  document.cookie = `${MODE_COOKIE}=${encodeURIComponent(mode)}; path=/; max-age=31536000; samesite=lax`;
 }
 
 export function ModeSwitcher({ current }: { current: Mode }) {
@@ -29,7 +26,7 @@ export function ModeSwitcher({ current }: { current: Mode }) {
       ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
       : m;
     applyDomMode(resolved);
-    persistModeCookie(m);
+    persistAppearancePreference(MODE_COOKIE, m);
   }
 
   return (

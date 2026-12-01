@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -39,6 +40,37 @@ const TAB_ROOT_ROUTES: readonly string[] = [
 ];
 
 /**
+ * Native tab roots keep their scroll position while another tab is shown, and
+ * tapping the selected tab scrolls its root back to the top. Module scope so
+ * positions survive the (app) ↔ (pos) layout switch.
+ */
+const tabScrollPositions = new Map<string, number>();
+let pendingScrollRestore: string | null = null;
+let restoreFrame = 0;
+
+/** Not tied to a component: the tab bar remounts when the layout group changes. */
+function restoreTabScroll(path: string) {
+  cancelAnimationFrame(restoreFrame);
+  const target = tabScrollPositions.get(path) ?? 0;
+  const startedAt = performance.now();
+  const attempt = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo({ top: Math.min(target, Math.max(0, max)), behavior: "instant" });
+    // Client lists may grow a few frames after the cached screen appears.
+    if (window.scrollY < target - 1 && performance.now() - startedAt < 1500) restoreFrame = requestAnimationFrame(attempt);
+  };
+  attempt();
+}
+
+function useTabScrollRestore(pathname: string) {
+  useEffect(() => {
+    if (pendingScrollRestore !== pathname) return;
+    pendingScrollRestore = null;
+    restoreTabScroll(pathname);
+  }, [pathname]);
+}
+
+/**
  * Floating capsule tab bar matching the native iOS 26 tab bar: translucent
  * material, a highlighted pill behind the selected tab, accent-tinted selection
  * and primary-label inactive items.
@@ -49,7 +81,9 @@ export function MobileTabBar({ role }: { role: Role }) {
   const isTechnician = role === "technician";
   const matches = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
   const hideRequested = useMobileTabBarHideRequested();
-  const hidden = hideRequested || !TAB_ROOT_ROUTES.includes(pathname);
+  const isTabRoot = TAB_ROOT_ROUTES.includes(pathname);
+  const hidden = hideRequested || !isTabRoot;
+  useTabScrollRestore(pathname);
 
   const sectionActive: Record<Tab["id"], boolean> = {
     overview: matches(Routes.Dashboard),
@@ -89,6 +123,17 @@ export function MobileTabBar({ role }: { role: Role }) {
             <Link
               key={tab.id}
               href={tab.href}
+              scroll={false}
+              onClick={(event) => {
+                if (pathname === tab.href) {
+                  event.preventDefault();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  return;
+                }
+                // Saved on leave: the next screen's height clamps scrollY before effects run.
+                if (isTabRoot) tabScrollPositions.set(pathname, window.scrollY);
+                pendingScrollRestore = tab.href;
+              }}
               aria-current={active ? "page" : undefined}
               data-button-radius="pill"
               className={cn(

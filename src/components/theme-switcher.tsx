@@ -2,13 +2,10 @@
 
 import { Palette, Check } from "lucide-react";
 import { THEME_COOKIE, themes, themeMeta, type Theme } from "@/lib/theme/config";
+import { persistAppearancePreference } from "@/lib/theme/client-preference";
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-
-function persistThemeCookie(theme: Theme) {
-  document.cookie = `${THEME_COOKIE}=${encodeURIComponent(theme)}; path=/; max-age=31536000; samesite=lax`;
-}
 
 export function ThemeSwitcher({ current }: { current: Theme }) {
   const [open, setOpen] = useState(false);
@@ -26,7 +23,7 @@ export function ThemeSwitcher({ current }: { current: Theme }) {
   function pick(t: Theme) {
     setActive(t);
     document.documentElement.setAttribute("data-theme", t);
-    persistThemeCookie(t);
+    persistAppearancePreference(THEME_COOKIE, t);
     setOpen(false);
   }
 

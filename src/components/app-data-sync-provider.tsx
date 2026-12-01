@@ -1,12 +1,23 @@
 "use client";
 
-import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { shouldRefreshDeferredAppPath } from "@/lib/sync/deferred-app-route-refresh";
 import { rememberListLocation } from "@/lib/list-return-navigation";
 
 const AppDataRevisionContext = createContext<string | null>(null);
 const RefreshOnReturnContext = createContext<((path: string) => void) | null>(null);
+const RefreshNowContext = createContext<{ refresh: () => void; refreshing: boolean } | null>(null);
+
+/**
+ * The client router cache keeps visited screens (next.config staleTimes), so
+ * switching tabs shows the previous screen at once, like native tab roots.
+ * A screen older than this is then revalidated silently in the background
+ * instead of being replaced by a loading skeleton.
+ */
+const BACKGROUND_REVALIDATE_AFTER_MS = 30_000;
+/** Module scope: survives the (app) ↔ (pos) layout switch. */
+const routeFetchedAt = new Map<string, number>();
 
 /** A new server render invalidates client-owned read models, not edit drafts. */
 export function AppDataSyncProvider({
@@ -25,6 +36,7 @@ export function AppDataSyncProvider({
   const previousRouteKeyRef = useRef(routeKey);
   const pendingRefreshPathsRef = useRef<Set<string>>(new Set());
   const [localRevision, setLocalRevision] = useState(0);
+  const [refreshing, startRefresh] = useTransition();
   const currentRevision = localRevision ? `${revision}:${localRevision}` : revision;
 
   const scheduleRefreshOnReturn = useCallback((path: string) => {
@@ -34,6 +46,37 @@ export function AppDataSyncProvider({
   useEffect(() => {
     rememberListLocation(pathname, query);
   }, [pathname, query]);
+
+  const refresh = useCallback(() => {
+    routeFetchedAt.set(routeKey, Date.now());
+    startRefresh(() => {
+      setLocalRevision((current) => current + 1);
+      router.refresh();
+    });
+  }, [routeKey, router]);
+
+  // Stale-while-revalidate for screens served from the router cache.
+  useEffect(() => {
+    const fetchedAt = routeFetchedAt.get(routeKey);
+    const now = Date.now();
+    if (fetchedAt === undefined) {
+      routeFetchedAt.set(routeKey, now);
+      return;
+    }
+    if (now - fetchedAt < BACKGROUND_REVALIDATE_AFTER_MS || hasProductModal) return;
+    routeFetchedAt.set(routeKey, now);
+    const frame = window.requestAnimationFrame(() => {
+      startTransition(() => {
+        setLocalRevision((current) => current + 1);
+        router.refresh();
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [hasProductModal, routeKey, router]);
+
+  useEffect(() => {
+    routeFetchedAt.set(previousRouteKeyRef.current, Date.now());
+  }, [revision]);
 
   useEffect(() => {
     const routeChanged = previousRouteKeyRef.current !== routeKey;
@@ -58,7 +101,9 @@ export function AppDataSyncProvider({
   return (
     <AppDataRevisionContext.Provider value={currentRevision}>
       <RefreshOnReturnContext.Provider value={scheduleRefreshOnReturn}>
-        {children}
+        <RefreshNowContext.Provider value={{ refresh, refreshing }}>
+          {children}
+        </RefreshNowContext.Provider>
       </RefreshOnReturnContext.Provider>
     </AppDataRevisionContext.Provider>
   );
@@ -72,4 +117,11 @@ export function useRefreshAppDataOnReturn() {
   const scheduleRefresh = useContext(RefreshOnReturnContext);
   if (!scheduleRefresh) throw new Error("useRefreshAppDataOnReturn must be used inside AppDataSyncProvider");
   return scheduleRefresh;
+}
+
+/** Pull-to-refresh: re-render the current screen from the server in place. */
+export function useAppDataRefresh() {
+  const value = useContext(RefreshNowContext);
+  if (!value) throw new Error("useAppDataRefresh must be used inside AppDataSyncProvider");
+  return value;
 }

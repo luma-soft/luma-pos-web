@@ -27,9 +27,10 @@ const nextConfig: NextConfig = {
   experimental: {
     // Uploads, exports and AI requests can take longer than the 30 s default.
     proxyTimeout: 10 * 60_000,
-    // Client Router Cache: giữ payload RSC của trang động 30s → đổi qua lại
-    // giữa Sản phẩm/Thiết lập giá/Tồn kho trong 30s không query lại DB.
-    staleTimes: { dynamic: 30, static: 180 },
+    // Client Router Cache: giữ payload RSC của trang động 5 phút → chuyển tab
+    // hiện ngay màn cũ như app iOS; AppDataSyncProvider làm mới ngầm màn đã
+    // cũ hơn 30s (không hiện skeleton). Server action revalidate vẫn xoá cache.
+    staleTimes: { dynamic: 300, static: 300 },
   },
   async headers() {
     return [
