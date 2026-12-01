@@ -25,10 +25,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Initial value (grouped background) for the launch screen; SafariChromeColorSync
   // then follows the visible top surface of each page at runtime.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2F2F7" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-  ],
+  // Light is the default mode, whatever the OS appearance.
+  themeColor: "#F2F2F7",
   viewportFit: "cover",
 };
 

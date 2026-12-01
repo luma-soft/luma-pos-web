@@ -4,10 +4,10 @@ export type Theme = (typeof themes)[number];
 export const defaultTheme: Theme = "luma";
 export const THEME_COOKIE = "ui_theme";
 
-/** Chế độ sáng/tối. "system" = theo hệ điều hành. */
+/** Chế độ sáng/tối. "system" = theo hệ điều hành. Mặc định: sáng. */
 export const modes = ["light", "dark", "system"] as const;
 export type Mode = (typeof modes)[number];
-export const defaultMode: Mode = "system";
+export const defaultMode: Mode = "light";
 export const MODE_COOKIE = "ui_mode";
 
 export const themeMeta: Record<Theme, { label: string; swatch: string }> = {
