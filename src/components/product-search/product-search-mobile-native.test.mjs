@@ -21,3 +21,11 @@ test("phone picks never summon the keyboard and quantity edits stay in view",()=
  expect(src).toContain("onClick={() => select(item)}");
  expect(src.match(/revealFocusedRow\(listRef\.current\)/g)?.length).toBe(2);
 });
+test("tapping a result row selects it and dismisses the keyboard in one tap",()=>{
+ // The global pointerdown dismissal must skip result rows: blurring mid-tap
+ // resizes the viewport and Safari drops the click (keyboard closes, no pick).
+ const dismiss=readSource("../dismiss-keyboard-on-outside-press.tsx", import.meta.url);
+ expect(dismiss).toContain("[data-keyboard-managed]");
+ expect(src).toContain("data-keyboard-managed=\"\"");
+ expect(src).toContain("if (!isPhoneLayout() || (event.target as HTMLElement).closest(\"input,textarea,select\")) return;");
+});

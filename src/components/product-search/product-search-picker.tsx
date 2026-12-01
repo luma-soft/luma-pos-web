@@ -185,7 +185,7 @@ export function ProductSearchPicker<T>({
 
   function close({ clear = true }: { clear?: boolean } = {}) {
     // Leaving the full-screen search must not leave the inline field focused (keyboard up).
-    if (fullScreen && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if ((fullScreen || isPhoneLayout()) && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setOpen(false);
     setActiveIndex(-1);
     if (clear) onQueryChange("");
@@ -244,6 +244,12 @@ export function ProductSearchPicker<T>({
 
   function isPhoneFullScreen() {
     return fullScreen && window.matchMedia("(max-width: 1023px)").matches;
+  }
+
+  // Phone layouts (full-screen or inline dropdown): picking a result also
+  // dismisses the keyboard; desktop keeps focus in the field for quick re-search.
+  function isPhoneLayout() {
+    return window.matchMedia("(max-width: 1023px)").matches;
   }
 
   function keepSearchFocus() {
@@ -407,6 +413,7 @@ export function ProductSearchPicker<T>({
           ref={listRef}
           id={listboxId}
           role="listbox"
+          data-keyboard-managed=""
           aria-busy={showLoading}
           onFocus={() => {
             if (!isPhoneFullScreen()) return;
@@ -463,7 +470,7 @@ export function ProductSearchPicker<T>({
                       // Phones: only quantity fields bring up the keyboard. Rows and steppers
                       // close it, committing a quantity still being typed before they act on it.
                       // Not on mousedown: the keyboard resize would make Safari drop the click.
-                      if (!isPhoneFullScreen() || (event.target as HTMLElement).closest("input,textarea,select")) return;
+                      if (!isPhoneLayout() || (event.target as HTMLElement).closest("input,textarea,select")) return;
                       const field = document.activeElement;
                       if (field instanceof HTMLElement) flushSync(() => field.blur());
                     }}

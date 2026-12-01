@@ -12,6 +12,9 @@ const FORM_FIELD_SELECTOR = [
 
 const DROPDOWN_SELECTOR = "select, [aria-haspopup], [role='combobox'], [data-dismiss-keyboard]";
 const BUTTON_SELECTOR = "button, [role='button']";
+// Regions that dismiss the keyboard themselves, at click time. Blurring on
+// pointerdown there resizes the viewport mid-tap and Safari drops the click.
+const SELF_MANAGED_SELECTOR = "[data-keyboard-managed]";
 
 function isElement(target: EventTarget | null): target is Element {
   return target instanceof Element;
@@ -36,6 +39,7 @@ export function DismissKeyboardOnOutsidePress() {
       const target = event.target;
       const isFormField = Boolean(target.closest(FORM_FIELD_SELECTOR));
       if (isFormField || target.closest("label")) return;
+      if (target.closest(SELF_MANAGED_SELECTOR)) return;
 
       const isDropdown = Boolean(target.closest(DROPDOWN_SELECTOR));
       const isButton = Boolean(target.closest(BUTTON_SELECTOR));
