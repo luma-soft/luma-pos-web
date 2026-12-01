@@ -425,6 +425,13 @@ export function ProductSearchPicker<T>({
             // Keyboard already up (no resize follows): reveal the row right away.
             window.requestAnimationFrame(() => revealFocusedRow(listRef.current));
           }}
+          onTouchMove={() => {
+            // Dragging the results dismisses the keyboard, like a native list.
+            // Taps never get here, so they still select in a single touch.
+            if (!isPhoneLayout()) return;
+            const field = document.activeElement;
+            if (field instanceof HTMLElement && field.matches("input,textarea")) field.blur();
+          }}
           onScroll={(event) => {
             const target = event.currentTarget;
             if (canLoadMore && target.scrollHeight - target.scrollTop - target.clientHeight < 120) {

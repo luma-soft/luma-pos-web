@@ -28,4 +28,6 @@ test("tapping a result row selects it and dismisses the keyboard in one tap",()=
  expect(dismiss).toContain("[data-keyboard-managed]");
  expect(src).toContain("data-keyboard-managed=\"\"");
  expect(src).toContain("if (!isPhoneLayout() || (event.target as HTMLElement).closest(\"input,textarea,select\")) return;");
+ // Dragging the list still dismisses the keyboard.
+ expect(src).toContain("onTouchMove={() => {");
 });
