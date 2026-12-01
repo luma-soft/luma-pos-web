@@ -125,12 +125,14 @@ export function SearchableSelect({
   useEffect(() => { setActive(0); }, [nq, open]);
 
   useEffect(() => {
-    if (!open || !searchable) return;
+    // Phones open the sheet with the list visible, like iOS pickers: autofocus
+    // would pop the software keyboard over half the options.
+    if (!open || !searchable || !isDesktop) return;
     const frame = window.requestAnimationFrame(() => {
       searchRef.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, searchable]);
+  }, [open, searchable, isDesktop]);
 
   useLayoutEffect(() => {
     if (!open || !isDesktop) {

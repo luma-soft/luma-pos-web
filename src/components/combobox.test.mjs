@@ -26,3 +26,7 @@ test("searchable picker inputs select an existing query on click", () => {
   expect(source).toContain("onClick={selectAllInputOnClick}");
   expect(filterPickerSource).toContain("onClick={selectAllInputOnClick}");
 });
+
+test("phone picker sheets open with the list visible, not the keyboard", () => {
+  expect(source).toContain("if (!open || !searchable || !isDesktop) return;");
+});
