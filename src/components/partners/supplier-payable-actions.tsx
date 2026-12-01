@@ -125,6 +125,11 @@ function SupplierPaymentDialog({
     Boolean(occurredAt) &&
     (method !== "bank_transfer" || Boolean(bankAccountId)) &&
     allocationTotal <= amount + 0.01;
+  const amountIssue = amount > overview.currentDebt + 0.01
+    ? "Số tiền không được vượt nợ hiện tại."
+    : allocationTotal > amount + 0.01
+      ? "Tổng phân bổ không được vượt số tiền thanh toán."
+      : "";
 
   function setPaymentAmount(value: number) {
     setAmount(value);
@@ -185,7 +190,7 @@ function SupplierPaymentDialog({
       title="Thanh toán nhà cung cấp"
       onClose={onClose}
       footer={<>
-        <p className={cn("text-xs", valid ? "text-slate-500" : "text-er")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Chưa phân bổ: ${formatCurrency(amount - allocationTotal)}` : ""}{valid ? "" : " — không được vượt số tiền thanh toán."}</p>
+        <p className={cn("text-xs", amountIssue ? "text-er" : "text-slate-500")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Chưa phân bổ: ${formatCurrency(amount - allocationTotal)}` : ""}{amountIssue ? ` — ${amountIssue}` : ""}</p>
         {error && <p className="text-sm text-er">{error}</p>}
         <DebtDialogFooter onCancel={onClose} onConfirm={submit} confirmLabel={pending ? "Đang ghi nhận..." : "Xác nhận thanh toán"} disabled={!valid || pending} />
       </>}

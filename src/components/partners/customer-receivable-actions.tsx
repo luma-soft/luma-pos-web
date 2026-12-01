@@ -169,6 +169,7 @@ function CollectDialog({ customerId, overview, error, onError, onClose }: { cust
   const [pending, startTransition] = useTransition();
   const [clientRequestId] = useState(() => requestId("web-receivable"));
   const allocationTotal = useMemo(() => allocations.reduce((sum, row) => sum + row.amount, 0), [allocations]);
+  const overAllocated = allocationTotal > amount + 0.01;
   const valid = Boolean(overview && amount > 0 && occurredAt && allocationTotal <= amount + 0.01 && (method !== "bank_transfer" || bankAccountId));
   function setPaymentAmount(value: number) {
     setAmount(value);
@@ -212,7 +213,7 @@ function CollectDialog({ customerId, overview, error, onError, onClose }: { cust
     </DebtSheet>;
   }
   return <PartnerDebtDialog title="Thanh toán công nợ" onClose={onClose} footer={overview ? <>
-    <p className={cn("text-xs", valid ? "text-slate-500" : "text-er")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Khách trả trước: ${formatCurrency(amount - allocationTotal)}` : ""}{valid ? "" : " — kiểm tra lại số tiền."}</p>
+    <p className={cn("text-xs", overAllocated ? "text-er" : "text-slate-500")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Khách trả trước: ${formatCurrency(amount - allocationTotal)}` : ""}{overAllocated ? " — không được vượt số tiền thanh toán." : ""}</p>
     {error && <p className="text-sm text-er">{error}</p>}
     <DebtDialogFooter onCancel={onClose} onConfirm={submit} confirmLabel={pending ? "Đang ghi nhận..." : "Xác nhận thanh toán"} disabled={!valid || pending} />
   </> : undefined}>
