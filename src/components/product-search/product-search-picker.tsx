@@ -351,6 +351,11 @@ export function ProductSearchPicker<T>({
         ref={inputRef}
         type="text"
         role="combobox"
+        // Names, SKUs and barcodes: no autocorrect bubble or auto-capitalization.
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
         aria-label={inputAriaLabel ?? placeholder}
         aria-autocomplete="list"
         aria-expanded={open}
