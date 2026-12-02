@@ -40,8 +40,10 @@ function statusClass(status: string) {
   return "bg-ok-soft text-ok";
 }
 
+/** Debt still owed on a purchase; prefers the supplier-ledger figure (returns, adjustments) from the backend. */
 export function purchaseOwed(purchase: PurchaseRow) {
   if (purchase.status === "cancelled") return 0;
+  if ("payableRemaining" in purchase && typeof purchase.payableRemaining === "number") return purchase.payableRemaining;
   return Math.max(0, Number(purchase.total) - Number(purchase.amountPaid));
 }
 
