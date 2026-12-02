@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { MoneyInput } from "@/components/ui/money-input";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { cn, formatCurrency } from "@/lib/utils";
+import { posLineTotal } from "@/lib/pos/line-price-editor";
 
 interface OrderEditLine {
   productName: string;
@@ -137,7 +138,7 @@ export function OrderEditMobileLine({
           )}
         />
       }
-      lineTotal={formatCurrency(line.quantity * line.unitPrice)}
+      lineTotal={formatCurrency(posLineTotal(line.quantity, line.unitPrice))}
       onDelete={onDelete}
     />
   );

@@ -78,7 +78,7 @@ import {
   storeRelaySubmission,
 } from "@/lib/offline/pos-store";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
-import { savePosBootSnapshot, warmPosOfflineShell } from "@/lib/offline/pos-boot-snapshot";
+import { savePosBootSnapshot, warmOfflineShell } from "@/lib/offline/pos-boot-snapshot";
 import {
   fetchSyncRelayReceipts,
   stableSyncEventId,
@@ -127,6 +127,7 @@ import {
 import { searchTokens } from "@/lib/normalize";
 import {
   createLinePriceEditorState,
+  posLineTotal,
   resolveLinePriceEditor,
   setLineDiscountInput,
   setLineDiscountMode,
@@ -666,9 +667,9 @@ export function PosClient({
   cameraQuoteSettings: CameraQuoteSettings;
   /**
    * Online render only: who this POS belongs to, so its props can be saved for
-   * the offline cold-launch shell. Absent when the shell itself renders.
+   * the offline cold-launch shell (/offline). Absent when the shell renders.
    */
-  offlineBoot?: { userId: string; role: string; initialDefaultSort: string } | null;
+  offlineBoot?: { userId: string } | null;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -1527,15 +1528,13 @@ export function PosClient({
   // new is queued. Previously queued orders are still drained below.
   const offlineSyncEnabled = useOfflineSyncEnabled();
   // Save what this server render gave the POS, so a later cold launch without
-  // a server can open the same screen from the device (see /pos-offline).
+  // a server can open the same screen from the device (see /offline).
   useEffect(() => {
     if (!offlineBoot || !offlineSyncEnabled) return;
     const timer = window.setTimeout(() => {
       void savePosBootSnapshot({
         scopeId: storageScope,
         userId: offlineBoot.userId,
-        role: offlineBoot.role,
-        initialDefaultSort: offlineBoot.initialDefaultSort,
         props: {
           storageScope,
           storeId,
@@ -1550,7 +1549,7 @@ export function PosClient({
           taxPrefs,
           cameraQuoteSettings,
         },
-      }).then((saved) => { if (saved) warmPosOfflineShell(); });
+      }).then((saved) => { if (saved) warmOfflineShell(); });
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [offlineBoot, offlineSyncEnabled, storageScope, storeId, syncRelayEnabled, canRecoverLegacyOutbox, data, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates, posPrefs, taxPrefs, cameraQuoteSettings]);
@@ -1911,7 +1910,7 @@ export function PosClient({
     }));
   }
 
-  const subtotal = cart.reduce((s, l) => s + effPrice(l).price * l.quantity, 0);
+  const subtotal = cart.reduce((s, l) => s + posLineTotal(l.quantity, effPrice(l).price), 0);
   const orderedBaseQuantityByProduct = useMemo(() => {
     const quantities = new Map<string, number>();
     for (const line of cart) {
@@ -1929,7 +1928,7 @@ export function PosClient({
     && (taxPrefs.autoApplyDefaultVat || taxRate > 0);
   const taxBreakdown = calculateTaxBreakdown({
     lines: cart.map((line) => ({
-      total: effPrice(line).price * line.quantity,
+      total: posLineTotal(line.quantity, effPrice(line).price),
       vatRate: taxEnabled
         ? line.product.vatRate == null ? null : Number(line.product.vatRate)
         : 0,
@@ -2058,10 +2057,10 @@ export function PosClient({
           unitName: line.unitName,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
-          discount: Math.max(0, (line.unitPrice - effective.price) * line.quantity),
+          discount: Math.max(0, line.unitPrice * line.quantity - posLineTotal(line.quantity, effective.price)),
           lineDiscountMode: line.lineDiscountMode,
           lineDiscountValue: line.lineDiscountValue,
-          total: effective.price * line.quantity,
+          total: posLineTotal(line.quantity, effective.price),
         };
       }),
       totals: {
@@ -3339,7 +3338,7 @@ export function PosClient({
                     increaseLabel={t("mobile.pos.increase")}
                     quantityLabel={t("mobile.pos.quantity")}
                   />
-                  <FitText className="block min-w-0 flex-1 truncate text-right text-[15px] font-bold tabular-nums" minScale={0.85}>{formatCurrency(eff.price * l.quantity)}</FitText>
+                  <FitText className="block min-w-0 flex-1 truncate text-right text-[15px] font-bold tabular-nums" minScale={0.85}>{formatCurrency(posLineTotal(l.quantity, eff.price))}</FitText>
                 </div>
               </div>
               <div className="hidden items-center gap-2 px-3 py-2 lg:flex">
@@ -3440,7 +3439,7 @@ export function PosClient({
                     </span>
                   )}
                 </div>
-                <span className="w-28 shrink-0 text-right text-base font-bold leading-6 tabular-nums">{formatCurrency(eff.price * l.quantity)}</span>
+                <span className="w-28 shrink-0 text-right text-base font-bold leading-6 tabular-nums">{formatCurrency(posLineTotal(l.quantity, eff.price))}</span>
               </div>
               <div className={cn(
                 "hidden items-start gap-2 px-3 pb-0 lg:flex",
@@ -5139,7 +5138,7 @@ function LinePriceEditor({
         <div className="shrink-0 space-y-3 border-t border-border bg-canvas px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3">
           <div className="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border border-ios-accent/20 bg-ios-accent/12 px-4 text-ios-accent">
             <span className="text-[17px] font-bold">{t("mobile.pos.lineTotal")}</span>
-            <span className="text-[20px] font-extrabold tabular-nums">{formatCurrency(resolved.sellPrice * screen.quantity)}</span>
+            <span className="text-[20px] font-extrabold tabular-nums">{formatCurrency(posLineTotal(screen.quantity, resolved.sellPrice))}</span>
           </div>
           <div className="flex items-center gap-3">
             <button

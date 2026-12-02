@@ -21,6 +21,7 @@ import { ProductSearchResultLayout, ProductSearchStockLabel, productSearchMetaCl
 import { ProductSearchThumbnail } from "@/components/product-search/product-search-thumbnail";
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandPosSearchUnitResults, rankProductSearchUnitResults, type PosSearchUnitResult } from "@/lib/pos/search-unit-results";
+import { posLineTotal } from "@/lib/pos/line-price-editor";
 
 interface Line {
   productId: string;
@@ -69,9 +70,9 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
     [catalog],
   );
 
-  const subtotal = items.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
+  const subtotal = items.reduce((s, l) => s + posLineTotal(l.quantity, l.unitPrice), 0);
   const total = Math.max(0, subtotal - discount + shippingFee);
-  const oldTotal = Math.max(0, initial.items.reduce((s, l) => s + l.quantity * l.unitPrice, 0) - initial.discount + initial.shippingFee);
+  const oldTotal = Math.max(0, initial.items.reduce((s, l) => s + posLineTotal(l.quantity, l.unitPrice), 0) - initial.discount + initial.shippingFee);
   const delta = total - oldTotal;
   const newRemaining = Math.max(0, total - initial.amountPaid);
 
@@ -212,7 +213,7 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
                     onChange={(v) => patch(idx, { unitPrice: v ?? 0 })}
                     className={cn(inputCls, "w-full text-right")} />
                 </td>
-                <td className="px-4 py-2.5 text-right tabular-nums font-medium [overflow-wrap:anywhere]">{formatCurrency(l.quantity * l.unitPrice)}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums font-medium [overflow-wrap:anywhere]">{formatCurrency(posLineTotal(l.quantity, l.unitPrice))}</td>
                 <td className="px-4 py-2.5">
                   <button onClick={() => setItems((ls) => ls.filter((_, i) => i !== idx))} className="inline-flex min-h-11 min-w-11 items-center justify-center text-slate-400 hover:text-red-500 lg:min-h-0 lg:min-w-0">
                     <Trash2 className="w-4 h-4" />
