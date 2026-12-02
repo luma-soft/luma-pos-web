@@ -25,6 +25,7 @@ import type { getSuppliers } from "@/lib/data/partners";
 import { updateSupplier } from "@/lib/actions/partners";
 import { SupplierQuickCreate } from "../../suppliers/supplier-form";
 import { SupplierPayableActions } from "@/components/partners/supplier-payable-actions";
+import { SupplierVoucherModal } from "@/components/partners/supplier-voucher-modal";
 import { CancelFinancialVoucherButton } from "@/components/partners/cancel-financial-voucher-button";
 import { VietnamAddressFields } from "@/components/addresses/vietnam-address-fields";
 import { useAppDataQuery } from "@/components/use-app-data-query";
@@ -227,8 +228,9 @@ export function SuppliersTable({
       label: t("suppliers.cols.debt"),
       defaultVisible: true,
       align: "right",
-      cellClassName: (row) => Number(row.currentDebt) > 0 ? "font-semibold text-er" : "text-slate-400",
-      render: (row) => Number(row.currentDebt) > 0 ? formatCurrency(Number(row.currentDebt)) : "—",
+      // Negative = the store has paid ahead / holds supplier credit.
+      cellClassName: (row) => Number(row.currentDebt) > 0 ? "font-semibold text-er" : Number(row.currentDebt) < 0 ? "font-semibold text-slate-600" : "text-slate-400",
+      render: (row) => Number(row.currentDebt) !== 0 ? formatCurrency(Number(row.currentDebt)) : "—",
     },
     {
       key: "totalPurchase",
@@ -385,6 +387,13 @@ export function SuppliersTable({
           updateModalUrlQuery({ tab: "suppliers", detailSupplierId: created.id, detailCustomerId: null }, "push");
           router.refresh();
         }}
+      />
+      <SupplierVoucherModal
+        // Open after the supplier profile has loaded so it stays on top of it.
+        supplierId={previewData?.supplier.id === selectedSupplierId ? selectedSupplierId : null}
+        voucherId={searchParams.get("detailVoucherId")}
+        onClose={() => updateModalUrlQuery({ detailVoucherId: null })}
+        onChanged={refreshPreview}
       />
       {phone && filterOpen && (
         <MobileSupplierFilterScreen value={owing} onApply={applyDebtFilter} onClose={() => setFilterOpen(false)} />

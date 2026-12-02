@@ -29,8 +29,9 @@ export function supplierDebtDocumentHref(row: SupplierDebtDocument, supplierId: 
   }
 }
 
+/** Opens the supplier profile with the voucher modal on top. */
 export function supplierVoucherHref(supplierId: string, voucherId: string) {
-  return `/suppliers/${encodeURIComponent(supplierId)}/vouchers/${encodeURIComponent(voucherId)}`;
+  return `${Routes.supplierDetail(supplierId)}&detailVoucherId=${encodeURIComponent(voucherId)}`;
 }
 
 /** Opens a supplier payables document in a new browser tab. */
