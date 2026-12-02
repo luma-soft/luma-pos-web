@@ -8093,6 +8093,10 @@
     }
   },
   "offline": {
+    "orderReadOnly": "Viewing offline · Connect to collect payment or edit the order.",
+    "pendingTitle": "Waiting to sync · {count}",
+    "pendingSync": "Not sent",
+    "pendingFailed": "Sync failed",
     "banner": "Can't reach the server · Using on-device data. Sales sync automatically when back online.",
     "bannerSavedAt": "Can't reach the server · Sales data saved at {time}. Orders sync automatically when back online.",
     "reconnect": "Reconnect",
@@ -8104,6 +8108,7 @@
     "productNotFound": "This product isn't in the on-device data.",
     "readOnly": "Viewing offline · Connect to edit this product.",
     "detail": {
+      "lineDiscount": "{amount} off",
       "overview": "Details",
       "sku": "SKU",
       "barcode": "Barcode",

@@ -8093,6 +8093,10 @@
     }
   },
   "offline": {
+    "orderReadOnly": "Đang xem offline · Kết nối mạng để thu nợ hoặc sửa đơn.",
+    "pendingTitle": "Chờ đồng bộ · {count}",
+    "pendingSync": "Chờ gửi",
+    "pendingFailed": "Lỗi đồng bộ",
     "banner": "Không kết nối được máy chủ · Đang dùng dữ liệu trên thiết bị. Đơn bán sẽ tự đồng bộ khi có mạng.",
     "bannerSavedAt": "Không kết nối được máy chủ · Dữ liệu bán hàng lưu lúc {time}. Đơn sẽ tự đồng bộ khi có mạng.",
     "reconnect": "Kết nối lại",
@@ -8104,6 +8108,7 @@
     "productNotFound": "Không tìm thấy sản phẩm này trong dữ liệu trên thiết bị.",
     "readOnly": "Đang xem offline · Kết nối mạng để sửa sản phẩm.",
     "detail": {
+      "lineDiscount": "giảm {amount}",
       "overview": "Thông tin",
       "sku": "Mã hàng",
       "barcode": "Mã vạch",

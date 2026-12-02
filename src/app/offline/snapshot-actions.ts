@@ -1,7 +1,7 @@
 "use server";
 
 import { requireStoreContext } from "@/lib/auth/store-context";
-import { getOrders, type OrderListRow } from "@/lib/data/orders";
+import { getOrder, getOrders, type OrderListRow } from "@/lib/data/orders";
 import { getCustomers } from "@/lib/data/partners";
 
 /**
@@ -13,10 +13,23 @@ const ORDER_DAYS = 30;
 const ORDER_PAGES = 3;
 const CUSTOMER_PAGES = 20;
 const PAGE_SIZE = 100;
+// Line items need one detail call per order: fetch only new or changed
+// orders, a bounded number per refresh, and reuse the device's copy otherwise.
+const LINE_FETCH_LIMIT = 60;
+const LINE_FETCH_CONCURRENCY = 4;
 
 export type OfflineOrderRow = Pick<OrderListRow,
   "id" | "code" | "documentType" | "status" | "paymentStatus" | "projectName" | "total" | "amountPaid"
   | "createdAt" | "customerId" | "customerName" | "itemCount" | "productNames" | "paymentMethod">;
+
+export type OfflineOrderLine = {
+  productName: string;
+  unitName: string;
+  quantity: string;
+  unitPrice: string;
+  discount: string;
+  total: string;
+};
 
 export type OfflineCustomerRow = {
   id: string;
@@ -35,6 +48,8 @@ export type OfflineListsPayload = {
   orderDays: number;
   orders: OfflineOrderRow[];
   customers: OfflineCustomerRow[];
+  /** Lines fetched in this refresh, by order id; merge with the device's copy. */
+  orderLines: Record<string, OfflineOrderLine[]>;
 };
 
 function isoDay(date: Date) {
@@ -48,7 +63,34 @@ function iso(value: Date | string | null | undefined) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
-export async function loadOfflineListsSnapshot(): Promise<OfflineListsPayload | null> {
+async function loadOrderLines(storeId: string, ids: string[]) {
+  const lines: Record<string, OfflineOrderLine[]> = {};
+  for (let start = 0; start < ids.length; start += LINE_FETCH_CONCURRENCY) {
+    await Promise.all(ids.slice(start, start + LINE_FETCH_CONCURRENCY).map(async (id) => {
+      try {
+        const detail = await getOrder(storeId, id);
+        if (!detail) return;
+        lines[id] = detail.items.map((item) => ({
+          productName: item.productName,
+          unitName: item.unitName,
+          quantity: String(item.quantity),
+          unitPrice: String(item.unitPrice),
+          discount: String(item.discount ?? "0"),
+          total: String(item.total),
+        }));
+      } catch {
+        // Skip this order; the next refresh retries it.
+      }
+    }));
+  }
+  return lines;
+}
+
+/**
+ * @param knownLineTotals order id -> total of orders whose lines the device
+ *   already has; those are skipped unless the total changed.
+ */
+export async function loadOfflineListsSnapshot(knownLineTotals: Record<string, string> = {}): Promise<OfflineListsPayload | null> {
   const context = await requireStoreContext();
   // Technicians only see their service jobs, not sales or customers.
   if (context.role === "technician") return null;
@@ -99,5 +141,11 @@ export async function loadOfflineListsSnapshot(): Promise<OfflineListsPayload | 
     if (page >= result.pageCount) break;
   }
 
-  return { orderDays: ORDER_DAYS, orders, customers };
+  const needLines = orders
+    .filter((order) => knownLineTotals[order.id] !== order.total)
+    .slice(0, LINE_FETCH_LIMIT)
+    .map((order) => order.id);
+  const orderLines = await loadOrderLines(context.storeId, needLines);
+
+  return { orderDays: ORDER_DAYS, orders, customers, orderLines };
 }

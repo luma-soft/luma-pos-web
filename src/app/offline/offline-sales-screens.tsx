@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronLeft, Phone } from "lucide-react";
+import { ChevronLeft, CloudOff, Phone } from "lucide-react";
+import { useProductCatalog } from "@/components/product-catalog-provider";
+import { getOutbox, type OutboxOrder } from "@/lib/offline/pos-store";
 import { ListSearchInput } from "@/components/list-search-filter";
 import { MobileListSection, MobileTopBar } from "@/components/mobile-ui";
 import { OrderMobileRow, orderItemSummary, orderMobileStatusKey } from "@/app/(app)/sales/tabs/orders-table";
@@ -12,7 +14,8 @@ import type { OfflineListsSnapshot } from "@/lib/offline/pos-boot-snapshot";
 import type { OrderListRow } from "@/lib/data/orders";
 import type { OfflineCustomerRow, OfflineOrderRow } from "./snapshot-actions";
 import { normalizeSearch } from "@/lib/normalize";
-import { formatCurrency } from "@/lib/utils";
+import { productDisplayName } from "@/lib/products/variant-presentation";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 type Open = (screen: "order" | "customer", id: string) => void;
 
@@ -100,6 +103,74 @@ function OrderRows({ orders, onOpen }: { orders: OfflineOrderRow[]; onOpen: Open
   );
 }
 
+type OutboxPayload = {
+  customerId?: string | null;
+  saleTime?: string | Date | null;
+  shippingFee?: number;
+  taxEnabled?: boolean;
+  taxRate?: number;
+  items?: Array<{ productId: string; quantity: number; unitPrice?: number }>;
+  expectedPricing?: { lines?: Array<{ unitPrice: number }> };
+  payment?: { amount?: number };
+};
+
+/** Estimated total of a queued sale (queueable sales have no discounts). */
+function outboxTotal(payload: OutboxPayload) {
+  const subtotal = (payload.items ?? []).reduce((sum, item, index) => {
+    const price = payload.expectedPricing?.lines?.[index]?.unitPrice ?? item.unitPrice ?? 0;
+    return sum + Math.round(item.quantity * price);
+  }, 0);
+  const tax = payload.taxEnabled === false ? 0 : Math.round(subtotal * (payload.taxRate ?? 0) / 100);
+  return subtotal + tax + (payload.shippingFee ?? 0);
+}
+
+/** Sales made on this device while offline, not yet accepted by the server. */
+function PendingOutboxSection({ scopeId, customers }: { scopeId: string; customers: OfflineCustomerRow[] }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const catalog = useProductCatalog();
+  const [queue, setQueue] = useState<OutboxOrder[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void getOutbox(scopeId).then((rows) => { if (alive) setQueue(rows); });
+    return () => { alive = false; };
+  }, [scopeId]);
+  const names = useMemo(() => new Map((catalog.snapshot?.products ?? catalog.products).map((product) => [product.id, productDisplayName(product)])), [catalog.snapshot?.products, catalog.products]);
+  const customerNames = useMemo(() => new Map(customers.map((customer) => [customer.id, customer.name])), [customers]);
+  if (queue.length === 0) return null;
+  return (
+    <div className="px-ios-inset pb-4">
+      <MobileListSection title={t("offline.pendingTitle", { count: queue.length })}>
+        {[...queue].reverse().map((item) => {
+          const payload = (item.payload ?? {}) as OutboxPayload;
+          const products = (payload.items ?? []).map((line) => names.get(line.productId)).filter(Boolean).join(", ");
+          const customer = payload.customerId ? customerNames.get(payload.customerId) ?? t("offline.detail.customer") : t("orders.walkIn");
+          const time = new Date(payload.saleTime ?? item.savedAt).toISOString();
+          return (
+            <div key={item.storageId} className="group flex min-h-[60px] items-center pl-ios-inset">
+              <div className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[17px] leading-[22px] text-ios-label">{customer}</span>
+                  <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ios-label-secondary">
+                    {mobileDocumentTimestamp(time, locale)}{products ? ` · ${products}` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(outboxTotal(payload))}</span>
+                  <span className={item.failed ? "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-ios-red" : "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-amber-600 dark:text-amber-400"}>
+                    <CloudOff className="size-3" aria-hidden="true" />
+                    {item.failed ? t("offline.pendingFailed") : t("offline.pendingSync")}
+                  </span>
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </MobileListSection>
+    </div>
+  );
+}
+
 export function OfflineOrdersScreen({ lists, onOpen }: { lists: OfflineListsSnapshot; onOpen: Open }) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
@@ -117,6 +188,7 @@ export function OfflineOrdersScreen({ lists, onOpen }: { lists: OfflineListsSnap
       <div className="px-4 pb-3">
         <ListSearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("orders.searchPlaceholder")} autoComplete="off" />
       </div>
+      {!query.trim() && <PendingOutboxSection scopeId={lists.scopeId} customers={lists.customers} />}
       {orders.length > 0
         ? <OrderRows orders={orders} onOpen={onOpen} />
         : <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{t("offline.noOrders")}</p>}
@@ -141,10 +213,11 @@ export function OfflineOrderDetail({ lists, orderId, onBack, onOpen }: { lists: 
   const paid = Number(order.amountPaid);
   const due = Math.max(0, total - paid);
   const method = order.paymentMethod ? t.has(`pos.payMethods.${order.paymentMethod}`) ? t(`pos.payMethods.${order.paymentMethod}`) : order.paymentMethod : null;
-  const items = orderItemSummary(order as unknown as OrderListRow, t);
+  const lines = lists.orderLines?.[order.id];
+  const items = lines ? null : orderItemSummary(order as unknown as OrderListRow, t);
   return (
     <div className="pb-6">
-      <MobileTopBar title={order.code} subtitle={t("offline.orderLinesOnline")} leading={back} className="pt-0" />
+      <MobileTopBar title={order.code} subtitle={lines ? t("offline.orderReadOnly") : t("offline.orderLinesOnline")} leading={back} className="pt-0" />
       <div className="space-y-4 px-ios-inset">
         <MobileListSection title={t("offline.detail.overview")}>
           {order.customerId ? (
@@ -167,6 +240,24 @@ export function OfflineOrderDetail({ lists, orderId, onBack, onOpen }: { lists: 
           {due > 0 && <DetailRow label={t("offline.detail.due")} value={formatCurrency(due)} tone="danger" />}
           {method && <DetailRow label={t("offline.detail.paymentMethod")} value={method} />}
         </MobileListSection>
+        {lines && lines.length > 0 && (
+          <MobileListSection title={t("offline.detail.items")}>
+            {lines.map((line, index) => (
+              <div key={index} className="group flex min-h-[52px] items-center pl-ios-inset">
+                <div className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[17px] leading-[22px] text-ios-label">{line.productName}</span>
+                    <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-label-secondary tabular-nums">
+                      {formatNumber(line.quantity)} {line.unitName} × {formatCurrency(line.unitPrice)}
+                      {Number(line.discount) > 0 && ` · ${t("offline.detail.lineDiscount", { amount: formatCurrency(line.discount) })}`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(line.total)}</span>
+                </div>
+              </div>
+            ))}
+          </MobileListSection>
+        )}
         {items && (
           <MobileListSection title={t("offline.detail.items")}>
             <p className="px-ios-inset py-3 text-[15px] leading-[22px] text-ios-label">{items}</p>
