@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { FileText, Loader2, Package, RefreshCw, ShoppingCart, UsersRound, WifiOff } from "lucide-react";
+import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, WifiOff } from "lucide-react";
 import { PosClient } from "@/app/(pos)/pos/pos-client";
 import { ProductCatalogProductsContent } from "@/app/(app)/inventory/tabs/product-catalog-products-content";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
@@ -14,9 +14,11 @@ import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
 import { Button } from "@/components/ui/button";
 import {
   OFFLINE_SHELL_PATH,
+  readOfflineInsights,
   readOfflineLists,
   readOfflineSession,
   readPosBootSnapshot,
+  type OfflineInsightsSnapshot,
   type OfflineListsSnapshot,
   type OfflineSession,
   type PosBootSnapshot,
@@ -26,28 +28,51 @@ import { parseProductSort } from "@/lib/product-sort-policy";
 import { Routes } from "@/lib/routes";
 import { OfflineProductDetail } from "./offline-product-detail";
 import { OfflineCustomerDetail, OfflineCustomersScreen, OfflineOrderDetail, OfflineOrdersScreen } from "./offline-sales-screens";
+import {
+  OfflineMoreScreen,
+  OfflineOverviewScreen,
+  OfflineReportsScreen,
+  OfflineSupplierDetail,
+  OfflineSuppliersScreen,
+  readDashboardRange,
+  readReportPeriod,
+} from "./offline-insights-screens";
+import { OFFLINE_ORDER_TABS, OFFLINE_SCREENS, offlineScreenParams, type OfflineOrderTab, type OfflineScreen } from "@/lib/offline/offline-routes";
 
 type PosBootProps = Omit<ComponentProps<typeof PosClient>, "initialSourceInvoice" | "initialContext" | "createdProductId" | "offlineBoot">;
-type Screen = "pos" | "inventory" | "product" | "orders" | "order" | "customers" | "customer";
-type TabId = "pos" | "inventory" | "orders" | "customers";
-const SCREENS: readonly Screen[] = ["pos", "inventory", "product", "orders", "order", "customers", "customer"];
+type Screen = OfflineScreen;
+type TabId = "overview" | "pos" | "inventory" | "orders" | "more";
 
-function readScreen(value: string | null): Screen {
-  return SCREENS.includes(value as Screen) ? value as Screen : "pos";
+function readScreen(value: string | null, role: string): Screen {
+  if (OFFLINE_SCREENS.includes(value as Screen)) return value as Screen;
+  // Default screen: the Overview tab, like the app's start page.
+  return role === "technician" ? "pos" : "overview";
+}
+
+function readOrderTab(value: string | null): OfflineOrderTab | null {
+  return OFFLINE_ORDER_TABS.includes(value as OfflineOrderTab) ? value as OfflineOrderTab : null;
 }
 
 function tabOf(screen: Screen): TabId {
   if (screen === "product") return "inventory";
   if (screen === "order") return "orders";
-  if (screen === "customer") return "customers";
-  return screen;
+  if (screen === "overview" || screen === "pos" || screen === "inventory" || screen === "orders") return screen;
+  return "more";
 }
 
-const ONLINE_ROUTE: Record<TabId, string> = {
+const ONLINE_ROUTE: Record<Screen, string> = {
+  overview: Routes.Dashboard,
   pos: Routes.POS,
   inventory: Routes.Inventory,
+  product: Routes.Inventory,
   orders: Routes.Sales,
-  customers: `${Routes.Partners}?tab=customers`,
+  order: Routes.Sales,
+  customers: Routes.Customers,
+  customer: Routes.Customers,
+  suppliers: Routes.Suppliers,
+  supplier: Routes.Suppliers,
+  reports: Routes.Reports,
+  more: Routes.More,
 };
 
 function formatSavedAt(value: string) {
@@ -59,14 +84,17 @@ function formatSavedAt(value: string) {
 
 /** Leave the shell for the live app; the service worker brings it back if the server is still down. */
 function reconnect(screen: Screen) {
-  window.location.assign(ONLINE_ROUTE[tabOf(screen)]);
+  window.location.assign(ONLINE_ROUTE[screen]);
 }
 
 /** Same-document navigation between offline screens: no server round trip. */
-function openScreen(screen: Screen, extra?: Record<string, string>) {
-  const params = new URLSearchParams({ screen, ...extra });
+function openParams(params: URLSearchParams) {
   window.history.pushState(null, "", `${OFFLINE_SHELL_PATH}?${params.toString()}`);
-  window.scrollTo({ top: 0 });
+  document.getElementById("offline-scroll")?.scrollTo({ top: 0 });
+}
+
+function openScreen(screen: Screen, extra?: Record<string, string>) {
+  openParams(new URLSearchParams({ screen, ...extra }));
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -91,11 +119,14 @@ function MissingNotice({ title, body, onReconnect }: { title: string; body: stri
 export function OfflineShell() {
   const t = useTranslations();
   const params = useSearchParams();
-  const screen = readScreen(params.get("screen"));
   const recordId = params.get("id") ?? "";
   const [session, setSession] = useState<OfflineSession | null | undefined>(undefined);
   const [pos, setPos] = useState<PosBootSnapshot<PosBootProps> | null | undefined>(undefined);
   const [lists, setLists] = useState<OfflineListsSnapshot | null | undefined>(undefined);
+  const [insights, setInsights] = useState<OfflineInsightsSnapshot | null | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const screen = readScreen(params.get("screen"), session?.role ?? "");
 
   useEffect(() => {
     let cancelled = false;
@@ -108,16 +139,44 @@ export function OfflineShell() {
       readOfflineLists(current.scopeId)
         .then((snapshot) => { if (!cancelled) setLists(snapshot); })
         .catch(() => { if (!cancelled) setLists(null); });
+      readOfflineInsights(current.scopeId)
+        .then((snapshot) => { if (!cancelled) setInsights(snapshot); })
+        .catch(() => { if (!cancelled) setInsights(null); });
     }
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+
   const goReconnect = useCallback(() => reconnect(screen), [screen]);
-  const openRecord = useCallback((target: "order" | "customer", id: string) => openScreen(target, { id }), []);
+  const openRecord = useCallback((target: "order" | "customer" | "supplier", id: string) => openScreen(target, { id }), []);
   const goBack = useCallback((fallback: Screen) => {
     if (window.history.length > 1) window.history.back();
     else openScreen(fallback);
   }, []);
+
+  /**
+   * Keep in-app links inside the shell: screens reused from the online app
+   * (dashboard tiles, "See all", partner and order links) link to online
+   * routes. Pages with an offline version open it here; the rest explain
+   * that they need a connection instead of leaving to a failing load.
+   */
+  const interceptLinks = useCallback((event: React.MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = (event.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+    const url = new URL(anchor.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    event.preventDefault();
+    const next = offlineScreenParams(url);
+    if (next && next.get("screen")) {
+      openParams(next);
+      return;
+    }
+    window.clearTimeout(noticeTimer.current);
+    setNotice(t("offline.needsConnectionNotice"));
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 3000);
+  }, [t]);
 
   if (session === undefined) {
     return (
@@ -137,6 +196,57 @@ export function OfflineShell() {
   const bannerText = screen === "pos" && pos
     ? t("offline.bannerSavedAt", { time: formatSavedAt(pos.savedAt) })
     : t("offline.banner");
+  const insightsMissing = <MissingNotice title={t("offline.insightsMissingTitle")} body={t("offline.insightsMissingBody")} onReconnect={goReconnect} />;
+  const listsMissing = <MissingNotice title={t("offline.listsMissingTitle")} body={t("offline.listsMissingBody")} onReconnect={goReconnect} />;
+  const manager = session.role === "owner" || session.role === "manager";
+  const tabs = (session.role === "technician" ? [] : [
+    { id: "overview", label: t("nav.dashboard"), icon: House },
+    { id: "pos", label: t("nav.mobileSales"), icon: ShoppingCart },
+    { id: "inventory", label: t("nav.mobileInventory"), icon: Package },
+    { id: "orders", label: t("nav.mobileOrders"), icon: FileText },
+    { id: "more", label: t("nav.more"), icon: Ellipsis },
+  ]) as Array<{ id: TabId; label: string; icon: typeof House }>;
+
+  let content: React.ReactNode = null;
+  if (screen === "pos") {
+    content = pos === undefined ? null
+      : pos ? <div className="h-full"><PosClient {...pos.props} /></div>
+        : <MissingNotice title={t("offline.posMissingTitle")} body={t("offline.posMissingBody")} onReconnect={goReconnect} />;
+  } else if (screen === "inventory") {
+    content = (
+      <div className="min-h-full bg-surface">
+        <MobileTopBar title={t("nav.mobileInventory")} className="pt-3" />
+        <div className="px-4 pb-4 sm:px-6">
+          <ProductCatalogProductsContent showPriceComparison={canViewPurchasePrices(session.role)} />
+        </div>
+      </div>
+    );
+  } else if (screen === "product") {
+    content = <OfflineProductDetail productId={recordId} showCost={canViewPurchasePrices(session.role)} onBack={() => goBack("inventory")} />;
+  } else if (screen === "overview") {
+    content = insights === undefined ? null
+      : insights?.dashboard ? <OfflineOverviewScreen insights={insights} range={readDashboardRange(params.get("range"))} />
+        : insightsMissing;
+  } else if (screen === "reports") {
+    content = insights === undefined ? null
+      : !manager ? <OfflineMoreScreen role={session.role} />
+        : insights?.reports ? <OfflineReportsScreen insights={insights} period={readReportPeriod(params.get("period"))} onBack={() => goBack("more")} />
+          : insightsMissing;
+  } else if (screen === "more") {
+    content = <OfflineMoreScreen role={session.role} />;
+  } else if (screen === "suppliers" || screen === "supplier") {
+    content = insights === undefined ? null
+      : !insights?.suppliers ? insightsMissing
+        : screen === "suppliers" ? <OfflineSuppliersScreen insights={insights} onOpen={openRecord} />
+          : <OfflineSupplierDetail insights={insights} supplierId={recordId} onBack={() => goBack("suppliers")} />;
+  } else {
+    content = lists === undefined || insights === undefined ? null
+      : !lists ? listsMissing
+        : screen === "orders" ? <OfflineOrdersScreen lists={lists} insights={insights} tab={readOrderTab(params.get("tab"))} onOpen={openRecord} />
+          : screen === "order" ? <OfflineOrderDetail lists={lists} insights={insights} orderId={recordId} onBack={() => goBack("orders")} onOpen={openRecord} />
+            : screen === "customers" ? <OfflineCustomersScreen lists={lists} owingOnly={params.get("owing") === "1"} onOpen={openRecord} />
+              : <OfflineCustomerDetail lists={lists} customerId={recordId} onBack={() => goBack("customers")} onOpen={openRecord} />;
+  }
 
   return (
     <TenantClientScopeProvider scopeId={session.scopeId}>
@@ -147,61 +257,36 @@ export function OfflineShell() {
           scopeId={session.scopeId}
           initialDefaultSort={parseProductSort(session.initialDefaultSort)}
         >
-          <div className="flex h-dvh flex-col overflow-hidden bg-canvas pt-[env(safe-area-inset-top)]">
+          <div className="flex h-dvh flex-col overflow-hidden bg-canvas pt-[env(safe-area-inset-top)]" onClickCapture={interceptLinks}>
             <div
               role="status"
-              className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100"
+              className="flex h-9 shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 pl-4 pr-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100"
             >
-              <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">{bannerText}</span>
+              {/* One line: each screen already shows when its data was saved. */}
+              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{bannerText}</span>
               <button
                 type="button"
                 onClick={goReconnect}
-                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:bg-amber-900/40"
+                className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:bg-amber-900/40"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("offline.reconnect")}
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto pb-(--mobile-tabbar-space) lg:pb-0">
-              {screen === "pos" && (
-                pos === undefined ? null
-                  : pos ? <div className="h-full"><PosClient {...pos.props} /></div>
-                    : <MissingNotice title={t("offline.posMissingTitle")} body={t("offline.posMissingBody")} onReconnect={goReconnect} />
-              )}
-              {screen === "inventory" && (
-                <div className="min-h-full bg-surface">
-                  <MobileTopBar title={t("nav.mobileInventory")} className="pt-3" />
-                  <div className="px-4 pb-4 sm:px-6">
-                    <ProductCatalogProductsContent showPriceComparison={canViewPurchasePrices(session.role)} />
-                  </div>
-                </div>
-              )}
-              {screen === "product" && (
-                <OfflineProductDetail
-                  productId={recordId}
-                  showCost={canViewPurchasePrices(session.role)}
-                  onBack={() => goBack("inventory")}
-                />
-              )}
-              {(screen === "orders" || screen === "order" || screen === "customers" || screen === "customer") && (
-                lists === undefined ? null
-                  : !lists ? <MissingNotice title={t("offline.listsMissingTitle")} body={t("offline.listsMissingBody")} onReconnect={goReconnect} />
-                    : screen === "orders" ? <OfflineOrdersScreen lists={lists} onOpen={openRecord} />
-                      : screen === "order" ? <OfflineOrderDetail lists={lists} orderId={recordId} onBack={() => goBack("orders")} onOpen={openRecord} />
-                        : screen === "customers" ? <OfflineCustomersScreen lists={lists} onOpen={openRecord} />
-                          : <OfflineCustomerDetail lists={lists} customerId={recordId} onBack={() => goBack("customers")} onOpen={openRecord} />
-              )}
+            <div id="offline-scroll" className="min-h-0 flex-1 overflow-y-auto pb-(--mobile-tabbar-space) lg:pb-0">
+              {content}
             </div>
 
+            {notice && (
+              <div role="alert" className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--mobile-tabbar-space,5rem)+0.5rem)] z-50 mx-auto max-w-sm rounded-2xl bg-ios-label/90 px-4 py-3 text-center text-[15px] font-medium text-white shadow-lg dark:bg-white/90 dark:text-black">
+                {notice}
+              </div>
+            )}
+
             <MobileTabBarFrame>
-              {(session.role === "technician" ? [] : [
-                { id: "pos", label: t("nav.mobileSales"), icon: ShoppingCart },
-                { id: "inventory", label: t("nav.mobileInventory"), icon: Package },
-                { id: "orders", label: t("nav.mobileOrders"), icon: FileText },
-                { id: "customers", label: t("mobile.customers.title"), icon: UsersRound },
-              ] as const).map((tab) => {
+              {tabs.map((tab) => {
                 const active = tabOf(screen) === tab.id;
                 return (
                   <button

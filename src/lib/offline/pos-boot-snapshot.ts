@@ -10,6 +10,9 @@
  * - recent orders and the customer list (ids, totals, contact fields) are
  *   refreshed every few minutes by the signed-in app for the offline Orders
  *   and Customers screens.
+ * - Overview, Reports, returns/quotes/bookings and suppliers ("insights")
+ *   are refreshed on the same cadence, each part only for roles that can
+ *   open the matching online screen.
  * Inventory reads the Product Catalog that is already persisted per scope.
  *
  * Respects the per-device offline switch; logout and turning the switch off
@@ -17,6 +20,7 @@
  */
 import { isOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 import type { OfflineListsPayload } from "@/app/offline/snapshot-actions";
+import type { OfflineInsightsPayload } from "@/app/offline/insights-actions";
 
 const DB_NAME = "pos-offline-boot";
 const DB_VERSION = 2;
@@ -36,6 +40,12 @@ export type OfflineSession = {
 };
 
 export type OfflineListsSnapshot = OfflineListsPayload & {
+  scopeId: string;
+  userId: string;
+  savedAt: string;
+};
+
+export type OfflineInsightsSnapshot = OfflineInsightsPayload & {
   scopeId: string;
   userId: string;
   savedAt: string;
@@ -145,6 +155,25 @@ export async function readOfflineLists(scopeId: string): Promise<OfflineListsSna
   if (typeof window === "undefined" || !isOfflineSyncEnabled()) return null;
   const snapshot = await transact<OfflineListsSnapshot>("readonly", (store) => store.get(scopeId), LISTS_STORE);
   return snapshot && snapshot.scopeId === scopeId && Array.isArray(snapshot.orders) ? snapshot : null;
+}
+
+const insightsKey = (scopeId: string) => `insights:${scopeId}`;
+
+export async function saveOfflineInsights(snapshot: Omit<OfflineInsightsSnapshot, "savedAt">): Promise<boolean> {
+  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return false;
+  const record: OfflineInsightsSnapshot = { ...snapshot, savedAt: new Date().toISOString() };
+  try {
+    await transact("readwrite", (store) => store.put(record, insightsKey(snapshot.scopeId)), LISTS_STORE);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function readOfflineInsights(scopeId: string): Promise<OfflineInsightsSnapshot | null> {
+  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return null;
+  const snapshot = await transact<OfflineInsightsSnapshot>("readonly", (store) => store.get(insightsKey(scopeId)), LISTS_STORE);
+  return snapshot && snapshot.scopeId === scopeId ? snapshot : null;
 }
 
 function deleteWhereUser(storeName: string, userId: string) {

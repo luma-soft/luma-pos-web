@@ -10,14 +10,18 @@ import { MobileListSection, MobileTopBar } from "@/components/mobile-ui";
 import { OrderMobileRow, orderItemSummary, orderMobileStatusKey } from "@/app/(app)/sales/tabs/orders-table";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
 import { CustomerMobileRow } from "@/app/(app)/partners/tabs/customer-mobile";
-import type { OfflineListsSnapshot } from "@/lib/offline/pos-boot-snapshot";
+import type { OfflineInsightsSnapshot, OfflineListsSnapshot } from "@/lib/offline/pos-boot-snapshot";
+import type { OfflineOrderTab } from "@/lib/offline/offline-routes";
+import { GroupTabs } from "@/components/group-tabs";
+import { Routes } from "@/lib/routes";
+import { OfflineDocumentOrdersList, OfflineReturnsList } from "./offline-insights-screens";
 import type { OrderListRow } from "@/lib/data/orders";
 import type { OfflineCustomerRow, OfflineOrderRow } from "./snapshot-actions";
 import { normalizeSearch } from "@/lib/normalize";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 
-type Open = (screen: "order" | "customer", id: string) => void;
+type Open = (screen: "order" | "customer" | "supplier", id: string) => void;
 
 function matches(query: string, ...fields: Array<string | null | undefined>) {
   const needle = normalizeSearch(query.trim());
@@ -172,35 +176,61 @@ function PendingOutboxSection({ scopeId, customers }: { scopeId: string; custome
   );
 }
 
-export function OfflineOrdersScreen({ lists, onOpen }: { lists: OfflineListsSnapshot; onOpen: Open }) {
+const SALES_TABS = [
+  { tab: "orders", labelKey: "mobile.invoices.tabSales" },
+  { tab: "returns", labelKey: "nav.returns" },
+  { tab: "quotes", labelKey: "nav.quotes" },
+  { tab: "bookings", labelKey: "nav.bookings" },
+];
+
+/** The Orders tab: sales from the lists snapshot, other documents from insights. */
+export function OfflineOrdersScreen({ lists, insights, tab, onOpen }: {
+  lists: OfflineListsSnapshot;
+  insights: OfflineInsightsSnapshot | null;
+  tab: OfflineOrderTab | null;
+  onOpen: Open;
+}) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
   const orders = useMemo(
     () => lists.orders.filter((order) => matches(query, order.code, order.customerName, order.projectName, order.productNames)),
     [lists.orders, query],
   );
+  const savedAt = tab && tab !== "sale" && insights
+    ? t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })
+    : t("offline.listsSavedAt", { time: formatSavedAt(lists.savedAt), days: lists.orderDays });
+  const missing = <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{t("offline.insightsMissing")}</p>;
   return (
     <div className="min-h-full bg-surface">
-      <MobileTopBar
-        title={t("nav.mobileOrders")}
-        subtitle={t("offline.listsSavedAt", { time: formatSavedAt(lists.savedAt), days: lists.orderDays })}
-        className="pt-3"
-      />
-      <div className="px-4 pb-3">
+      <MobileTopBar title={t("nav.mobileOrders")} subtitle={savedAt} className="pt-3" />
+      <div className="sticky top-0 z-10 border-b border-border bg-surface px-4">
+        <GroupTabs base={Routes.Sales} items={SALES_TABS} edgeToEdge={false} nativeMobileStyle />
+      </div>
+      <div className="px-4 py-3">
         <ListSearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("orders.searchPlaceholder")} autoComplete="off" />
       </div>
-      {!query.trim() && <PendingOutboxSection scopeId={lists.scopeId} customers={lists.customers} />}
-      {orders.length > 0
-        ? <OrderRows orders={orders} onOpen={onOpen} />
-        : <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{t("offline.noOrders")}</p>}
+      {tab === "returns" ? (insights?.returns ? <OfflineReturnsList rows={insights.returns} query={query} onOpen={onOpen} /> : missing)
+        : tab === "quotes" ? (insights?.quotes ? <OfflineDocumentOrdersList kind="quotes" rows={insights.quotes} query={query} onOpen={onOpen} /> : missing)
+          : tab === "bookings" ? (insights?.bookings ? <OfflineDocumentOrdersList kind="bookings" rows={insights.bookings} query={query} onOpen={onOpen} /> : missing)
+            : (
+              <>
+                {!query.trim() && <PendingOutboxSection scopeId={lists.scopeId} customers={lists.customers} />}
+                {orders.length > 0
+                  ? <OrderRows orders={orders} onOpen={onOpen} />
+                  : <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{t("offline.noOrders")}</p>}
+              </>
+            )}
     </div>
   );
 }
 
-export function OfflineOrderDetail({ lists, orderId, onBack, onOpen }: { lists: OfflineListsSnapshot; orderId: string; onBack: () => void; onOpen: Open }) {
+export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen }: { lists: OfflineListsSnapshot; insights: OfflineInsightsSnapshot | null; orderId: string; onBack: () => void; onOpen: Open }) {
   const t = useTranslations();
   const locale = useLocale();
-  const order = lists.orders.find((row) => row.id === orderId);
+  // Sales come from the lists snapshot; quotes and bookings from insights.
+  const order: OfflineOrderRow | undefined = lists.orders.find((row) => row.id === orderId)
+    ?? insights?.quotes?.find((row) => row.id === orderId)
+    ?? insights?.bookings?.find((row) => row.id === orderId);
   const back = <BackButton label={t("nav.mobileOrders")} onBack={onBack} />;
   if (!order) {
     return (
@@ -237,9 +267,14 @@ export function OfflineOrderDetail({ lists, orderId, onBack, onOpen }: { lists: 
         </MobileListSection>
         <MobileListSection>
           <DetailRow label={t("offline.detail.total")} value={formatCurrency(total)} />
-          <DetailRow label={t("offline.detail.paid")} value={formatCurrency(paid)} />
-          {due > 0 && <DetailRow label={t("offline.detail.due")} value={formatCurrency(due)} tone="danger" />}
-          {method && <DetailRow label={t("offline.detail.paymentMethod")} value={method} />}
+          {/* Quotes take no payments. */}
+          {order.documentType !== "quote" && (
+            <>
+              <DetailRow label={t("offline.detail.paid")} value={formatCurrency(paid)} />
+              {due > 0 && <DetailRow label={t("offline.detail.due")} value={formatCurrency(due)} tone="danger" />}
+              {method && <DetailRow label={t("offline.detail.paymentMethod")} value={method} />}
+            </>
+          )}
         </MobileListSection>
         {lines && lines.length > 0 && (
           <MobileListSection title={t("offline.detail.items")}>
@@ -273,18 +308,21 @@ function asMobileCustomer(customer: OfflineCustomerRow) {
   return { ...customer, type: customer.type as Parameters<typeof CustomerMobileRow>[0]["customer"]["type"] };
 }
 
-export function OfflineCustomersScreen({ lists, onOpen }: { lists: OfflineListsSnapshot; onOpen: Open }) {
+export function OfflineCustomersScreen({ lists, owingOnly = false, onOpen }: { lists: OfflineListsSnapshot; owingOnly?: boolean; onOpen: Open }) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
   const customers = useMemo(
-    () => lists.customers.filter((customer) => matches(query, customer.name, customer.phone, customer.code)),
-    [lists.customers, query],
+    () => lists.customers.filter((customer) => (!owingOnly || Number(customer.currentDebt) > 0)
+      && matches(query, customer.name, customer.phone, customer.code)),
+    [lists.customers, owingOnly, query],
   );
   return (
     <div className="min-h-full bg-surface">
       <MobileTopBar
         title={t("mobile.customers.title")}
-        subtitle={t("offline.customersSavedAt", { time: formatSavedAt(lists.savedAt) })}
+        subtitle={owingOnly
+          ? `${t("offline.owingOnly")} · ${t("offline.customersSavedAt", { time: formatSavedAt(lists.savedAt) })}`
+          : t("offline.customersSavedAt", { time: formatSavedAt(lists.savedAt) })}
         className="pt-3"
       />
       <div className="px-4 pb-3">

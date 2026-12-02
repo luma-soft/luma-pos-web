@@ -1,9 +1,9 @@
 /* LumaPOS PWA: cache only public, immutable app assets and the public
-   offline shell (/offline: Sales + Inventory, rendered without any
+   offline shell (/offline: every main tab, rendered without any
    tenant/user data). NEVER persist authenticated HTML/RSC/API.
    The shell reads only the device's own scoped IndexedDB data
    (src/lib/offline/pos-boot-snapshot.ts, Product Catalog). */
-const CACHE = "lumapos-static-v11";
+const CACHE = "lumapos-static-v12";
 const SHELL_CACHE = "lumapos-offline-shell-v2";
 const APP_SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-180.png"];
 const OFFLINE_DOCUMENT = "/offline.html";
@@ -83,38 +83,73 @@ async function cachedShell() {
   return shell.match(OFFLINE_SHELL);
 }
 
-/** The offline screen matching the page the user tried to open. */
+/** The offline screen matching the page the user tried to open.
+    Same mapping as src/lib/offline/offline-routes.ts; keep both in sync.
+    Pages without an offline version open the shell's default screen. */
 const UUID_RE = /^[0-9a-f-]{36}$/i;
+const OFFLINE_SCREENS = ["overview", "pos", "inventory", "product", "orders", "order", "customers", "customer", "suppliers", "supplier", "reports", "more"];
+
+function offlineScreenParams(url) {
+  const params = new URLSearchParams();
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const query = url.searchParams;
+  const detailOrderId = query.get("detailOrderId");
+  const detailCustomerId = query.get("detailCustomerId");
+  const detailSupplierId = query.get("detailSupplierId");
+  const product = path.match(/^\/products\/([0-9a-f-]{36})$/i);
+  const order = path.match(/^\/orders\/([0-9a-f-]{36})$/i);
+  const customer = path.match(/^\/customers\/([0-9a-f-]{36})$/i);
+  const supplier = path.match(/^\/suppliers\/([0-9a-f-]{36})$/i);
+  const set = (screen, id) => {
+    params.set("screen", screen);
+    if (id) params.set("id", id);
+    return params;
+  };
+  if (order || (detailOrderId && UUID_RE.test(detailOrderId))) return set("order", order ? order[1] : detailOrderId);
+  if (customer || (detailCustomerId && UUID_RE.test(detailCustomerId))) return set("customer", customer ? customer[1] : detailCustomerId);
+  if (supplier || (detailSupplierId && UUID_RE.test(detailSupplierId))) return set("supplier", supplier ? supplier[1] : detailSupplierId);
+  if (product) return set("product", product[1]);
+  if (path === OFFLINE_SHELL) {
+    return OFFLINE_SCREENS.includes(query.get("screen")) ? new URLSearchParams(query) : params;
+  }
+  if (path === "/dashboard" || path === "/") {
+    set("overview");
+    if (query.get("range")) params.set("range", query.get("range"));
+    return params;
+  }
+  if (path === "/pos") return set("pos");
+  if (path === "/reports") {
+    set("reports");
+    if (query.get("period")) params.set("period", query.get("period"));
+    return params;
+  }
+  if (path === "/more") return set("more");
+  if (path === "/suppliers" || (path === "/partners" && query.get("tab") === "suppliers")) return set("suppliers");
+  if (path === "/customers" || path === "/partners") {
+    set("customers");
+    if (query.get("owing") === "1") params.set("owing", "1");
+    return params;
+  }
+  const documentPath = path.match(/^\/(returns|quotes|bookings)$/);
+  if (documentPath || path === "/sales" || path === "/orders" || path === "/invoices") {
+    set("orders");
+    const tab = documentPath ? documentPath[1] : query.get("tab");
+    if (tab === "returns" || tab === "quotes" || tab === "bookings") params.set("tab", tab);
+    return params;
+  }
+  if (path === "/inventory" || path.startsWith("/inventory/") || path === "/products") {
+    const tab = query.get("tab");
+    if (tab && tab !== "products") return null;
+    for (const [key, value] of query) if (key !== "tab" && key !== "screen") params.set(key, value);
+    return set("inventory");
+  }
+  return null;
+}
 
 function offlineTarget(url) {
-  const params = new URLSearchParams();
-  const path = url.pathname;
-  const product = path.match(/^\/products\/([0-9a-f-]{36})\/?$/i);
-  const order = path.match(/^\/orders\/([0-9a-f-]{36})\/?$/i);
-  const customer = path.match(/^\/customers\/([0-9a-f-]{36})\/?$/i);
-  const detailOrderId = url.searchParams.get("detailOrderId");
-  const detailCustomerId = url.searchParams.get("detailCustomerId");
-  if (order || (path === "/sales" && detailOrderId && UUID_RE.test(detailOrderId))) {
-    params.set("screen", "order");
-    params.set("id", order ? order[1] : detailOrderId);
-  } else if (customer || (path === "/partners" && detailCustomerId && UUID_RE.test(detailCustomerId))) {
-    params.set("screen", "customer");
-    params.set("id", customer ? customer[1] : detailCustomerId);
-  } else if (path === "/sales" || path === "/orders") {
-    params.set("screen", "orders");
-  } else if (path === "/customers" || (path === "/partners" && (url.searchParams.get("tab") ?? "customers") === "customers")) {
-    params.set("screen", "customers");
-  } else if (product) {
-    params.set("screen", "product");
-    params.set("id", product[1]);
-  } else if (url.pathname === "/inventory" || url.pathname.startsWith("/inventory/") || url.pathname === "/products") {
-    // Keep list filters (q, category, stock, sort, ...): the screen reads them.
-    for (const [key, value] of url.searchParams) if (key !== "tab" && key !== "screen") params.set(key, value);
-    params.set("screen", "inventory");
-  } else {
-    params.set("screen", "pos");
-  }
-  return `${OFFLINE_SHELL}?${params.toString()}`;
+  const params = offlineScreenParams(url);
+  const search = params ? params.toString() : "";
+  return search ? `${OFFLINE_SHELL}?${search}` : OFFLINE_SHELL;
 }
 
 /** Server unreachable: open the offline shell (same URL for reloads), else the notice page. */

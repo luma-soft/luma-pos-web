@@ -4,7 +4,9 @@ import { useEffect } from "react";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 import {
   OFFLINE_LISTS_REFRESH_MS,
+  readOfflineInsights,
   readOfflineLists,
+  saveOfflineInsights,
   saveOfflineLists,
   saveOfflineSession,
   warmOfflineShell,
@@ -12,6 +14,7 @@ import {
   type OfflineSession,
 } from "@/lib/offline/pos-boot-snapshot";
 import { loadOfflineListsSnapshot } from "@/app/offline/snapshot-actions";
+import { loadOfflineInsightsSnapshot } from "@/app/offline/insights-actions";
 
 let listsRefreshInFlight = false;
 
@@ -45,10 +48,28 @@ async function refreshOfflineLists(session: OfflineSession) {
   }
 }
 
+let insightsRefreshInFlight = false;
+
+/** Refresh Overview, Reports, other sales documents and suppliers when stale. */
+async function refreshOfflineInsights(session: OfflineSession) {
+  if (insightsRefreshInFlight || session.role === "technician") return;
+  insightsRefreshInFlight = true;
+  try {
+    const current = await readOfflineInsights(session.scopeId);
+    if (current && Date.now() - new Date(current.savedAt).getTime() < OFFLINE_LISTS_REFRESH_MS) return;
+    const payload = await loadOfflineInsightsSnapshot();
+    if (payload) await saveOfflineInsights({ ...payload, scopeId: session.scopeId, userId: session.userId });
+  } catch {
+    // Keep the previous snapshot and retry later.
+  } finally {
+    insightsRefreshInFlight = false;
+  }
+}
+
 /**
  * Remembers who is signed in on this device (ids only), keeps the public
  * offline shell cached and refreshes the on-device lists, so a cold launch
- * without a server can still open Sales, Inventory, Orders and Customers.
+ * without a server can still open every main tab with the last saved data.
  */
 export function OfflineSessionRecorder({ scopeId, userId, role, initialDefaultSort }: OfflineSession) {
   const offlineSyncEnabled = useOfflineSyncEnabled();
@@ -57,7 +78,10 @@ export function OfflineSessionRecorder({ scopeId, userId, role, initialDefaultSo
     const session = { scopeId, userId, role, initialDefaultSort };
     if (!saveOfflineSession(session)) return;
     warmOfflineShell();
-    const timer = window.setTimeout(() => { void refreshOfflineLists(session); }, 3000);
+    // Lists first: Sales screens need them most. Insights follow.
+    const timer = window.setTimeout(() => {
+      void refreshOfflineLists(session).then(() => refreshOfflineInsights(session));
+    }, 3000);
     return () => window.clearTimeout(timer);
   }, [offlineSyncEnabled, scopeId, userId, role, initialDefaultSort]);
   return null;
