@@ -145,7 +145,8 @@ function PendingOutboxSection({ scopeId, customers }: { scopeId: string; custome
           const payload = (item.payload ?? {}) as OutboxPayload;
           const products = (payload.items ?? []).map((line) => names.get(line.productId)).filter(Boolean).join(", ");
           const customer = payload.customerId ? customerNames.get(payload.customerId) ?? t("offline.detail.customer") : t("orders.walkIn");
-          const time = new Date(payload.saleTime ?? item.savedAt).toISOString();
+          const saleDate = payload.saleTime ? new Date(payload.saleTime) : null;
+          const time = new Date(saleDate && Number.isFinite(saleDate.getTime()) ? saleDate : item.savedAt).toISOString();
           return (
             <div key={item.storageId} className="group flex min-h-[60px] items-center pl-ios-inset">
               <div className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
