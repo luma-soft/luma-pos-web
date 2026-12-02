@@ -24,6 +24,7 @@ import { productCatalogScopeId } from "@/lib/product-catalog";
 import { getProductSortPreference } from "@/lib/product-sort-preference-server";
 import { randomUUID } from "node:crypto";
 import { RouteTransitions } from "@/components/route-transitions";
+import { MobilePendingPushHost } from "@/components/mobile-push-stack";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +94,8 @@ export default async function AppLayout({
       </aside>
 
       <main className="min-w-0 flex-1 overflow-x-hidden max-lg:overflow-x-clip">
-        <RouteTransitions><div className="pb-(--mobile-tabbar-space) lg:pb-0">{children}</div></RouteTransitions>
+        <RouteTransitions><div data-route-layer className="pb-(--mobile-tabbar-space) lg:pb-0">{children}</div></RouteTransitions>
+        <MobilePendingPushHost />
         <MobileTabBar role={role} />
         <PullToRefresh />
         {context.features.ai_assistant && store.prefs.ai.openaiApiKeySet && store.prefs.ai.showFloatingLauncher && <AiAssistantLauncher />}

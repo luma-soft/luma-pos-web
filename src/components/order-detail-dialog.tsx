@@ -1,10 +1,12 @@
 "use client";
 
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { DetailCloseContext } from "@/components/mobile-detail-nav";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { iosMotionEnabled } from "@/components/ios-motion";
+import { claimPendingPush, popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
 
 export function OrderDetailDialog({
   orderId,
@@ -20,7 +22,29 @@ export function OrderDetailDialog({
   const searchParams = useSearchParams();
   const isOpen = searchParams.get("detailOrderId") === orderId;
   const dialogRef = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => {
+  // Phones push the detail like a navigation screen: it slides in (unless the
+  // list already slid in a placeholder for it) and slides out on back.
+  // The motion classes go straight onto the dialog: they are purely visual.
+  const leavingRef = useRef(false);
+  const enteredRef = useRef(false);
+  const ownerRef = useRef({});
+  // Layout effect: start the slide before the first paint, so it never flashes.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) {
+      enteredRef.current = false;
+      return;
+    }
+    if (enteredRef.current) return;
+    enteredRef.current = true;
+    leavingRef.current = false;
+    dialog.classList.remove("ios-push-out", "pointer-events-none");
+    if (claimPendingPush(ownerRef.current)) return;
+    pushUnderlay(ownerRef.current);
+    dialog.classList.add("ios-push-in");
+  }, [isOpen]);
+
+  const removeFromUrl = useCallback(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("detailOrderId") !== orderId) return;
 
@@ -34,6 +58,20 @@ export function OrderDetailDialog({
     );
   }, [orderId]);
 
+  const close = useCallback(() => {
+    if (leavingRef.current) return;
+    popUnderlay(ownerRef.current);
+    const dialog = dialogRef.current;
+    if (!iosMotionEnabled() || !dialog) {
+      removeFromUrl();
+      return;
+    }
+    leavingRef.current = true;
+    dialog.classList.remove("ios-push-in");
+    dialog.classList.add("ios-push-out", "pointer-events-none");
+    window.setTimeout(removeFromUrl, 300);
+  }, [removeFromUrl]);
+
   useModalLayer({ open: isOpen, onEscape: close, elementRef: dialogRef });
 
   // The server-rendered parallel route can remain mounted after a shallow URL update.
@@ -41,7 +79,7 @@ export function OrderDetailDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] max-lg:bg-transparent max-lg:backdrop-blur-none sm:items-center sm:p-5"
       onMouseDown={close}
     >
       <div

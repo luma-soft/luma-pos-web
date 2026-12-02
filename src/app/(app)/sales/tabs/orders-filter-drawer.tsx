@@ -1,5 +1,7 @@
 "use client";
 
+import { usePresence } from "@/components/ios-motion";
+import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/ui/toggle";
 import {
   useCallback,
@@ -185,6 +187,8 @@ export function OrdersFilterDrawer({ values }: { values: OrdersFilterValues }) {
   const panelRef = useRef<HTMLElement>(null);
   const requestId = useRef(0);
   const [open, setOpen] = useState(false);
+  // Phones: the full-screen filter sheet slides back down when dismissed.
+  const sheet = usePresence(open, 300);
   const [dateScreenOpen, setDateScreenOpen] = useState(false);
   const [draft, setDraft] = useState<OrdersFilterDraft>(() =>
     createDraftFromValues(values),
@@ -409,9 +413,9 @@ export function OrdersFilterDrawer({ values }: { values: OrdersFilterValues }) {
         />}
       />
 
-      {open && (
+      {sheet.mounted && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/35"
+          className={cn("fixed inset-0 z-50 bg-slate-950/35 max-lg:bg-transparent", sheet.closing && "pointer-events-none")}
           role="presentation"
           onMouseDown={closeDrawer}
         >
@@ -420,7 +424,7 @@ export function OrdersFilterDrawer({ values }: { values: OrdersFilterValues }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="orders-filter-title"
-            className="ml-auto flex h-[100dvh] w-full max-w-none flex-col overflow-hidden bg-surface shadow-2xl max-lg:bg-canvas lg:h-full lg:max-w-md lg:overflow-visible"
+            className={cn("ml-auto flex h-[100dvh] w-full max-w-none flex-col overflow-hidden bg-surface shadow-2xl max-lg:bg-canvas lg:h-full lg:max-w-md lg:overflow-visible", sheet.closing && "ios-sheet-out")}
             onMouseDown={(event) => event.stopPropagation()}
           >
             <MobileFilterHeader

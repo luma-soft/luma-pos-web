@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useHideMobileTabBar } from "@/components/mobile-tabbar-visibility";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { iosMotionEnabled } from "@/components/ios-motion";
+import { popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
 
 /**
  * A screen pushed onto the phone navigation stack (SwiftUI navigationDestination):
@@ -35,16 +36,25 @@ export function MobilePushedScreen({
   // Pop: slide the screen back out to the right before the caller unmounts it.
   const [leaving, setLeaving] = useState(false);
   const leaveTimerRef = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(leaveTimerRef.current), []);
+  const ownerRef = useRef({});
+  const releaseUnderlay = useCallback(() => popUnderlay(ownerRef.current), []);
+  useEffect(() => {
+    pushUnderlay(ownerRef.current);
+    return () => {
+      window.clearTimeout(leaveTimerRef.current);
+      releaseUnderlay();
+    };
+  }, [releaseUnderlay]);
   const back = useCallback(() => {
     if (leaving) return;
+    releaseUnderlay();
     if (!iosMotionEnabled()) {
       onBack();
       return;
     }
     setLeaving(true);
     leaveTimerRef.current = window.setTimeout(onBack, 300);
-  }, [leaving, onBack]);
+  }, [leaving, onBack, releaseUnderlay]);
   useModalLayer({ onEscape: back, elementRef: layerSurfaceRef });
 
   return createPortal(

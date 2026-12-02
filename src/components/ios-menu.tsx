@@ -6,14 +6,13 @@ import { cn } from "@/lib/utils";
 import { usePresence } from "@/components/ios-motion";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 
-const MENU_WIDTH = 254;
+const MENU_WIDTH = 250;
 const EDGE = 12;
-const GAP = 8;
 
 /**
  * UIMenu (iOS 26) attached to a toolbar button: a translucent rounded panel that
- * blooms out of its button, 44pt rows with the icon leading, groups separated by
- * a wide gap line. Taps outside dismiss it without dimming the screen. Rows are
+ * grows out of the button and covers it, 42pt rows with accent icons leading.
+ * Taps outside dismiss it without dimming the screen. Rows are
  * the screen's own action buttons, restyled by `.ios-menu-rows` in globals.css;
  * a row marked `data-menu-action` dismisses the menu when chosen.
  */
@@ -30,7 +29,7 @@ export function IosMenuPopover({
   label: string;
   children: ReactNode;
 }) {
-  const { mounted, closing } = usePresence(open, 180);
+  const { mounted, closing } = usePresence(open, 240);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties | null>(null);
   useModalLayer({ open, onEscape: onClose, elementRef: surfaceRef });
@@ -46,19 +45,24 @@ export function IosMenuPopover({
       const width = Math.min(MENU_WIDTH, viewportWidth - EDGE * 2);
       const height = menu.scrollHeight;
       const alignRight = anchor.left + anchor.width / 2 > viewportWidth / 2;
-      const below = viewportHeight - anchor.bottom - GAP - EDGE;
-      const above = anchor.top - GAP - EDGE;
+      // Like iOS, the menu covers its button: top edges line up when it opens
+      // down, bottom edges when it has to open up.
+      const below = viewportHeight - anchor.top - EDGE;
+      const above = anchor.bottom - EDGE;
       const openUp = height > below && above > below;
-      const horizontal = alignRight
-        ? { right: Math.max(EDGE, viewportWidth - anchor.right) }
-        : { left: Math.max(EDGE, anchor.left) };
+      const left = alignRight
+        ? Math.max(EDGE, Math.min(anchor.right, viewportWidth - EDGE) - width)
+        : Math.max(EDGE, anchor.left);
+      const top = openUp ? Math.max(EDGE, anchor.bottom - height) : anchor.top;
+      const anchorX = anchor.left + anchor.width / 2 - left;
+      const anchorY = anchor.top + anchor.height / 2 - top;
       setStyle({
         position: "fixed",
         width,
+        left,
+        top,
         maxHeight: Math.max(120, openUp ? above : below),
-        ...horizontal,
-        ...(openUp ? { bottom: viewportHeight - anchor.top + GAP } : { top: anchor.bottom + GAP }),
-        transformOrigin: `${openUp ? "bottom" : "top"} ${alignRight ? "right" : "left"}`,
+        transformOrigin: `${anchorX}px ${anchorY}px`,
       });
     };
     place();
@@ -80,13 +84,13 @@ export function IosMenuPopover({
           if ((event.target as HTMLElement).closest("[data-menu-action]")) onClose();
         }}
         className={cn(
-          "overflow-y-auto overscroll-contain rounded-[24px] py-1.5 font-ios shadow-[0_12px_48px_rgb(0_0_0/0.2),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:shadow-[0_12px_48px_rgb(0_0_0/0.6),0_0_0_0.5px_rgb(255_255_255/0.1)]",
+          "overflow-y-auto overscroll-contain rounded-[30px] py-2.5 font-ios shadow-[0_12px_48px_rgb(0_0_0/0.2),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:shadow-[0_12px_48px_rgb(0_0_0/0.6),0_0_0_0.5px_rgb(255_255_255/0.1)]",
           style && (closing ? "ios-menu-out" : "ios-menu-in"),
         )}
       >
         {/* Glass lives on its own layer: a backdrop-filter on the panel itself
             would trap the fixed confirm dialogs that some actions open. */}
-        <div className="pointer-events-none absolute inset-0 -z-10 rounded-[24px] bg-surface/82 backdrop-blur-2xl backdrop-saturate-150 dark:bg-[#2C2C2E]/85" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 -z-10 rounded-[30px] bg-surface/82 backdrop-blur-2xl backdrop-saturate-150 dark:bg-[#2C2C2E]/85" aria-hidden="true" />
         <div className="ios-menu-rows relative">{children}</div>
       </div>
     </div>,

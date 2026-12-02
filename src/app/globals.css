@@ -341,11 +341,14 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
 @keyframes ios-push-in { from { transform: translateX(100%); } }
 @keyframes ios-push-out { to { transform: translateX(100%); } }
 @keyframes ios-sheet-in { from { transform: translateY(100%); } }
+@keyframes ios-under-out { to { transform: translateX(-30%); filter: brightness(0.92); } }
+@keyframes ios-under-in { from { transform: translateX(-30%); filter: brightness(0.92); } }
 @keyframes ios-sheet-out { to { transform: translateY(100%); } }
 @keyframes ios-fade-in { from { opacity: 0; } }
 @keyframes ios-fade-out { to { opacity: 0; } }
-@keyframes ios-menu-in { from { opacity: 0; transform: scale(0.35); } 70% { opacity: 1; } }
-@keyframes ios-menu-out { to { opacity: 0; transform: scale(0.8); } }
+@keyframes ios-menu-in { from { opacity: 0.4; transform: scale(0.18); border-radius: 50%; } 60% { opacity: 1; } }
+@keyframes ios-menu-content-in { from { opacity: 0; filter: blur(8px); } }
+@keyframes ios-menu-out { to { opacity: 0; transform: scale(0.2); border-radius: 50%; } }
 @media (max-width: 1023px) {
   .ios-push-in { animation: ios-push-in var(--ios-nav-duration) var(--ios-nav-ease) backwards; box-shadow: -12px 0 32px rgb(0 0 0 / 0.12); }
   .ios-push-out { animation: ios-push-out 320ms var(--ios-nav-ease) forwards; box-shadow: -12px 0 32px rgb(0 0 0 / 0.12); }
@@ -353,9 +356,13 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
   .ios-sheet-out { animation: ios-sheet-out 300ms var(--ios-nav-ease) forwards; }
   .ios-fade-in { animation: ios-fade-in 300ms ease-out backwards; }
   .ios-fade-out { animation: ios-fade-out 260ms ease-in forwards; }
-  .ios-menu-in { animation: ios-menu-in 380ms cubic-bezier(0.2, 1.25, 0.3, 1) backwards; }
-  .ios-menu-out { animation: ios-menu-out 180ms ease-in forwards; }
-  [role="dialog"]:has(> [data-ios-sheet-header]) { animation: ios-sheet-in 460ms var(--ios-nav-ease) backwards; }
+  .ios-menu-in { animation: ios-menu-in 460ms cubic-bezier(0.25, 1.2, 0.35, 1) backwards; }
+  .ios-menu-in .ios-menu-rows { animation: ios-menu-content-in 320ms ease-out 80ms backwards; }
+  .ios-menu-out { animation: ios-menu-out 240ms cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+  [role="dialog"]:has(> [data-ios-sheet-header]):not(.ios-sheet-out) { animation: ios-sheet-in 460ms var(--ios-nav-ease) backwards; }
+  /* The screen under a pushed overlay slides 30% left and dims, then returns. */
+  .ios-under-pushed { animation: ios-under-out var(--ios-nav-duration) var(--ios-nav-ease) forwards; }
+  .ios-under-returning { animation: ios-under-in 320ms var(--ios-nav-ease) backwards; }
 }
 
 /* UIMenu rows (IosMenuPopover): each screen action becomes a 44pt row, icon leading. */
@@ -363,11 +370,11 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
   display: flex !important;
   width: 100% !important;
   height: auto !important;
-  min-height: 44px !important;
+  min-height: 42px !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 12px !important;
-  padding: 10px 16px !important;
+  gap: 14px !important;
+  padding: 9px 20px 9px 28px !important;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
@@ -387,16 +394,17 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
 }
 /* Rows without an icon keep their text aligned with the iconed rows. */
 .ios-menu-rows :is([data-menu-action], [role="group"] > button, [role="group"] > a, [role="group"] > div > button, [role="group"] > div > a):not(:has(> svg)) {
-  padding-left: 48px !important;
+  padding-left: 64px !important;
 }
 .ios-menu-rows :is([data-menu-action], [role="group"] > button, [role="group"] > a, [role="group"] > div > button, [role="group"] > div > a):active:not(:disabled) {
   background: rgb(120 120 128 / 0.16) !important;
 }
 .ios-menu-rows :is([data-menu-action], [role="group"] > button, [role="group"] > a, [role="group"] > div > button, [role="group"] > div > a) > svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 22px !important;
+  height: 22px !important;
   margin: 0 !important;
   flex-shrink: 0;
+  color: var(--color-ios-accent);
 }
 /* A trailing chevron (submenu, e.g. print formats) sits at the row end. */
 .ios-menu-rows :is([data-menu-action], [role="group"] > button, [role="group"] > a, [role="group"] > div > button, [role="group"] > div > a) > svg:last-child:not(:first-child) {
@@ -412,11 +420,6 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
 }
 .ios-menu-rows [role="group"] > div { width: 100% !important; }
 .ios-menu-rows :is([data-menu-action], [role="group"]) { margin: 0 !important; }
-.ios-menu-rows [role="group"] + [role="group"],
-.ios-menu-rows > [data-menu-action] + [role="group"],
-.ios-menu-rows > [role="group"] + [data-menu-action] {
-  border-top: 8px solid rgb(120 120 128 / 0.12);
-}
 
 /* Route push/pop: RouteTransitions animates these layers itself (Web Animations). */
 ::view-transition-old(root),
