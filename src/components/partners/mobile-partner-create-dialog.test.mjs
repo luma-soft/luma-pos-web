@@ -13,15 +13,16 @@ test("customer and supplier creation dialogs fit the phone with desktop sizes pr
     expect(source).toContain("lg:static");
     expect(source).toContain('aria-label={t("common.close")}');
   }
-  expect(supplier).toContain("lg:static lg:border-b-0");
 });
 
-test("desktop customer dialog keeps header and footer fixed while fields scroll",()=>{
-  expect(customer).toContain("lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0");
-  expect(customer).toContain("lg:static lg:mb-0 lg:shrink-0");
-  expect(customer).toContain("lg:min-h-0 lg:flex-1 lg:overflow-y-auto");
-  expect(customer).toContain("lg:shrink-0 lg:border-t");
-  expect(customer).toContain("dialogLayout");
+test("desktop creation dialogs keep header and footer fixed while fields scroll",()=>{
+  for(const source of [customer,supplier]){
+    expect(source).toContain("lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0");
+    expect(source).toContain("lg:static lg:mb-0 lg:shrink-0");
+    expect(source).toContain("lg:min-h-0 lg:flex-1 lg:overflow-y-auto");
+    expect(source).toContain("lg:shrink-0 lg:border-t");
+    expect(source).toContain("dialogLayout");
+  }
 });
 test("creation actions, validation and cancellation remain connected",()=>{
   expect(customer).toContain("zodResolver(createCustomerSchema)");
