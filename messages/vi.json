@@ -6215,7 +6215,8 @@
       "alreadyCancelled": "Chứng từ đã được hủy.",
       "cashTransactionMissing": "Không tìm thấy giao dịch quỹ của phiếu này nên chưa thể hủy an toàn.",
       "useSource": "Vui lòng hủy giao dịch từ chứng từ gốc liên quan."
-    }
+    },
+    "adjustmentWarning": "Hệ thống sẽ hoàn lại phần công nợ đã điều chỉnh. Phiếu điều chỉnh không tạo giao dịch sổ quỹ nên không có giao dịch đảo."
   },
   "editBlocked": {
     "title": "Không thể sửa {code}",

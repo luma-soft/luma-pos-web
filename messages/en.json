@@ -6215,7 +6215,8 @@
       "alreadyCancelled": "This record has already been cancelled.",
       "cashTransactionMissing": "The cashbook entry for this voucher is missing, so it cannot be safely cancelled.",
       "useSource": "Cancel this transaction from its source record."
-    }
+    },
+    "adjustmentWarning": "The adjusted debt amount will be reversed. Adjustments have no cashbook entry, so nothing is posted to the cashbook."
   },
   "editBlocked": {
     "title": "Can't edit {code}",

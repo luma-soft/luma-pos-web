@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { Routes } from "@/lib/routes";
+import { CancelFinancialVoucherButton } from "@/components/partners/cancel-financial-voucher-button";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 type Receipt = {
@@ -27,6 +28,9 @@ type Entry = {
   reason: string | null;
   reference: string | null;
   note: string | null;
+  status?: string;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
   createdAt: string;
 };
 type Preview = {
@@ -44,6 +48,8 @@ type State = { status: "loading" } | { status: "error" } | { status: "ready"; vo
 export function SupplierVoucherDetail({ supplierId, voucherId }: { supplierId: string; voucherId: string }) {
   const t = useTranslations();
   const [state, setState] = useState<State>({ status: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,7 +74,7 @@ export function SupplierVoucherDetail({ supplierId, voucherId }: { supplierId: s
         }
       });
     return () => controller.abort();
-  }, [supplierId, voucherId]);
+  }, [supplierId, voucherId, reloadKey]);
 
   if (state.status === "loading") {
     return (
@@ -102,11 +108,17 @@ export function SupplierVoucherDetail({ supplierId, voucherId }: { supplierId: s
         code={receipt.code}
         title={t("suppliers.voucher.paymentTitle")}
         createdAt={receipt.createdAt}
-        badge={
-          <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", cancelled ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok")}>
-            {t(cancelled ? "financialVoucherCancellation.cancelled" : "financialVoucherCancellation.confirmed")}
-          </span>
-        }
+        badge={<StatusBadge cancelled={cancelled} />}
+        action={!cancelled && (
+          <CancelFinancialVoucherButton
+            kind="supplier"
+            receiptId={receipt.id}
+            partyId={voucher.supplier.id}
+            code={receipt.code}
+            amount={receipt.amount}
+            onCancelled={reload}
+          />
+        )}
       >
         <Field label={t("suppliers.voucher.supplier")}>{supplierLink}</Field>
         <Field label={t("suppliers.voucher.amount")}>
@@ -128,8 +140,24 @@ export function SupplierVoucherDetail({ supplierId, voucherId }: { supplierId: s
   }
 
   const { entry, purchaseCode } = voucher;
+  const entryCancelled = entry.status === "cancelled";
   return (
-    <VoucherShell code={entry.code} title={t("suppliers.voucher.adjustmentTitle")} createdAt={entry.createdAt}>
+    <VoucherShell
+      code={entry.code}
+      title={t("suppliers.voucher.adjustmentTitle")}
+      createdAt={entry.createdAt}
+      badge={<StatusBadge cancelled={entryCancelled} />}
+      action={!entryCancelled && (
+        <CancelFinancialVoucherButton
+          kind="supplierAdjustment"
+          entryId={entry.id}
+          partyId={voucher.supplier.id}
+          code={entry.code}
+          amount={Math.abs(entry.amount)}
+          onCancelled={reload}
+        />
+      )}
+    >
       <Field label={t("suppliers.voucher.supplier")}>{supplierLink}</Field>
       <Field label={t("suppliers.voucher.adjustment")}>
         <span className={cn("font-semibold tabular-nums", entry.amount < 0 ? "text-ok" : "text-warn")}>
@@ -146,6 +174,12 @@ export function SupplierVoucherDetail({ supplierId, voucherId }: { supplierId: s
       </Field>
       <Field label={t("suppliers.voucher.reference")}>{entry.reference || "—"}</Field>
       <Field label={t("suppliers.voucher.note")}>{entry.note || "—"}</Field>
+      {entryCancelled && (
+        <>
+          <Field label={t("suppliers.voucher.cancelledAt")}>{entry.cancelledAt ? formatDate(entry.cancelledAt) : "—"}</Field>
+          <Field label={t("financialVoucherCancellation.reasonLabel")}>{entry.cancellationReason || "—"}</Field>
+        </>
+      )}
     </VoucherShell>
   );
 }
@@ -155,23 +189,28 @@ function VoucherShell({
   title,
   createdAt,
   badge,
+  action,
   children,
 }: {
   code: string;
   title: string;
   createdAt: string;
   badge?: React.ReactNode;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 lg:p-8">
-      <header className="space-y-1">
-        <div className="text-sm text-slate-500">{title}</div>
-        <h1 className="text-xl font-semibold">{code}</h1>
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <span>{formatDate(createdAt)}</span>
-          {badge}
+      <header className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-sm text-slate-500">{title}</div>
+          <h1 className="text-xl font-semibold">{code}</h1>
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <span>{formatDate(createdAt)}</span>
+            {badge}
+          </div>
         </div>
+        {action}
       </header>
       <dl className="divide-y divide-border-soft rounded-card border border-border-soft bg-surface px-4">{children}</dl>
     </div>
@@ -184,5 +223,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <dt className="text-slate-500">{label}</dt>
       <dd className="text-right font-medium">{children}</dd>
     </div>
+  );
+}
+
+function StatusBadge({ cancelled }: { cancelled: boolean }) {
+  const t = useTranslations();
+  return (
+    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", cancelled ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok")}>
+      {t(cancelled ? "financialVoucherCancellation.cancelled" : "financialVoucherCancellation.confirmed")}
+    </span>
   );
 }

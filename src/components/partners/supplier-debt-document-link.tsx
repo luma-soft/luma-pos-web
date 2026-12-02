@@ -7,6 +7,7 @@ export type SupplierDebtDocument = {
   code: string;
   purchaseOrderId: string | null;
   receiptId?: string | null;
+  entryId?: string | null;
 };
 
 /** Full-page URL of the document behind a supplier payables ledger row. */
@@ -24,7 +25,7 @@ export function supplierDebtDocumentHref(row: SupplierDebtDocument, supplierId: 
       if (!row.receiptId) return row.purchaseOrderId ? Routes.purchaseDetail(row.purchaseOrderId) : null;
       return supplierVoucherHref(supplierId, row.receiptId);
     case "adjustment":
-      return supplierVoucherHref(supplierId, row.id);
+      return supplierVoucherHref(supplierId, row.entryId ?? row.id);
   }
 }
 

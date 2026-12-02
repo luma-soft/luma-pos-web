@@ -120,6 +120,7 @@ type SupplierDebtRow = {
   reason: string | null;
   receiptId?: string | null;
   receiptStatus?: string | null;
+  entryId?: string | null;
   cancellationReason?: string | null;
 };
 
@@ -837,6 +838,7 @@ function SupplierDebtPanel({ rows, supplierId, onChanged }: { rows: SupplierDebt
                 </div>
               </div>
               {row.kind === "payment" && row.receiptId && row.receiptStatus === "confirmed" && <CancelFinancialVoucherButton kind="supplier" receiptId={row.receiptId} partyId={supplierId} code={row.code} amount={Math.abs(row.value)} onCancelled={onChanged} />}
+              {row.kind === "adjustment" && row.entryId === row.id && row.receiptStatus === "confirmed" && <CancelFinancialVoucherButton kind="supplierAdjustment" entryId={row.entryId} partyId={supplierId} code={row.code} amount={Math.abs(row.value)} onCancelled={onChanged} />}
               <div className="flex items-center justify-between gap-3 border-t border-border-soft pt-2 text-xs">
                 <span className="text-slate-500">{t("suppliers.details.debtCols.balance")}</span>
                 <span className="font-semibold tabular-nums">{formatCurrency(row.balance)}</span>
@@ -877,6 +879,16 @@ function SupplierDebtPanel({ rows, supplierId, onChanged }: { rows: SupplierDebt
                       <CancelFinancialVoucherButton
                         kind="supplier"
                         receiptId={row.receiptId}
+                        partyId={supplierId}
+                        code={row.code}
+                        amount={Math.abs(row.value)}
+                        onCancelled={onChanged}
+                      />
+                    )}
+                    {row.kind === "adjustment" && row.entryId === row.id && row.receiptStatus === "confirmed" && (
+                      <CancelFinancialVoucherButton
+                        kind="supplierAdjustment"
+                        entryId={row.entryId}
                         partyId={supplierId}
                         code={row.code}
                         amount={Math.abs(row.value)}

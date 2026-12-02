@@ -17,3 +17,7 @@ export async function cancelSupplierPayable(...args: Parameters<typeof backend.c
 export async function createSupplierPayableEntry(...args: Parameters<typeof backend.createSupplierPayableEntry>): Promise<Awaited<ReturnType<typeof backend.createSupplierPayableEntry>>> {
   return callBackend("lib/actions/payables.ts#createSupplierPayableEntry", args);
 }
+
+export async function cancelSupplierPayableEntry(...args: Parameters<typeof backend.cancelSupplierPayableEntry>): Promise<Awaited<ReturnType<typeof backend.cancelSupplierPayableEntry>>> {
+  return callBackend("lib/actions/payables.ts#cancelSupplierPayableEntry", args);
+}
