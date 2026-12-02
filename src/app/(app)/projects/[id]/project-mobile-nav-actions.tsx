@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { useTranslations } from "next-intl";
 import { Ellipsis, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
@@ -30,6 +30,7 @@ export function ProjectMobileNavActions({
 }) {
   const t = useTranslations();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [editOpen, setEditOpen] = useState(false);
   const completed = project.status === "done";
   const remove = useProjectDelete(project.id, project.name);
@@ -42,6 +43,7 @@ export function ProjectMobileNavActions({
   return (
     <>
       <button
+        ref={menuButtonRef}
         type="button"
         onClick={() => setMenuOpen(true)}
         aria-label={t("common.actions")}
@@ -54,7 +56,7 @@ export function ProjectMobileNavActions({
           <Ellipsis className="size-4" strokeWidth={3} aria-hidden="true" />
         </span>
       </button>
-      <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)}>
+      <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} anchorRef={menuButtonRef}>
         {canEdit && <MenuAction icon={Pencil} label={t("common.edit")} onSelect={() => setEditOpen(true)} />}
         {canReopen && completed && (
           <MenuAction icon={RotateCcw} label={t("projects.reopen")} onSelect={() => void completion.act()} disabled={completion.busy} />

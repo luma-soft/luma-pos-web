@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -124,6 +124,7 @@ export function NotificationsMobile({
   const tc = useTranslations();
   const locale = useLocale();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [detail, setDetail] = useState<NotificationRow | null>(null);
   const highlighted = actionableRows.find((row) => row.priority === "high") ?? actionableRows[0];
 
@@ -171,7 +172,7 @@ export function NotificationsMobile({
                     <ListFilter className="size-3.5" strokeWidth={3} aria-hidden="true" />
                   </span>
                 </button>
-                <button type="button" onClick={() => setMenuOpen(true)} aria-label={t("moreActions")} aria-haspopup="dialog" data-button-radius="pill" className="grid size-10 place-items-center rounded-full">
+                <button ref={menuButtonRef} type="button" onClick={() => setMenuOpen(true)} aria-label={t("moreActions")} aria-haspopup="dialog" data-button-radius="pill" className="grid size-10 place-items-center rounded-full">
                   <span className="grid size-[26px] place-items-center rounded-full border-2 border-current">
                     <Ellipsis className="size-4" strokeWidth={3} aria-hidden="true" />
                   </span>
@@ -254,7 +255,7 @@ export function NotificationsMobile({
         </>
       )}
 
-      <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t("moreActions")}>
+      <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t("moreActions")} anchorRef={menuButtonRef}>
         <div className="space-y-2">
           <MenuAction icon={CheckCircle2} label={t("markAllRead")} disabled={unreadCount === 0} onSelect={() => { setMenuOpen(false); onMarkAllRead(); }} />
         </div>

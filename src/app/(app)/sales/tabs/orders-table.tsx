@@ -594,6 +594,7 @@ function OrderMobileBatchFooter({
 }) {
   const t = useTranslations("mobile.invoices");
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const choose = (action: () => void) => () => {
     setMenuOpen(false);
     action();
@@ -614,12 +615,12 @@ function OrderMobileBatchFooter({
           <button type="button" onClick={onExit} disabled={busy} className="h-[50px] rounded-[14px] border-[1.5px] border-ios-stroke/60 bg-surface text-[17px] font-semibold text-ios-accent disabled:opacity-55">
             {t("batchCancel")}
           </button>
-          <button type="button" onClick={() => setMenuOpen(true)} disabled={busy || selectedCount === 0} className="grid h-[50px] place-items-center rounded-[14px] bg-ios-accent text-[17px] font-semibold text-white disabled:opacity-55">
+          <button ref={menuButtonRef} type="button" onClick={() => setMenuOpen(true)} disabled={busy || selectedCount === 0} className="grid h-[50px] place-items-center rounded-[14px] bg-ios-accent text-[17px] font-semibold text-white disabled:opacity-55">
             {busy ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : t("batchActions")}
           </button>
         </div>
       </div>
-      <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t("batchActions")}>
+      <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t("batchActions")} anchorRef={menuButtonRef}>
         <div className="space-y-2">
           <MenuAction icon={Printer} label={t("batchPrint")} onSelect={choose(onPrint)} />
           <MenuAction icon={Files} label={t("batchMerge")} disabled={selectedCount < 2} onSelect={choose(onMerge)} />

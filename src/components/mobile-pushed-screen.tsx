@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DetailCloseContext, MobileDetailNav } from "@/components/mobile-detail-nav";
 import { cn } from "@/lib/utils";
 import { useHideMobileTabBar } from "@/components/mobile-tabbar-visibility";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { iosMotionEnabled } from "@/components/ios-motion";
 
 /**
  * A screen pushed onto the phone navigation stack (SwiftUI navigationDestination):
@@ -31,14 +32,31 @@ export function MobilePushedScreen({
 }) {
   useHideMobileTabBar();
   const layerSurfaceRef = useRef<HTMLDivElement>(null);
-  useModalLayer({ onEscape: onBack, elementRef: layerSurfaceRef });
+  // Pop: slide the screen back out to the right before the caller unmounts it.
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(leaveTimerRef.current), []);
+  const back = useCallback(() => {
+    if (leaving) return;
+    if (!iosMotionEnabled()) {
+      onBack();
+      return;
+    }
+    setLeaving(true);
+    leaveTimerRef.current = window.setTimeout(onBack, 300);
+  }, [leaving, onBack]);
+  useModalLayer({ onEscape: back, elementRef: layerSurfaceRef });
 
   return createPortal(
-    <DetailCloseContext.Provider value={onBack}>
+    <DetailCloseContext.Provider value={back}>
       <div ref={layerSurfaceRef}
         role="dialog"
         aria-modal="true"
-        className={cn("fixed inset-0 flex flex-col overflow-y-auto overscroll-contain bg-canvas lg:hidden", className)}
+        className={cn(
+          "fixed inset-0 flex flex-col overflow-y-auto overscroll-contain bg-canvas lg:hidden",
+          leaving ? "ios-push-out pointer-events-none" : "ios-push-in",
+          className,
+        )}
         style={{ zIndex: 95 + layer }}
       >
         <MobileDetailNav title={title} actions={actions} />

@@ -103,7 +103,7 @@ export function ProductModalFrame({
     <ProductModalDismissContext.Provider value={dismiss}>
       <ProductModalCloseContext.Provider value={close}>
       <div
-        className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+        className="ios-fade-in fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
         onMouseDown={onBackdropMouseDown}
       >
         <div
@@ -113,7 +113,7 @@ export function ProductModalFrame({
           aria-labelledby={labelledBy}
           tabIndex={-1}
           className={cn(
-            "flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl outline-none sm:h-[min(92dvh,920px)] sm:rounded-2xl sm:pt-0",
+            "ios-sheet-in flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl outline-none sm:h-[min(92dvh,920px)] sm:rounded-2xl sm:pt-0",
             className,
           )}
           onMouseDown={(event) => event.stopPropagation()}

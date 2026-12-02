@@ -37,7 +37,7 @@ function MobileFilterScreen({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[130] flex flex-col bg-canvas pt-[env(safe-area-inset-top)] lg:hidden"
+      className="ios-push-in fixed inset-0 z-[130] flex flex-col bg-canvas pt-[env(safe-area-inset-top)] lg:hidden"
       onMouseDown={(event) => event.stopPropagation()}
     >
       <div className="flex items-center gap-3 bg-surface px-ios-inset pb-1 pt-3">

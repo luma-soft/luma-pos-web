@@ -1,17 +1,20 @@
 "use client";
 
-import { createContext, useContext, useState, useRef, type ReactNode } from "react";
+import { createContext, useContext, useState, useRef, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, Ellipsis, X } from "lucide-react";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { IosMenuPopover } from "@/components/ios-menu";
+import { usePresence } from "@/components/ios-motion";
+import { cn } from "@/lib/utils";
 
 /** Lets a detail rendered inside an overlay close that overlay from its own header. */
 export const DetailCloseContext = createContext<(() => void) | null>(null);
 
 /**
  * Native detail navigation bar (iOS 26): circular back button, centred title and
- * a circular "…" button that opens the screen's actions as a bottom sheet.
+ * a circular "…" button that opens the screen's actions as a UIMenu.
  * Phones only; desktop keeps each screen's own header and action footer.
  */
 export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
@@ -19,6 +22,7 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
   const router = useRouter();
   const close = useContext(DetailCloseContext);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const circle = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
   return (
@@ -36,6 +40,7 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
         <h1 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{title}</h1>
         {actions ? (
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label={t("common.actions")}
@@ -50,43 +55,72 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
           </button>
         ) : <span className="size-11 shrink-0" aria-hidden="true" />}
       </div>
-      {actions && <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)}>{actions}</MobileActionSheet>}
+      {actions && <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} anchorRef={menuButtonRef}>{actions}</MobileActionSheet>}
     </>
   );
 }
 
 /**
  * Native action sheet: grabber, title with a close button and full-width 48pt
- * action rows. Choosing a row marked `data-menu-action` dismisses it.
+ * action rows, sliding up from the bottom. With `anchorRef` it is presented as
+ * a UIMenu blooming out of that button instead (toolbar "…" menus on iOS).
+ * Choosing a row marked `data-menu-action` dismisses it.
  */
 export function MobileActionSheet({
   open,
   onClose,
   title,
+  anchorRef,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
+  anchorRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const t = useTranslations();
+  const label = typeof title === "string" ? title : t("common.actions");
+  if (anchorRef) {
+    return <IosMenuPopover anchorRef={anchorRef} open={open} onClose={onClose} label={label}>{children}</IosMenuPopover>;
+  }
+  return <BottomActionSheet open={open} onClose={onClose} title={title} label={label}>{children}</BottomActionSheet>;
+}
+
+function BottomActionSheet({
+  open,
+  onClose,
+  title,
+  label,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations();
+  const { mounted, closing } = usePresence(open, 300);
   // Close only the sheet, not the screen underneath.
   const layerSurfaceRef = useRef<HTMLDivElement>(null);
   useModalLayer({ open, onEscape: onClose, elementRef: layerSurfaceRef });
-  if (!open) return null;
+  if (!mounted) return null;
   return (
-    <div className="fixed inset-0 z-[120] flex items-end bg-black/35 lg:hidden" onClick={onClose}>
+    <div className={cn("fixed inset-0 z-[120] flex items-end bg-black/35 lg:hidden", closing ? "ios-fade-out pointer-events-none" : "ios-fade-in")} onClick={onClose}>
       <div ref={layerSurfaceRef}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === "string" ? title : t("common.actions")}
+        aria-label={label}
         onClick={(event) => {
           event.stopPropagation();
           // Like an iOS menu, choosing an action dismisses the sheet.
           if ((event.target as HTMLElement).closest("[data-menu-action]")) onClose();
         }}
-        className="max-h-[80dvh] w-full overflow-y-auto rounded-t-[26px] bg-canvas px-ios-inset pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+        className={cn(
+          "max-h-[80dvh] w-full overflow-y-auto rounded-t-[26px] bg-canvas px-ios-inset pb-[max(1rem,env(safe-area-inset-bottom))] pt-3",
+          closing ? "ios-sheet-out" : "ios-sheet-in",
+        )}
       >
         <div className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-ios-label-tertiary" aria-hidden="true" />
         <div className="mb-3 flex items-center justify-between gap-3">

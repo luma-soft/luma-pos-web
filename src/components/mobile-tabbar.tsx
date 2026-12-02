@@ -138,6 +138,8 @@ export function MobileTabBarFrame({ hidden = false, children }: { hidden?: boole
   const t = useTranslations();
   return (
     <nav
+      // iOS switches tabs without a push animation.
+      data-nav-transition="none"
       aria-label={t("common.primaryNavigation")}
       aria-hidden={hidden || undefined}
       inert={hidden}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FitText } from "@/components/fit-text";
+import { MobileLargeTitleHeader } from "@/components/mobile-large-title-header";
 import { CheckCircle2, ChevronRight, Circle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -91,27 +92,8 @@ export function MobileTopBar({
   bottom?: React.ReactNode;
   className?: string;
 }) {
-  return (
-    // Native large-title navigation header: 34pt bold title on the grouped background, no bar or divider.
-    <header
-      className={cn(
-        "bg-canvas px-ios-inset pb-3 lg:hidden",
-        leading ? "pt-[env(safe-area-inset-top)]" : "pt-[calc(env(safe-area-inset-top)+0.75rem)]",
-        className,
-      )}
-    >
-      {/* iOS large title: the back button sits in the 44pt navigation bar row above the title, not beside it. */}
-      {leading && <div className="flex min-h-11 items-center">{leading}</div>}
-      <div className={cn("flex min-h-[52px] items-center gap-2", leading && "mt-[11px]")}>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[34px] font-bold leading-[41px] tracking-[0.01em]">{title}</h1>
-          {subtitle && <p className="mt-0.5 text-[13px] font-normal leading-[18px] text-ios-label-secondary">{subtitle}</p>}
-        </div>
-        {trailing && <div className="flex shrink-0 items-center gap-2">{trailing}</div>}
-      </div>
-      {bottom && <div className="mt-2.5">{bottom}</div>}
-    </header>
-  );
+  // Native large-title navigation header that collapses into a fixed inline bar on scroll.
+  return <MobileLargeTitleHeader title={title} subtitle={subtitle} leading={leading} trailing={trailing} bottom={bottom} className={className} />;
 }
 
 export function TouchTargetToggle({

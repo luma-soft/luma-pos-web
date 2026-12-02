@@ -187,7 +187,8 @@ export function MobileFilterHeader({
 }) {
   const t = useTranslations();
   return (
-    <div className="grid shrink-0 grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-2 bg-canvas px-ios-inset pb-3 pt-[calc(0.5rem+env(safe-area-inset-top))] lg:hidden">
+    // data-ios-sheet-header: the filter sheet holding this header slides up (globals.css).
+    <div data-ios-sheet-header className="grid shrink-0 grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-2 bg-canvas px-ios-inset pb-3 pt-[calc(0.5rem+env(safe-area-inset-top))] lg:hidden">
       <button
         type="button"
         onClick={onCancel}

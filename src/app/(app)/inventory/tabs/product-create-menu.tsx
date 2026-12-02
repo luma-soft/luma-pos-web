@@ -249,14 +249,14 @@ function ProductKindSheet({
   ];
   // Portal: the trigger sits inside the search bar's stacking context.
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-end bg-black/35 lg:hidden" onClick={onClose}>
+    <div className="ios-fade-in fixed inset-0 z-[120] flex items-end bg-black/35 lg:hidden" onClick={onClose}>
       <div
         ref={surfaceRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-kind-sheet-title"
         onClick={(event) => event.stopPropagation()}
-        className="w-full rounded-t-[26px] bg-canvas px-3 pb-[max(22px,env(safe-area-inset-bottom))] pt-2"
+        className="ios-sheet-in w-full rounded-t-[26px] bg-canvas px-3 pb-[max(22px,env(safe-area-inset-bottom))] pt-2"
       >
         <div className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-ios-label-tertiary/70" aria-hidden="true" />
         <div className="px-[10px] pb-5">
