@@ -17,6 +17,7 @@ import { DataTableShell, RowPreviewModal, type DataTableColumn } from "@/compone
 import { FilterTriggerButton, ListSearchFilterBar, ListSearchInput } from "@/components/list-search-filter";
 import { InstantFilterForm } from "@/components/instant-filter-form";
 import { Routes } from "@/lib/routes";
+import { SupplierDebtDocumentLink } from "@/components/partners/supplier-debt-document-link";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
 import { detailReturnAction, RETURN_TO_PARAM } from "@/lib/detail-return";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -826,7 +827,7 @@ function SupplierDebtPanel({ rows, supplierId, onChanged }: { rows: SupplierDebt
             <article key={`${row.kind}-${row.id}`} className="space-y-2 p-3 text-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  {row.purchaseOrderId ? <PurchaseDetailLink purchaseId={row.purchaseOrderId} className="font-semibold text-primary-600 hover:underline min-h-11 lg:min-h-0 min-w-11 lg:min-w-0 inline-flex">{row.code}</PurchaseDetailLink> : <div className="font-semibold text-primary-600 min-h-11 lg:min-h-0 min-w-11 lg:min-w-0">{row.code}</div>}
+                  <SupplierDebtDocumentLink row={row} supplierId={supplierId} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary-600 hover:underline lg:min-h-0 lg:min-w-0">{row.code}</SupplierDebtDocumentLink>
                   {row.receiptStatus === "cancelled" && <span className="ml-2 inline-flex rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">{t("financialVoucherCancellation.cancelled")}</span>}
                   <div className="mt-0.5 text-xs text-slate-500">{formatDate(row.createdAt)} · {row.typeLabel}{row.reason ? ` · ${row.reason}` : ""}</div>
                   {row.cancellationReason && <div className="mt-1 text-xs text-slate-500">{t("financialVoucherCancellation.reasonLabel")}: {row.cancellationReason}</div>}
@@ -860,7 +861,7 @@ function SupplierDebtPanel({ rows, supplierId, onChanged }: { rows: SupplierDebt
                 <tr key={`${row.kind}-${row.id}`}>
                   <td className="px-3 py-3 font-semibold text-primary-600">
                     <div className="flex items-center gap-2">
-                      {row.purchaseOrderId ? <PurchaseDetailLink purchaseId={row.purchaseOrderId} className="hover:underline">{row.code}</PurchaseDetailLink> : row.code}
+                      <SupplierDebtDocumentLink row={row} supplierId={supplierId} className="hover:underline">{row.code}</SupplierDebtDocumentLink>
                       {row.receiptStatus === "cancelled" && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">{t("financialVoucherCancellation.cancelled")}</span>}
                     </div>
                     {row.cancellationReason && <div className="mt-1 text-xs font-normal text-slate-500">{t("financialVoucherCancellation.reasonLabel")}: {row.cancellationReason}</div>}

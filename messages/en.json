@@ -4415,6 +4415,20 @@
     "errors": {
       "outstandingDebt": "This supplier still has outstanding debt and can’t be deleted.",
       "hasTransactions": "This supplier has transactions and can’t be deleted."
+    },
+    "voucher": {
+      "paymentTitle": "Supplier payment voucher",
+      "adjustmentTitle": "Payable adjustment voucher",
+      "supplier": "Supplier",
+      "amount": "Amount",
+      "method": "Method",
+      "reference": "Reference",
+      "note": "Note",
+      "reason": "Reason",
+      "adjustment": "Adjustment",
+      "purchase": "Purchase order",
+      "cancelledAt": "Cancelled at",
+      "notFound": "Voucher not found or you don't have access."
     }
   },
   "purchases": {

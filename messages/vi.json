@@ -4415,6 +4415,20 @@
     "errors": {
       "outstandingDebt": "Nhà cung cấp còn công nợ, không thể xóa.",
       "hasTransactions": "Nhà cung cấp đã có giao dịch, không thể xóa."
+    },
+    "voucher": {
+      "paymentTitle": "Phiếu thanh toán nhà cung cấp",
+      "adjustmentTitle": "Phiếu điều chỉnh công nợ",
+      "supplier": "Nhà cung cấp",
+      "amount": "Số tiền",
+      "method": "Hình thức",
+      "reference": "Tham chiếu",
+      "note": "Ghi chú",
+      "reason": "Lý do",
+      "adjustment": "Giá trị điều chỉnh",
+      "purchase": "Phiếu nhập",
+      "cancelledAt": "Thời gian hủy",
+      "notFound": "Không tìm thấy phiếu hoặc bạn không có quyền xem."
     }
   },
   "purchases": {
