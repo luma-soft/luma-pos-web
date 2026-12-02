@@ -2978,7 +2978,8 @@
       "badge": "Tạm",
       "localOnly": "Dòng này chỉ được giữ trong nháp trên thiết bị hiện tại, không lưu vào danh mục sản phẩm.",
       "cannotSubmit": "Hãy xóa dòng nhập nhanh trước khi hoàn tất hóa đơn, báo giá hoặc phiếu đặt hàng.",
-      "invalid": "Nhập tên, đơn vị tính và giá bán hợp lệ."
+      "invalid": "Nhập tên, đơn vị tính và giá bán hợp lệ.",
+      "menuHint": "Thêm một dòng hàng tạm vào đơn bán"
     }
   },
   "stub": {
@@ -3032,6 +3033,14 @@
         "product": "Sửa sản phẩm",
         "service": "Sửa dịch vụ",
         "combo": "Sửa combo"
+      },
+      "sheetTitle": "Loại mặt hàng",
+      "sheetSubtitle": "Chọn loại mặt hàng trước khi tạo mới",
+      "sheetSubtitleWithQuickCreate": "Chọn loại mặt hàng hoặc thêm nhanh một dòng vào đơn",
+      "sheetHints": {
+        "product": "Hàng hóa có quản lý tồn kho",
+        "service": "Dịch vụ không quản lý tồn kho",
+        "combo": "Gộp nhiều hàng hóa hoặc dịch vụ"
       }
     },
     "combo": {

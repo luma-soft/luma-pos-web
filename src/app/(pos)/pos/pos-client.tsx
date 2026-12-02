@@ -2314,6 +2314,22 @@ export function PosClient({
     setError("");
   }
 
+  const productCreateMenuItems: { kind: ProductKind; label: string; hint: string }[] = [
+    { kind: "product", label: t("products.kind.labels.product"), hint: t("products.kind.hints.product") },
+    { kind: "service", label: t("products.kind.labels.service"), hint: t("products.kind.hints.service") },
+    { kind: "combo", label: t("products.kind.labels.combo"), hint: t("products.kind.hints.combo") },
+  ];
+  const productCreateMenuActions = [
+    {
+      id: "quick-line",
+      label: t("pos.quickLine.title"),
+      hint: t("pos.quickLine.localOnly"),
+      mobileHint: t("pos.quickLine.menuHint"),
+      icon: ListPlus,
+      onSelect: () => setQuickLineOpen(true),
+    },
+  ];
+
   function openProductCreator(productKind: ProductKind) {
     const params = new URLSearchParams(window.location.search);
     for (const key of ["createdProductId", "productModal", "productKind", "returnTo"]) {
@@ -3801,6 +3817,19 @@ export function PosClient({
                 backLabel: t("common.back"),
                 doneLabel: t("mobile.invoices.selectDone"),
                 selectedCount: cart.length,
+                // iOS POSProductSearchView: "+" beside the search field opens the product kind picker.
+                trailingActions: (
+                  <ProductCreateMenu
+                    label={t("pos.addProduct")}
+                    showLabel={false}
+                    nativeMobile
+                    triggerClassName="max-lg:size-[52px] max-lg:rounded-[15px]"
+                    onOpen={() => (document.activeElement as HTMLElement | null)?.blur()}
+                    onSelect={openProductCreator}
+                    items={productCreateMenuItems}
+                    additionalActions={productCreateMenuActions}
+                  />
+                ),
               }}
               emptyMessage={search.trim() ? t("pos.noSearchResults") : t("pos.noProducts")}
               loadingMessage={t("common.loading")}
@@ -3961,20 +3990,8 @@ export function PosClient({
               label={t("pos.addProduct")}
               showLabel={false}
               onSelect={openProductCreator}
-              items={[
-                { kind: "product", label: t("products.kind.labels.product"), hint: t("products.kind.hints.product") },
-                { kind: "service", label: t("products.kind.labels.service"), hint: t("products.kind.hints.service") },
-                { kind: "combo", label: t("products.kind.labels.combo"), hint: t("products.kind.hints.combo") },
-              ]}
-              additionalActions={[
-                {
-                  id: "quick-line",
-                  label: t("pos.quickLine.title"),
-                  hint: t("pos.quickLine.localOnly"),
-                  icon: ListPlus,
-                  onSelect: () => setQuickLineOpen(true),
-                },
-              ]}
+              items={productCreateMenuItems}
+              additionalActions={productCreateMenuActions}
             />
             <AiQuickActionButton
               onClick={() => setAiQuickOpen(true)}

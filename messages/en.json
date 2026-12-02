@@ -2978,7 +2978,8 @@
       "badge": "Temp",
       "localOnly": "This line stays in the current draft on this device and is not saved to the product catalog.",
       "cannotSubmit": "Remove the quick line before completing the invoice, quote, or booking.",
-      "invalid": "Enter a valid product name, unit, and selling price."
+      "invalid": "Enter a valid product name, unit, and selling price.",
+      "menuHint": "Add a temporary line to the sale"
     }
   },
   "stub": {
@@ -3032,6 +3033,14 @@
         "product": "Edit product",
         "service": "Edit service",
         "combo": "Edit combo"
+      },
+      "sheetTitle": "Product type",
+      "sheetSubtitle": "Choose a product type before creating it",
+      "sheetSubtitleWithQuickCreate": "Choose a product type or add a temporary line to the order",
+      "sheetHints": {
+        "product": "Stock-managed item",
+        "service": "Non-stock service",
+        "combo": "Bundle items or services"
       }
     },
     "combo": {

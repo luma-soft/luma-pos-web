@@ -111,6 +111,8 @@ export type ProductSearchPickerProps<T> = {
     backLabel: string;
     doneLabel: string;
     selectedCount: number;
+    /** LumaSearchFilterBar trailing actions (iOS POS search: the "+" create button). */
+    trailingActions?: ReactNode;
   };
 };
 
@@ -194,6 +196,9 @@ export function ProductSearchPicker<T>({
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
+      // The full-screen search covers the page; taps outside it land on layers
+      // stacked above it (create sheet, product form) and must not close it.
+      if (isPhoneFullScreen()) return;
       if (!rootRef.current?.contains(event.target as Node)) close();
     };
     // Open results close on Escape even after focus left the search field
@@ -339,8 +344,9 @@ export function ProductSearchPicker<T>({
           </div>
         </div>
       )}
-      <div className={cn("relative", fullScreen && "max-lg:border-b max-lg:border-border max-lg:bg-surface max-lg:px-ios-inset max-lg:py-ios-search")}>
-      <Search className={cn("pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400", fullScreen && "max-lg:left-[30px] max-lg:size-[18px] max-lg:text-ios-label-secondary")} />
+      <div className={cn("relative", fullScreen && "max-lg:flex max-lg:items-center max-lg:gap-2 max-lg:border-b max-lg:border-border max-lg:bg-surface max-lg:px-ios-inset max-lg:py-ios-search")}>
+      <div className="relative min-w-0 flex-1">
+      <Search className={cn("pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400", fullScreen && "max-lg:left-[14px] max-lg:size-[18px] max-lg:text-ios-label-secondary")} />
       <input
         ref={inputRef}
         type="text"
@@ -394,12 +400,16 @@ export function ProductSearchPicker<T>({
           }}
           title={closeLabel}
           aria-label={closeLabel}
-          className={cn("absolute right-0 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:bg-surface-2 hover:text-slate-600 lg:right-2 lg:h-7 lg:w-7", fullScreen && "max-lg:right-[18px] max-lg:text-ios-label-tertiary")}
+          className={cn("absolute right-0 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:bg-surface-2 hover:text-slate-600 lg:right-2 lg:h-7 lg:w-7", fullScreen && "max-lg:right-[2px] max-lg:text-ios-label-tertiary")}
         >
           {fullScreen
             ? <><X className="h-4 w-4 max-lg:hidden" /><CircleX className="size-[18px] fill-current text-ios-label-tertiary [&>path]:stroke-surface lg:hidden" /></>
             : <X className="h-4 w-4" />}
         </button>
+      )}
+      </div>
+      {fullScreen && mobileFullScreen?.trailingActions && (
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">{mobileFullScreen.trailingActions}</div>
       )}
       </div>
 
