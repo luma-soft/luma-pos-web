@@ -563,7 +563,7 @@ export function OrdersTable({
   );
 }
 
-function orderItemSummary(order: OrderListRow, t: ReturnType<typeof useTranslations>) {
+export function orderItemSummary(order: OrderListRow, t: ReturnType<typeof useTranslations>) {
   const names = order.productNames?.replaceAll(" {DEL}", " (DEL)").trim() || null;
   if (order.itemCount <= 0) return names;
   return names

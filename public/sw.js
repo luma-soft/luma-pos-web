@@ -84,10 +84,27 @@ async function cachedShell() {
 }
 
 /** The offline screen matching the page the user tried to open. */
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
 function offlineTarget(url) {
   const params = new URLSearchParams();
-  const product = url.pathname.match(/^\/products\/([0-9a-f-]{36})\/?$/i);
-  if (product) {
+  const path = url.pathname;
+  const product = path.match(/^\/products\/([0-9a-f-]{36})\/?$/i);
+  const order = path.match(/^\/orders\/([0-9a-f-]{36})\/?$/i);
+  const customer = path.match(/^\/customers\/([0-9a-f-]{36})\/?$/i);
+  const detailOrderId = url.searchParams.get("detailOrderId");
+  const detailCustomerId = url.searchParams.get("detailCustomerId");
+  if (order || (path === "/sales" && detailOrderId && UUID_RE.test(detailOrderId))) {
+    params.set("screen", "order");
+    params.set("id", order ? order[1] : detailOrderId);
+  } else if (customer || (path === "/partners" && detailCustomerId && UUID_RE.test(detailCustomerId))) {
+    params.set("screen", "customer");
+    params.set("id", customer ? customer[1] : detailCustomerId);
+  } else if (path === "/sales" || path === "/orders") {
+    params.set("screen", "orders");
+  } else if (path === "/customers" || (path === "/partners" && (url.searchParams.get("tab") ?? "customers") === "customers")) {
+    params.set("screen", "customers");
+  } else if (product) {
     params.set("screen", "product");
     params.set("id", product[1]);
   } else if (url.pathname === "/inventory" || url.pathname.startsWith("/inventory/") || url.pathname === "/products") {

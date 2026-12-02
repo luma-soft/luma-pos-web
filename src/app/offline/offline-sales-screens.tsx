@@ -1,0 +1,259 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { ChevronLeft, Phone } from "lucide-react";
+import { ListSearchInput } from "@/components/list-search-filter";
+import { MobileListSection, MobileTopBar } from "@/components/mobile-ui";
+import { OrderMobileRow, orderItemSummary, orderMobileStatusKey } from "@/app/(app)/sales/tabs/orders-table";
+import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
+import { CustomerMobileRow } from "@/app/(app)/partners/tabs/customer-mobile";
+import type { OfflineListsSnapshot } from "@/lib/offline/pos-boot-snapshot";
+import type { OrderListRow } from "@/lib/data/orders";
+import type { OfflineCustomerRow, OfflineOrderRow } from "./snapshot-actions";
+import { normalizeSearch } from "@/lib/normalize";
+import { formatCurrency } from "@/lib/utils";
+
+type Open = (screen: "order" | "customer", id: string) => void;
+
+function matches(query: string, ...fields: Array<string | null | undefined>) {
+  const needle = normalizeSearch(query.trim());
+  if (!needle) return true;
+  return fields.some((field) => field && normalizeSearch(field).includes(needle));
+}
+
+function formatSavedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+}
+
+function DetailRow({ label, value, tone, onClick }: { label: React.ReactNode; value: React.ReactNode; tone?: "danger" | "accent"; onClick?: () => void }) {
+  const Row = onClick ? "button" : "div";
+  return (
+    <Row
+      {...(onClick ? { type: "button" as const, onClick } : {})}
+      className="group flex min-h-[52px] w-full items-center pl-ios-inset text-left active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+    >
+      <div className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
+        <span className="min-w-0 shrink-0 text-[17px] leading-[22px] text-ios-label">{label}</span>
+        <span className={
+          tone === "danger" ? "min-w-0 flex-1 text-right text-[17px] font-semibold leading-[22px] text-ios-red tabular-nums"
+            : tone === "accent" ? "min-w-0 flex-1 text-right text-[17px] font-semibold leading-[22px] text-ios-accent tabular-nums"
+              : "min-w-0 flex-1 text-right text-[17px] leading-[22px] text-ios-label-secondary tabular-nums"
+        }>{value}</span>
+      </div>
+    </Row>
+  );
+}
+
+function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
+  const t = useTranslations();
+  return (
+    <button
+      type="button"
+      onClick={onBack}
+      aria-label={t("common.back")}
+      data-button-radius="pill"
+      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pr-2 text-[17px] text-ios-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-accent"
+    >
+      <ChevronLeft className="size-7" strokeWidth={2.2} aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
+
+/** Day-grouped native order rows, the same rows the online Orders tab renders. */
+function OrderRows({ orders, onOpen }: { orders: OfflineOrderRow[]; onOpen: Open }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const rows = orders as unknown as OrderListRow[];
+  const dayGroups = mobileDocumentDayGroups(rows, (order) => order.createdAt, (order) => Number(order.total), {
+    locale,
+    today: (date) => t("mobile.invoices.groupToday", { date }),
+    yesterday: (date) => t("mobile.invoices.groupYesterday", { date }),
+    summary: (count, total) => t("mobile.invoices.groupSummary", { count, total }),
+  });
+  return (
+    <div>
+      {rows.map((order) => (
+        <OrderMobileRow
+          key={order.id}
+          order={order}
+          dayGroup={dayGroups.get(order.id)}
+          timestamp={mobileDocumentTimestamp(order.createdAt, locale)}
+          selecting={false}
+          selected={false}
+          onToggle={() => {}}
+          onOpen={() => onOpen("order", order.id)}
+          onLongPress={() => {}}
+          labels={{
+            walkIn: t("orders.walkIn"),
+            status: t(`mobile.invoices.status.${orderMobileStatusKey(order.status, order.paymentStatus)}`),
+            itemSummary: orderItemSummary(order, t),
+            select: t("mobile.invoices.select"),
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function OfflineOrdersScreen({ lists, onOpen }: { lists: OfflineListsSnapshot; onOpen: Open }) {
+  const t = useTranslations();
+  const [query, setQuery] = useState("");
+  const orders = useMemo(
+    () => lists.orders.filter((order) => matches(query, order.code, order.customerName, order.projectName, order.productNames)),
+    [lists.orders, query],
+  );
+  return (
+    <div className="min-h-full bg-surface">
+      <MobileTopBar
+        title={t("nav.mobileOrders")}
+        subtitle={t("offline.listsSavedAt", { time: formatSavedAt(lists.savedAt), days: lists.orderDays })}
+        className="pt-3"
+      />
+      <div className="px-4 pb-3">
+        <ListSearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("orders.searchPlaceholder")} autoComplete="off" />
+      </div>
+      {orders.length > 0
+        ? <OrderRows orders={orders} onOpen={onOpen} />
+        : <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{t("offline.noOrders")}</p>}
+    </div>
+  );
+}
+
+export function OfflineOrderDetail({ lists, orderId, onBack, onOpen }: { lists: OfflineListsSnapshot; orderId: string; onBack: () => void; onOpen: Open }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const order = lists.orders.find((row) => row.id === orderId);
+  const back = <BackButton label={t("nav.mobileOrders")} onBack={onBack} />;
+  if (!order) {
+    return (
+      <>
+        <MobileTopBar title={t("offline.detail.overview")} leading={back} className="pt-0" />
+        <p className="px-ios-inset py-8 text-center text-sm text-ios-label-secondary">{t("offline.orderNotFound")}</p>
+      </>
+    );
+  }
+  const total = Number(order.total);
+  const paid = Number(order.amountPaid);
+  const due = Math.max(0, total - paid);
+  const method = order.paymentMethod ? t.has(`pos.payMethods.${order.paymentMethod}`) ? t(`pos.payMethods.${order.paymentMethod}`) : order.paymentMethod : null;
+  const items = orderItemSummary(order as unknown as OrderListRow, t);
+  return (
+    <div className="pb-6">
+      <MobileTopBar title={order.code} subtitle={t("offline.orderLinesOnline")} leading={back} className="pt-0" />
+      <div className="space-y-4 px-ios-inset">
+        <MobileListSection title={t("offline.detail.overview")}>
+          {order.customerId ? (
+            <DetailRow
+              label={t("offline.detail.customer")}
+              value={order.customerName ?? t("orders.walkIn")}
+              tone="accent"
+              onClick={() => onOpen("customer", order.customerId!)}
+            />
+          ) : (
+            <DetailRow label={t("offline.detail.customer")} value={t("orders.walkIn")} />
+          )}
+          <DetailRow label={t("offline.detail.status")} value={t(`mobile.invoices.status.${orderMobileStatusKey(order.status, order.paymentStatus)}`)} />
+          <DetailRow label={t("offline.detail.time")} value={mobileDocumentTimestamp(order.createdAt, locale)} />
+          {order.projectName && <DetailRow label={t("offline.detail.project")} value={order.projectName} />}
+        </MobileListSection>
+        <MobileListSection>
+          <DetailRow label={t("offline.detail.total")} value={formatCurrency(total)} />
+          <DetailRow label={t("offline.detail.paid")} value={formatCurrency(paid)} />
+          {due > 0 && <DetailRow label={t("offline.detail.due")} value={formatCurrency(due)} tone="danger" />}
+          {method && <DetailRow label={t("offline.detail.paymentMethod")} value={method} />}
+        </MobileListSection>
+        {items && (
+          <MobileListSection title={t("offline.detail.items")}>
+            <p className="px-ios-inset py-3 text-[15px] leading-[22px] text-ios-label">{items}</p>
+          </MobileListSection>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function asMobileCustomer(customer: OfflineCustomerRow) {
+  return { ...customer, type: customer.type as Parameters<typeof CustomerMobileRow>[0]["customer"]["type"] };
+}
+
+export function OfflineCustomersScreen({ lists, onOpen }: { lists: OfflineListsSnapshot; onOpen: Open }) {
+  const t = useTranslations();
+  const [query, setQuery] = useState("");
+  const customers = useMemo(
+    () => lists.customers.filter((customer) => matches(query, customer.name, customer.phone, customer.code)),
+    [lists.customers, query],
+  );
+  return (
+    <div className="min-h-full bg-surface">
+      <MobileTopBar
+        title={t("mobile.customers.title")}
+        subtitle={t("offline.customersSavedAt", { time: formatSavedAt(lists.savedAt) })}
+        className="pt-3"
+      />
+      <div className="px-4 pb-3">
+        <ListSearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mobile.customers.searchPrompt")} autoComplete="off" />
+      </div>
+      {customers.length > 0 ? (
+        <div className="divide-y divide-border">
+          {customers.map((customer) => (
+            <CustomerMobileRow key={customer.id} customer={asMobileCustomer(customer)} onOpen={() => onOpen("customer", customer.id)} />
+          ))}
+        </div>
+      ) : (
+        <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{t("mobile.customers.noMatches")}</p>
+      )}
+    </div>
+  );
+}
+
+export function OfflineCustomerDetail({ lists, customerId, onBack, onOpen }: { lists: OfflineListsSnapshot; customerId: string; onBack: () => void; onOpen: Open }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const customer = lists.customers.find((row) => row.id === customerId);
+  const orders = useMemo(() => lists.orders.filter((order) => order.customerId === customerId), [lists.orders, customerId]);
+  const back = <BackButton label={t("mobile.customers.title")} onBack={onBack} />;
+  if (!customer) {
+    return (
+      <>
+        <MobileTopBar title={t("offline.detail.overview")} leading={back} className="pt-0" />
+        <p className="px-ios-inset py-8 text-center text-sm text-ios-label-secondary">{t("offline.customerNotFound")}</p>
+      </>
+    );
+  }
+  const debt = Number(customer.currentDebt);
+  return (
+    <div className="pb-6">
+      <MobileTopBar title={customer.name} subtitle={[customer.code, t(`mobile.customers.tier.${customer.type}`)].filter(Boolean).join(" · ")} leading={back} className="pt-0" />
+      <div className="space-y-4">
+        <div className="space-y-4 px-ios-inset">
+          <MobileListSection title={t("mobile.customers.contact")}>
+            {customer.phone ? (
+              <a href={`tel:${customer.phone.replace(/\s+/g, "")}`} className="block">
+                <DetailRow label={<span className="inline-flex items-center gap-2"><Phone className="size-4 text-ios-accent" aria-hidden="true" />{t("mobile.customers.phone")}</span>} value={customer.phone} tone="accent" />
+              </a>
+            ) : null}
+            {customer.address && <DetailRow label={t("mobile.customers.address")} value={customer.address} />}
+            {!customer.phone && !customer.address && <p className="px-ios-inset py-3 text-[15px] text-ios-label-secondary">{t("mobile.customers.noContact")}</p>}
+          </MobileListSection>
+          <MobileListSection>
+            <DetailRow label={t("mobile.customers.currentDebt")} value={formatCurrency(debt)} tone={debt > 0 ? "danger" : undefined} />
+            <DetailRow label={t("offline.detail.totalSpent")} value={formatCurrency(Number(customer.totalSpent))} />
+            <DetailRow label={t("offline.detail.orderCount")} value={customer.orderCount} />
+            {customer.lastTransactionAt && <DetailRow label={t("offline.detail.lastTransaction")} value={mobileDocumentTimestamp(customer.lastTransactionAt, locale)} />}
+          </MobileListSection>
+        </div>
+        {orders.length > 0 && (
+          <section className="bg-surface">
+            <h2 className="px-ios-inset pt-3 text-[15px] font-semibold text-ios-label-secondary">{t("offline.customerOrders")}</h2>
+            <OrderRows orders={orders} onOpen={onOpen} />
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

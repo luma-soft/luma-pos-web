@@ -8117,7 +8117,28 @@
       "stock": "Stock",
       "totalStock": "Total stock",
       "reserved": "{qty} reserved",
-      "notStockManaged": "Stock not tracked"
-    }
+      "notStockManaged": "Stock not tracked",
+      "customer": "Customer",
+      "status": "Status",
+      "time": "Time",
+      "project": "Project",
+      "items": "Items",
+      "total": "Total",
+      "paid": "Paid",
+      "due": "Amount due",
+      "paymentMethod": "Paid by",
+      "orderCount": "Orders",
+      "lastTransaction": "Last transaction",
+      "totalSpent": "Total sales"
+    },
+    "listsSavedAt": "Data saved at {time} · orders from the last {days} days.",
+    "listsMissingTitle": "No offline Orders and Customers yet",
+    "listsMissingBody": "Open the app once while online and wait a few seconds so this device saves recent orders and the customer list.",
+    "noOrders": "No matching orders in the on-device data.",
+    "orderNotFound": "This order isn't in the on-device data.",
+    "customerNotFound": "This customer isn't in the on-device data.",
+    "orderLinesOnline": "Line-by-line details need a connection.",
+    "customerOrders": "Recent orders",
+    "customersSavedAt": "Data saved at {time}."
   }
 }

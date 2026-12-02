@@ -8117,7 +8117,28 @@
       "stock": "Tồn kho",
       "totalStock": "Tổng tồn",
       "reserved": "Đã đặt {qty}",
-      "notStockManaged": "Không quản lý tồn kho"
-    }
+      "notStockManaged": "Không quản lý tồn kho",
+      "customer": "Khách hàng",
+      "status": "Trạng thái",
+      "time": "Thời gian",
+      "project": "Công trình",
+      "items": "Hàng hóa",
+      "total": "Tổng tiền",
+      "paid": "Đã thanh toán",
+      "due": "Còn phải thu",
+      "paymentMethod": "Thanh toán bằng",
+      "orderCount": "Số đơn",
+      "lastTransaction": "Giao dịch gần nhất",
+      "totalSpent": "Tổng bán"
+    },
+    "listsSavedAt": "Dữ liệu lưu lúc {time} · đơn {days} ngày gần nhất.",
+    "listsMissingTitle": "Chưa có dữ liệu Đơn và Khách hàng offline",
+    "listsMissingBody": "Hãy mở app một lần khi có mạng và đợi vài giây để thiết bị lưu đơn gần đây và danh sách khách hàng.",
+    "noOrders": "Không có đơn phù hợp trong dữ liệu trên thiết bị.",
+    "orderNotFound": "Không tìm thấy đơn này trong dữ liệu trên thiết bị.",
+    "customerNotFound": "Không tìm thấy khách hàng này trong dữ liệu trên thiết bị.",
+    "orderLinesOnline": "Chi tiết từng dòng hàng cần kết nối mạng.",
+    "customerOrders": "Đơn gần đây",
+    "customersSavedAt": "Dữ liệu lưu lúc {time}."
   }
 }

@@ -7,16 +7,22 @@
  *   shell knows whose on-device data to open;
  * - the online POS saves the props it was rendered with in IndexedDB, keyed
  *   by that scope, so the shell can render the POS without a server.
+ * - recent orders and the customer list (ids, totals, contact fields) are
+ *   refreshed every few minutes by the signed-in app for the offline Orders
+ *   and Customers screens.
  * Inventory reads the Product Catalog that is already persisted per scope.
  *
  * Respects the per-device offline switch; logout and turning the switch off
  * wipe both the session pointer and the POS snapshots.
  */
 import { isOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
+import type { OfflineListsPayload } from "@/app/offline/snapshot-actions";
 
 const DB_NAME = "pos-offline-boot";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "snapshots";
+const LISTS_STORE = "lists";
+export const OFFLINE_LISTS_REFRESH_MS = 10 * 60_000;
 const SESSION_KEY = "luma.offline.session.v1";
 const LEGACY_LAST_SCOPE_KEY = "luma.pos.offline-boot.last-scope.v1";
 export const POS_BOOT_SNAPSHOT_VERSION = 1;
@@ -27,6 +33,12 @@ export type OfflineSession = {
   userId: string;
   role: string;
   initialDefaultSort: string;
+};
+
+export type OfflineListsSnapshot = OfflineListsPayload & {
+  scopeId: string;
+  userId: string;
+  savedAt: string;
 };
 
 export type PosBootSnapshot<P = unknown> = {
@@ -43,6 +55,7 @@ function openDatabase(): Promise<IDBDatabase | null> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+      if (!request.result.objectStoreNames.contains(LISTS_STORE)) request.result.createObjectStore(LISTS_STORE);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -50,12 +63,12 @@ function openDatabase(): Promise<IDBDatabase | null> {
   });
 }
 
-function transact<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest | void): Promise<T | null> {
+function transact<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest | void, storeName = STORE): Promise<T | null> {
   return openDatabase().then((database) => new Promise<T | null>((resolve) => {
     if (!database) return resolve(null);
     let result: T | null = null;
-    const transaction = database.transaction(STORE, mode);
-    const request = fn(transaction.objectStore(STORE));
+    const transaction = database.transaction(storeName, mode);
+    const request = fn(transaction.objectStore(storeName));
     if (request) request.onsuccess = () => { result = (request.result as T) ?? null; };
     transaction.oncomplete = () => { database.close(); resolve(result); };
     transaction.onabort = transaction.onerror = () => { database.close(); resolve(null); };
@@ -117,16 +130,38 @@ export async function readPosBootSnapshot<P>(scopeId: string): Promise<PosBootSn
   return snapshot;
 }
 
-export async function clearPosBootSnapshotsForUser(userId: string): Promise<void> {
-  await transact("readwrite", (store) => {
+export async function saveOfflineLists(snapshot: Omit<OfflineListsSnapshot, "savedAt">): Promise<boolean> {
+  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return false;
+  const record: OfflineListsSnapshot = { ...snapshot, savedAt: new Date().toISOString() };
+  try {
+    await transact("readwrite", (store) => store.put(record, snapshot.scopeId), LISTS_STORE);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function readOfflineLists(scopeId: string): Promise<OfflineListsSnapshot | null> {
+  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return null;
+  const snapshot = await transact<OfflineListsSnapshot>("readonly", (store) => store.get(scopeId), LISTS_STORE);
+  return snapshot && snapshot.scopeId === scopeId && Array.isArray(snapshot.orders) ? snapshot : null;
+}
+
+function deleteWhereUser(storeName: string, userId: string) {
+  return transact("readwrite", (store) => {
     const cursorRequest = store.openCursor();
     cursorRequest.onsuccess = () => {
       const cursor = cursorRequest.result;
       if (!cursor) return;
-      if ((cursor.value as PosBootSnapshot | undefined)?.userId === userId) cursor.delete();
+      if ((cursor.value as { userId?: string } | undefined)?.userId === userId) cursor.delete();
       cursor.continue();
     };
-  });
+  }, storeName);
+}
+
+export async function clearPosBootSnapshotsForUser(userId: string): Promise<void> {
+  await deleteWhereUser(STORE, userId);
+  await deleteWhereUser(LISTS_STORE, userId);
   try {
     const raw = window.localStorage.getItem(SESSION_KEY);
     const session = raw ? JSON.parse(raw) as Partial<OfflineSession> : null;
@@ -138,6 +173,7 @@ export async function clearPosBootSnapshotsForUser(userId: string): Promise<void
 
 export async function clearAllPosBootSnapshots(): Promise<void> {
   await transact("readwrite", (store) => store.clear());
+  await transact("readwrite", (store) => store.clear(), LISTS_STORE);
   removeSessionPointer();
 }
 
