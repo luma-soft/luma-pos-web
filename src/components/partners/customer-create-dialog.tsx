@@ -81,9 +81,12 @@ export function CustomerCreateForm({
   onCreated,
   className,
   mobileDialogActions = false,
+  dialogLayout = false,
   id,
 }: {
   id?: string;
+  /** Desktop dialog: fields scroll between a fixed header and a fixed footer. */
+  dialogLayout?: boolean;
   aiPreview?: boolean;
   createAction?: CreateCustomerAction;
   onCancel: () => void;
@@ -124,7 +127,17 @@ export function CustomerCreateForm({
   }
 
   return (
-    <Form id={id} form={form} onSubmit={onSubmit} className={cn("space-y-4", mobileDialogActions && "max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0", className)}>
+    <Form id={id} form={form} onSubmit={onSubmit} className={cn(
+      "space-y-4",
+      mobileDialogActions && "max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0",
+      dialogLayout && "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-0",
+      className,
+    )}>
+      <div className={cn(
+        "contents space-y-4",
+        mobileDialogActions && "max-lg:space-y-0",
+        dialogLayout && "lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-6 lg:py-4",
+      )}>
       {mobileDialogActions && <h3 className={cn(mobileFormSectionTitle, "order-0")}>{t("mobile.customers.editor.contact")}</h3>}
       <FormField name="name" labelTx="customers.fields.name" required>
         {(field) => <Input {...field} placeholderTx="customers.fields.namePlaceholder" />}
@@ -208,9 +221,11 @@ export function CustomerCreateForm({
       {form.formState.errors.root && (
         <p className="text-sm text-er max-lg:order-first">{t(form.formState.errors.root.message ?? "errors.serverError")}</p>
       )}
+      </div>
       <div className={cn(
         "flex justify-end gap-2 pt-2",
         mobileDialogActions && "max-lg:hidden",
+        dialogLayout && "lg:shrink-0 lg:border-t lg:border-border-soft lg:px-6 lg:py-4",
       )}>
         <Button type="button" variant="outline" onClick={onCancel} tx="common.cancel" />
         <Button type="submit" loading={form.formState.isSubmitting} tx="common.save" />
@@ -242,7 +257,7 @@ export function CustomerCreateDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="customer-create-dialog-title"
-        className="h-dvh w-full overflow-y-auto overscroll-contain border border-border bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] shadow-e2 max-lg:border-0 max-lg:bg-canvas max-lg:px-0 max-lg:pt-0 lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl lg:rounded-card lg:p-6"
+        className="h-dvh w-full overflow-y-auto overscroll-contain border border-border bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] shadow-e2 max-lg:border-0 max-lg:bg-canvas max-lg:px-0 max-lg:pt-0 lg:flex lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0"
       >
         {/* Phones: NativeCustomerEditorView presented full screen. */}
         <MobileFormHeader
@@ -251,7 +266,7 @@ export function CustomerCreateDialog({
           submitLabel={t("mobile.customers.editor.create")}
           formId="customer-create-form"
         />
-        <div className="sticky top-0 z-10 mb-4 flex items-center justify-between gap-3 border-b border-border-soft bg-surface py-2 max-lg:hidden lg:static lg:border-b-0 lg:py-0">
+        <div className="sticky top-0 z-10 mb-4 flex items-center justify-between gap-3 border-b border-border-soft bg-surface py-2 max-lg:hidden lg:static lg:mb-0 lg:shrink-0 lg:px-6 lg:py-4">
           <Heading id="customer-create-dialog-title" as="h2" size="base" tx="customers.createNew" />
           <Button type="button" variant="ghost" size="iconSm" onClick={() => onOpenChange(false)} aria-label={t("common.close")}>
             <X className="h-4 w-4" />
@@ -263,6 +278,7 @@ export function CustomerCreateDialog({
           onCancel={() => onOpenChange(false)}
           onCreated={onCreated}
           mobileDialogActions
+          dialogLayout
           id="customer-create-form"
           className="max-lg:px-ios-inset max-lg:pt-ios-section"
         />

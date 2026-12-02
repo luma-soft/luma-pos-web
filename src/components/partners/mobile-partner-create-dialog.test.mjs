@@ -10,9 +10,18 @@ test("customer and supplier creation dialogs fit the phone with desktop sizes pr
     expect(source).toContain("safe-area-inset-bottom");
     expect(source).toContain("lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl");
     expect(source).toContain("sticky top-0 z-10");
-    expect(source).toContain("lg:static lg:border-b-0");
+    expect(source).toContain("lg:static");
     expect(source).toContain('aria-label={t("common.close")}');
   }
+  expect(supplier).toContain("lg:static lg:border-b-0");
+});
+
+test("desktop customer dialog keeps header and footer fixed while fields scroll",()=>{
+  expect(customer).toContain("lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0");
+  expect(customer).toContain("lg:static lg:mb-0 lg:shrink-0");
+  expect(customer).toContain("lg:min-h-0 lg:flex-1 lg:overflow-y-auto");
+  expect(customer).toContain("lg:shrink-0 lg:border-t");
+  expect(customer).toContain("dialogLayout");
 });
 test("creation actions, validation and cancellation remain connected",()=>{
   expect(customer).toContain("zodResolver(createCustomerSchema)");
