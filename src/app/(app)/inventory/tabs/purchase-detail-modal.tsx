@@ -13,6 +13,7 @@ import { PurchaseCancelButton } from "../../purchases/purchase-cancel-button";
 import { RowPreviewModal } from "@/components/data-table";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobilePurchaseDetail } from "./purchase-detail-mobile";
+import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { DisabledEditTooltip } from "@/components/disabled-edit-tooltip";
 import { PrintTemplateMenu } from "@/components/print/print-template-menu";
@@ -135,8 +136,10 @@ export function PurchaseStatusBadge({ status }: { status: string }) {
 function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
   const t = useTranslations();
   const total = Number(purchase.total);
-  const paid = Number(purchase.amountPaid);
-  const owed = purchaseOwed(purchase);
+  const payable = usePurchasePayable(purchase.id, `${purchase.status}:${purchase.amountPaid}`);
+  const paid = payable?.paid ?? Number(purchase.amountPaid);
+  const otherReductions = payable?.otherReductions ?? 0;
+  const owed = payable?.remaining ?? purchaseOwed(purchase);
 
   return (
     <div className="grid min-h-0 flex-1 grid-rows-[minmax(120px,1fr)_auto] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1">
@@ -248,12 +251,26 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
           )}
           <InfoLine label={t("orders.cols.total")} value={formatCurrency(total)} valueClassName="text-primary-600 text-base" strong />
           <InfoLine label={t("purchases.amountPaid")} value={formatCurrency(paid)} />
+          {otherReductions !== 0 && (
+            <InfoLine
+              label={t("purchases.payable.otherReductions")}
+              value={`${otherReductions > 0 ? "- " : "+ "}${formatCurrency(Math.abs(otherReductions))}`}
+              valueClassName={otherReductions > 0 ? "text-ok" : "text-warn"}
+            />
+          )}
           <InfoLine
             label={t("purchases.cols.owed")}
             value={formatCurrency(owed)}
             valueClassName={owed > 0 ? "text-warn" : "text-ok"}
             strong
           />
+          {payable && (
+            <PurchasePayableDocuments
+              documents={payable.documents}
+              supplierId={purchase.supplierId}
+              className="border-t border-border-soft pt-2"
+            />
+          )}
         </div>
       </div>
     </div>

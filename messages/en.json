@@ -4503,7 +4503,17 @@
     "mobileCompleteTitle": "Complete receipt",
     "mobileNoProducts": "No products yet",
     "mobileAddProductsHint": "Add at least one product to the receipt.",
-    "mobileSelectSupplier": "Select supplier"
+    "mobileSelectSupplier": "Select supplier",
+    "payable": {
+      "history": "Payment & debt history",
+      "otherReductions": "Returns / adjustments",
+      "kinds": {
+        "import_payment": "Paid at receipt",
+        "payment": "Supplier payment",
+        "return": "Purchase return",
+        "adjustment": "Debt adjustment"
+      }
+    }
   },
   "purchaseReturns": {
     "title": "Purchase returns",

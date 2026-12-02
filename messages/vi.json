@@ -4503,7 +4503,17 @@
     "mobileCompleteTitle": "Hoàn tất nhập hàng",
     "mobileNoProducts": "Chưa có hàng hóa",
     "mobileAddProductsHint": "Thêm ít nhất một sản phẩm vào phiếu nhập.",
-    "mobileSelectSupplier": "Chọn nhà cung cấp"
+    "mobileSelectSupplier": "Chọn nhà cung cấp",
+    "payable": {
+      "history": "Lịch sử thanh toán & công nợ",
+      "otherReductions": "Trả hàng / điều chỉnh",
+      "kinds": {
+        "import_payment": "Thanh toán khi nhập",
+        "payment": "Phiếu chi NCC",
+        "return": "Trả hàng",
+        "adjustment": "Điều chỉnh công nợ"
+      }
+    }
   },
   "purchaseReturns": {
     "title": "Trả hàng nhập",

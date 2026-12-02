@@ -15,6 +15,7 @@ import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { purchaseOwed, type PurchaseRow } from "./purchase-detail-modal";
+import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
 import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
 
 /**
@@ -32,6 +33,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
   const blockedByReturn = purchase.hasReturns || purchase.status === "returned";
   const warehouseName = "warehouseName" in purchase ? purchase.warehouseName : null;
   const shippingFee = "shippingFee" in purchase ? Number(purchase.shippingFee ?? 0) : 0;
+  const payable = usePurchasePayable(purchase.id, `${purchase.status}:${purchase.amountPaid}`);
 
   async function cancel() {
     const ok = await dialog.confirm({
@@ -131,10 +133,21 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
           <div className={cn("[&_span]:font-semibold")}>
             <LabeledRow label={td("total")} value={formatCurrency(Number(purchase.total))} />
           </div>
-          <LabeledRow label={td("paid")} value={formatCurrency(Number(purchase.amountPaid))} />
-          <LabeledRow label={td("owedLabel")} value={formatCurrency(purchaseOwed(purchase))} />
+          <LabeledRow label={td("paid")} value={formatCurrency(payable?.paid ?? Number(purchase.amountPaid))} />
+          {payable && payable.otherReductions !== 0 && (
+            <LabeledRow
+              label={tRoot("purchases.payable.otherReductions")}
+              value={`${payable.otherReductions > 0 ? "- " : "+ "}${formatCurrency(Math.abs(payable.otherReductions))}`}
+            />
+          )}
+          <LabeledRow label={td("owedLabel")} value={formatCurrency(payable?.remaining ?? purchaseOwed(purchase))} />
           {purchase.note && <LabeledRow label={td("note")} value={purchase.note} />}
         </MobileGroupedSection>
+        {payable && payable.documents.length > 0 && (
+          <MobileGroupedSection title={tRoot("purchases.payable.history")}>
+            <PurchasePayableDocuments documents={payable.documents} supplierId={purchase.supplierId} className="px-4 [&>div:first-child]:hidden" />
+          </MobileGroupedSection>
+        )}
       </div>
     </MobilePushedScreen>
   );
