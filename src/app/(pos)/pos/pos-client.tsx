@@ -474,6 +474,19 @@ function ensureInvoiceFirst(list: PosDraft[]) {
   return [makeInvoice(FIRST_INV_ID), ...list.filter((draft) => draft.id !== FIRST_INV_ID)];
 }
 
+/** An untouched quote/booking/return tab: nothing the cashier would lose. */
+function isPristineNonSaleDraft(draft: PosDraft) {
+  return (draft.kind ?? "invoice") !== "invoice"
+    && draft.cart.length === 0
+    && !draft.heldAt
+    && !draft.source
+    && !draft.displayName?.trim()
+    && !draft.customerId
+    && !draft.projectId
+    && !draft.note?.trim()
+    && !draft.cameraPackages?.length;
+}
+
 function isReturnKind(kind: PosDraftKind) {
   return kind === "return_quick" || kind === "return_invoice";
 }
@@ -919,6 +932,18 @@ export function PosClient({
       let nextActiveId = snapshot?.activeId && nextInvoices.some((draft) => draft.id === snapshot.activeId)
         ? snapshot.activeId
         : nextInvoices[0].id;
+
+      // A saved or abandoned quote/booking/return tab must not linger empty and
+      // must not take over a plain "Bán hàng" entry: drop untouched non-sale
+      // tabs, and open the sale tab unless a context asks for another kind.
+      nextInvoices = ensureInvoiceFirst(nextInvoices.filter((draft) =>
+        !isPristineNonSaleDraft(draft) || serverDraftIdsRef.current.has(draft.id)));
+      if (!initialContext) {
+        const activeDraft = nextInvoices.find((draft) => draft.id === nextActiveId);
+        if (!activeDraft || (activeDraft.kind ?? "invoice") !== "invoice") {
+          nextActiveId = nextInvoices.find((draft) => (draft.kind ?? "invoice") === "invoice")?.id ?? nextInvoices[0].id;
+        }
+      }
 
       if (initialContext) {
         const baseDrafts = snapshot
