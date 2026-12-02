@@ -11,6 +11,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { setOfflineSyncEnabled, useIsLocalHostRuntime, useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 import { clearAllProductCatalogSnapshots } from "@/lib/offline/product-catalog-store";
 import { clearAllCachedStockHistory } from "@/lib/offline/product-stock-history-store";
+import { clearAllPosBootSnapshots } from "@/lib/offline/pos-boot-snapshot";
 import { SettingsMobileNavBar, SettingsMobileRoot } from "./settings-mobile-root";
 import { ArrowRight, Check, ChevronDown, Copy, ExternalLink, KeyRound, Loader2, MessageCircle, Pencil, Plus, Power, Printer, Save, Star, Trash2, X } from "lucide-react";
 import { SearchableSelect } from "@/components/combobox";
@@ -552,6 +553,7 @@ function changeOfflineSync(next: boolean) {
   if (!next) {
     void clearAllProductCatalogSnapshots();
     void clearAllCachedStockHistory();
+    void clearAllPosBootSnapshots();
   }
 }
 

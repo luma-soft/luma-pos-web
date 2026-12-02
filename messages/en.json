@@ -2933,7 +2933,13 @@
       "legacyOutboxPrivacy": "The file may contain customer or financial details. Keep it private and store it securely.",
       "legacyOutboxExport": "Export recovery copy",
       "legacyOutboxExportWarning": "These offline orders were not replayed because their original store and account are unknown. Verify ownership before any manual recovery.",
-      "bannerDirect": "Offline — offline sync is off, orders can't be saved yet"
+      "bannerDirect": "Offline — offline sync is off, orders can't be saved yet",
+      "shellTitle": "Offline POS",
+      "shellBanner": "Can't reach the server · Selling with data saved at {time}. Orders sync automatically when back online.",
+      "shellReconnect": "Reconnect",
+      "shellLoading": "Opening on-device sales data…",
+      "shellMissingTitle": "No offline sales data yet",
+      "shellMissingBody": "This device hasn't saved Sales data. Open Sales once while online (with offline selling on) to use it without a connection."
     },
     "priceBook": {
       "title": "Select price book",

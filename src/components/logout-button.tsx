@@ -9,6 +9,7 @@ import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { MobileListRowContent, mobileListRowClass } from "@/components/mobile-ui";
 import { clearProductCatalogSnapshotsForUser } from "@/lib/offline/product-catalog-store";
 import { clearCachedStockHistoryForUser } from "@/lib/offline/product-stock-history-store";
+import { clearPosBootSnapshotsForUser } from "@/lib/offline/pos-boot-snapshot";
 
 function useLogout(userId: string) {
   const router = useRouter();
@@ -16,6 +17,7 @@ function useLogout(userId: string) {
     await Promise.all([
       clearProductCatalogSnapshotsForUser(userId),
       clearCachedStockHistoryForUser(userId),
+      clearPosBootSnapshotsForUser(userId),
     ]);
     await fetch("/api/auth/logout", { method: "POST" });
     router.push(Routes.Login);

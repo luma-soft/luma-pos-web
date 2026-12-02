@@ -78,6 +78,7 @@ import {
   storeRelaySubmission,
 } from "@/lib/offline/pos-store";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
+import { savePosBootSnapshot, warmPosOfflineShell } from "@/lib/offline/pos-boot-snapshot";
 import {
   fetchSyncRelayReceipts,
   stableSyncEventId,
@@ -646,6 +647,7 @@ export function PosClient({
   posPrefs,
   taxPrefs,
   cameraQuoteSettings,
+  offlineBoot,
 }: {
   storageScope: string;
   storeId: string;
@@ -662,6 +664,11 @@ export function PosClient({
   posPrefs: StorePrefs["pos"];
   taxPrefs: StorePrefs["tax"];
   cameraQuoteSettings: CameraQuoteSettings;
+  /**
+   * Online render only: who this POS belongs to, so its props can be saved for
+   * the offline cold-launch shell. Absent when the shell itself renders.
+   */
+  offlineBoot?: { userId: string; role: string; initialDefaultSort: string } | null;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -1519,6 +1526,34 @@ export function PosClient({
   // Per-browser switch. Off: orders call the server action directly; nothing
   // new is queued. Previously queued orders are still drained below.
   const offlineSyncEnabled = useOfflineSyncEnabled();
+  // Save what this server render gave the POS, so a later cold launch without
+  // a server can open the same screen from the device (see /pos-offline).
+  useEffect(() => {
+    if (!offlineBoot || !offlineSyncEnabled) return;
+    const timer = window.setTimeout(() => {
+      void savePosBootSnapshot({
+        scopeId: storageScope,
+        userId: offlineBoot.userId,
+        role: offlineBoot.role,
+        initialDefaultSort: offlineBoot.initialDefaultSort,
+        props: {
+          storageScope,
+          storeId,
+          syncRelayEnabled,
+          canRecoverLegacyOutbox,
+          data,
+          orderPrintTemplates,
+          quotePrintTemplates,
+          bookingPrintTemplates,
+          returnPrintTemplates,
+          posPrefs,
+          taxPrefs,
+          cameraQuoteSettings,
+        },
+      }).then((saved) => { if (saved) warmPosOfflineShell(); });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [offlineBoot, offlineSyncEnabled, storageScope, storeId, syncRelayEnabled, canRecoverLegacyOutbox, data, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates, posPrefs, taxPrefs, cameraQuoteSettings]);
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [legacyOutboxCount, setLegacyOutboxCount] = useState(0);

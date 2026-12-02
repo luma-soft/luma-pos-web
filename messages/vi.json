@@ -2933,7 +2933,13 @@
       "legacyOutboxPrivacy": "Tệp có thể chứa thông tin khách hàng hoặc tài chính. Hãy giữ riêng tư và lưu ở nơi an toàn.",
       "legacyOutboxExport": "Tải bản sao khôi phục",
       "legacyOutboxExportWarning": "Các đơn offline này không được đồng bộ vì chưa xác định được cửa hàng và tài khoản ban đầu. Hãy xác minh quyền sở hữu trước khi khôi phục thủ công.",
-      "bannerDirect": "Mất mạng — đồng bộ offline đang tắt, chưa thể lưu đơn"
+      "bannerDirect": "Mất mạng — đồng bộ offline đang tắt, chưa thể lưu đơn",
+      "shellTitle": "POS ngoại tuyến",
+      "shellBanner": "Không kết nối được máy chủ · Đang bán bằng dữ liệu lưu lúc {time}. Đơn sẽ tự đồng bộ khi có mạng.",
+      "shellReconnect": "Kết nối lại",
+      "shellLoading": "Đang mở dữ liệu bán hàng trên thiết bị…",
+      "shellMissingTitle": "Chưa có dữ liệu bán hàng offline",
+      "shellMissingBody": "Thiết bị này chưa lưu dữ liệu Bán hàng. Hãy mở màn Bán hàng một lần khi có mạng (và bật Cho phép bán offline) để dùng được khi mất kết nối."
     },
     "priceBook": {
       "title": "Chọn bảng giá",
