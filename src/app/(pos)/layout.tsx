@@ -9,6 +9,7 @@ import { PullToRefresh } from "@/components/pull-to-refresh";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
+import { OfflineSessionRecorder } from "@/components/offline-session-recorder";
 import { productCatalogScopeId } from "@/lib/product-catalog";
 import { getProductSortPreference } from "@/lib/product-sort-preference-server";
 import { randomUUID } from "node:crypto";
@@ -40,6 +41,7 @@ export default async function PosLayout({ children }: { children: React.ReactNod
         <AppDataSyncProvider revision={randomUUID()}>
           <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} initialDefaultSort={initialDefaultSort}>
             <div className="h-dvh overflow-hidden bg-canvas pb-(--mobile-tabbar-space) lg:pb-0">
+              <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
               {children}
               <MobileTabBar role={role} />
               <PullToRefresh />

@@ -2933,13 +2933,7 @@
       "legacyOutboxPrivacy": "The file may contain customer or financial details. Keep it private and store it securely.",
       "legacyOutboxExport": "Export recovery copy",
       "legacyOutboxExportWarning": "These offline orders were not replayed because their original store and account are unknown. Verify ownership before any manual recovery.",
-      "bannerDirect": "Offline — offline sync is off, orders can't be saved yet",
-      "shellTitle": "Offline POS",
-      "shellBanner": "Can't reach the server · Selling with data saved at {time}. Orders sync automatically when back online.",
-      "shellReconnect": "Reconnect",
-      "shellLoading": "Opening on-device sales data…",
-      "shellMissingTitle": "No offline sales data yet",
-      "shellMissingBody": "This device hasn't saved Sales data. Open Sales once while online (with offline selling on) to use it without a connection."
+      "bannerDirect": "Offline — offline sync is off, orders can't be saved yet"
     },
     "priceBook": {
       "title": "Select price book",
@@ -8096,6 +8090,34 @@
       "orders": "Orders",
       "inbox": "Inbox",
       "sync": "Sync logs"
+    }
+  },
+  "offline": {
+    "banner": "Can't reach the server · Using on-device data. Sales sync automatically when back online.",
+    "bannerSavedAt": "Can't reach the server · Sales data saved at {time}. Orders sync automatically when back online.",
+    "reconnect": "Reconnect",
+    "loading": "Opening on-device data…",
+    "missingTitle": "No offline data yet",
+    "missingBody": "This device hasn't saved any data. Sign in and open Sales or Inventory once while online (with offline selling on) to use them without a connection.",
+    "posMissingTitle": "No offline Sales data yet",
+    "posMissingBody": "Open Sales once while online to sell without a connection.",
+    "productNotFound": "This product isn't in the on-device data.",
+    "readOnly": "Viewing offline · Connect to edit this product.",
+    "detail": {
+      "overview": "Details",
+      "sku": "SKU",
+      "barcode": "Barcode",
+      "category": "Category",
+      "brand": "Brand",
+      "location": "Location",
+      "prices": "Selling prices",
+      "costPrice": "Cost price",
+      "units": "Units",
+      "baseUnit": "Base unit",
+      "stock": "Stock",
+      "totalStock": "Total stock",
+      "reserved": "{qty} reserved",
+      "notStockManaged": "Stock not tracked"
     }
   }
 }

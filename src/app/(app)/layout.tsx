@@ -19,6 +19,7 @@ import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getProductCatalogRevision } from "@/lib/data/product-catalog";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
+import { OfflineSessionRecorder } from "@/components/offline-session-recorder";
 import { productCatalogScopeId } from "@/lib/product-catalog";
 import { getProductSortPreference } from "@/lib/product-sort-preference-server";
 import { randomUUID } from "node:crypto";
@@ -64,6 +65,7 @@ export default async function AppLayout({
     <AppDataSyncProvider revision={randomUUID()}>
     <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} serverRevision={catalogRevision} initialDefaultSort={initialDefaultSort}>
     <div className="flex min-h-dvh bg-canvas">
+      <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
       <MobileNavBackdrop />
 
       <aside className="app-sidebar w-60 shrink-0 bg-surface border-r border-border flex flex-col sticky top-0 h-dvh overflow-hidden">

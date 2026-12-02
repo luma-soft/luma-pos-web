@@ -102,20 +102,7 @@ export function MobileTabBar({ role }: { role: Role }) {
     !sectionActive.inventory && !sectionActive.invoices;
 
   return (
-    <nav
-      aria-label={t("common.primaryNavigation")}
-      aria-hidden={hidden || undefined}
-      inert={hidden}
-      className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-0 z-40 px-5 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.75rem))] lg:hidden",
-        // Slide with the iOS navigation curve, the way a hidden UITabBar moves with a push/pop.
-        "transition-[translate,opacity] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
-        hidden ? "translate-y-[calc(100%+12px)] opacity-0" : "translate-y-0 opacity-100",
-      )}
-    >
-      {/* While hidden, content and bottom bars only keep the home-indicator inset. */}
-      {hidden && <style>{":root{--mobile-tabbar-space:env(safe-area-inset-bottom,0px)}"}</style>}
-      <div className="pointer-events-auto mx-auto flex h-[62px] max-w-[480px] items-stretch gap-0.5 rounded-full border border-white/60 bg-white/72 p-1 font-ios shadow-[0_8px_30px_rgb(0_0_0/0.12),0_1px_2px_rgb(0_0_0/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#1C1C1E]/78 dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
+    <MobileTabBarFrame hidden={hidden}>
         {(isTechnician ? TABS.filter((tab) => tab.id === "more") : TABS).map((tab) => {
           const active = sectionActive[tab.id];
           const Icon = tab.icon;
@@ -136,19 +123,54 @@ export function MobileTabBar({ role }: { role: Role }) {
               }}
               aria-current={active ? "page" : undefined}
               data-button-radius="pill"
-              className={cn(
-                "flex min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10.5px] font-semibold leading-tight transition-[background-color,color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ios-accent active:scale-[0.96]",
-                active
-                  ? "bg-black/[0.06] text-ios-accent dark:bg-white/[0.1]"
-                  : "text-ios-label",
-              )}
+              className={mobileTabItemClass(active)}
             >
-              <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
-              <span className="max-w-full truncate whitespace-nowrap">{t(tab.labelKey)}</span>
+              <MobileTabItemContent icon={Icon} label={t(tab.labelKey)} active={active} />
             </Link>
           );
         })}
+    </MobileTabBarFrame>
+  );
+}
+
+/** The floating capsule shared by the app tab bar and the offline shell's tab bar. */
+export function MobileTabBarFrame({ hidden = false, children }: { hidden?: boolean; children: React.ReactNode }) {
+  const t = useTranslations();
+  return (
+    <nav
+      aria-label={t("common.primaryNavigation")}
+      aria-hidden={hidden || undefined}
+      inert={hidden}
+      className={cn(
+        "pointer-events-none fixed inset-x-0 bottom-0 z-40 px-5 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.75rem))] lg:hidden",
+        // Slide with the iOS navigation curve, the way a hidden UITabBar moves with a push/pop.
+        "transition-[translate,opacity] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+        hidden ? "translate-y-[calc(100%+12px)] opacity-0" : "translate-y-0 opacity-100",
+      )}
+    >
+      {/* While hidden, content and bottom bars only keep the home-indicator inset. */}
+      {hidden && <style>{":root{--mobile-tabbar-space:env(safe-area-inset-bottom,0px)}"}</style>}
+      <div className="pointer-events-auto mx-auto flex h-[62px] max-w-[480px] items-stretch gap-0.5 rounded-full border border-white/60 bg-white/72 p-1 font-ios shadow-[0_8px_30px_rgb(0_0_0/0.12),0_1px_2px_rgb(0_0_0/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#1C1C1E]/78 dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
+        {children}
       </div>
     </nav>
+  );
+}
+
+export function mobileTabItemClass(active: boolean) {
+  return cn(
+    "flex min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10.5px] font-semibold leading-tight transition-[background-color,color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ios-accent active:scale-[0.96]",
+    active
+      ? "bg-black/[0.06] text-ios-accent dark:bg-white/[0.1]"
+      : "text-ios-label",
+  );
+}
+
+export function MobileTabItemContent({ icon: Icon, label, active }: { icon: LucideIcon; label: string; active: boolean }) {
+  return (
+    <>
+      <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
+      <span className="max-w-full truncate whitespace-nowrap">{label}</span>
+    </>
   );
 }

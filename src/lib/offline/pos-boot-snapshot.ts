@@ -1,30 +1,38 @@
 /**
- * Offline cold-launch data for the POS screen.
+ * Offline cold-launch data for the web app.
  *
- * The service worker never caches personalized HTML. Instead the online POS
- * saves the props it was rendered with here (IndexedDB, keyed by the
- * store/user/role scope), and the public `/pos-offline` shell renders the POS
- * from this snapshot when the server cannot be reached. The pointer to the
- * last used scope lives in localStorage so the shell knows which one to open.
+ * The service worker never caches personalized HTML. Instead:
+ * - every signed-in screen records the current session (store/user/role
+ *   scope ids, no business data) in localStorage, so the public `/offline`
+ *   shell knows whose on-device data to open;
+ * - the online POS saves the props it was rendered with in IndexedDB, keyed
+ *   by that scope, so the shell can render the POS without a server.
+ * Inventory reads the Product Catalog that is already persisted per scope.
  *
  * Respects the per-device offline switch; logout and turning the switch off
- * wipe the snapshots.
+ * wipe both the session pointer and the POS snapshots.
  */
 import { isOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 
 const DB_NAME = "pos-offline-boot";
 const DB_VERSION = 1;
 const STORE = "snapshots";
-const LAST_SCOPE_KEY = "luma.pos.offline-boot.last-scope.v1";
+const SESSION_KEY = "luma.offline.session.v1";
+const LEGACY_LAST_SCOPE_KEY = "luma.pos.offline-boot.last-scope.v1";
 export const POS_BOOT_SNAPSHOT_VERSION = 1;
-export const POS_OFFLINE_SHELL_PATH = "/pos-offline";
+export const OFFLINE_SHELL_PATH = "/offline";
+
+export type OfflineSession = {
+  scopeId: string;
+  userId: string;
+  role: string;
+  initialDefaultSort: string;
+};
 
 export type PosBootSnapshot<P = unknown> = {
   version: number;
   scopeId: string;
   userId: string;
-  role: string;
-  initialDefaultSort: string;
   savedAt: string;
   props: P;
 };
@@ -54,9 +62,37 @@ function transact<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => ID
   }));
 }
 
-function readLastScope(): string | null {
+function removeSessionPointer() {
   try {
-    return window.localStorage.getItem(LAST_SCOPE_KEY);
+    window.localStorage.removeItem(SESSION_KEY);
+    window.localStorage.removeItem(LEGACY_LAST_SCOPE_KEY);
+  } catch {
+    // Storage blocked.
+  }
+}
+
+/** Called by signed-in layouts; stores ids only, never business data. */
+export function saveOfflineSession(session: OfflineSession): boolean {
+  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return false;
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readOfflineSession(): OfflineSession | null {
+  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return null;
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? "null") as Partial<OfflineSession> | null;
+    if (!parsed || typeof parsed.scopeId !== "string" || typeof parsed.userId !== "string" || typeof parsed.role !== "string") return null;
+    return {
+      scopeId: parsed.scopeId,
+      userId: parsed.userId,
+      role: parsed.role,
+      initialDefaultSort: typeof parsed.initialDefaultSort === "string" ? parsed.initialDefaultSort : "",
+    };
   } catch {
     return null;
   }
@@ -67,22 +103,15 @@ export async function savePosBootSnapshot<P>(snapshot: Omit<PosBootSnapshot<P>, 
   const record: PosBootSnapshot<P> = { ...snapshot, version: POS_BOOT_SNAPSHOT_VERSION, savedAt: new Date().toISOString() };
   try {
     await transact("readwrite", (store) => store.put(record, snapshot.scopeId));
+    return true;
   } catch {
     // Structured clone or quota failure: the online POS keeps working.
     return false;
   }
-  try {
-    window.localStorage.setItem(LAST_SCOPE_KEY, snapshot.scopeId);
-  } catch {
-    return false;
-  }
-  return true;
 }
 
-export async function readLastPosBootSnapshot<P>(): Promise<PosBootSnapshot<P> | null> {
+export async function readPosBootSnapshot<P>(scopeId: string): Promise<PosBootSnapshot<P> | null> {
   if (typeof window === "undefined" || !isOfflineSyncEnabled()) return null;
-  const scopeId = readLastScope();
-  if (!scopeId) return null;
   const snapshot = await transact<PosBootSnapshot<P>>("readonly", (store) => store.get(scopeId));
   if (!snapshot || snapshot.version !== POS_BOOT_SNAPSHOT_VERSION || snapshot.scopeId !== scopeId) return null;
   return snapshot;
@@ -99,29 +128,26 @@ export async function clearPosBootSnapshotsForUser(userId: string): Promise<void
     };
   });
   try {
-    const last = readLastScope();
-    if (last && last.split(":")[1] === userId) window.localStorage.removeItem(LAST_SCOPE_KEY);
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    const session = raw ? JSON.parse(raw) as Partial<OfflineSession> : null;
+    if (!session || session.userId === userId) removeSessionPointer();
   } catch {
-    // Storage blocked: the snapshot itself is already gone.
+    removeSessionPointer();
   }
 }
 
 export async function clearAllPosBootSnapshots(): Promise<void> {
   await transact("readwrite", (store) => store.clear());
-  try {
-    window.localStorage.removeItem(LAST_SCOPE_KEY);
-  } catch {
-    // Storage blocked.
-  }
+  removeSessionPointer();
 }
 
 let warmedThisPage = false;
 
 /** Ask the service worker to (re)cache the public offline shell and its assets. */
-export function warmPosOfflineShell(): void {
+export function warmOfflineShell(): void {
   if (warmedThisPage || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   warmedThisPage = true;
   navigator.serviceWorker.ready
-    .then((registration) => registration.active?.postMessage({ type: "warm-pos-shell" }))
+    .then((registration) => registration.active?.postMessage({ type: "warm-offline-shell" }))
     .catch(() => { warmedThisPage = false; });
 }

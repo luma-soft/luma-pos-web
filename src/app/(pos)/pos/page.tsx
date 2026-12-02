@@ -235,7 +235,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
           posPrefs={settings.prefs.pos}
           taxPrefs={settings.prefs.tax}
           cameraQuoteSettings={settings.prefs.cameraQuote}
-          offlineBoot={{ userId: context.userId, role: context.role, initialDefaultSort: defaultSort }}
+          offlineBoot={{ userId: context.userId }}
         />
       </div>
     </div>
