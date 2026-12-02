@@ -163,7 +163,8 @@ export function SuppliersTable({
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftDebtFilter, setDraftDebtFilter] = useState<SupplierDebtFilter>(owing);
   const selectedSupplierId = searchParams.get("detailSupplierId");
-  const [detailTab, setDetailTab] = useState<SupplierDetailTab>("info");
+  // A voucher link (from the debt tab) reopens the profile on that tab.
+  const [detailTab, setDetailTab] = useState<SupplierDetailTab>(() => searchParams.get("detailVoucherId") ? "debt" : "info");
   const phone = usePhoneLayout();
   const [createOpen, setCreateOpen] = useState(false);
   const [createdSupplier, setCreatedSupplier] = useState<SupplierCreateResult | null>(null);
