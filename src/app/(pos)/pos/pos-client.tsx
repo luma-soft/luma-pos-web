@@ -78,7 +78,7 @@ import {
   storeRelaySubmission,
 } from "@/lib/offline/pos-store";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
-import { savePosBootSnapshot, warmOfflineShell } from "@/lib/offline/pos-boot-snapshot";
+import { savePosBootSnapshot, warmPosOfflineShell } from "@/lib/offline/pos-boot-snapshot";
 import {
   fetchSyncRelayReceipts,
   stableSyncEventId,
@@ -667,9 +667,9 @@ export function PosClient({
   cameraQuoteSettings: CameraQuoteSettings;
   /**
    * Online render only: who this POS belongs to, so its props can be saved for
-   * the offline cold-launch shell (/offline). Absent when the shell renders.
+   * the offline cold-launch shell. Absent when the shell itself renders.
    */
-  offlineBoot?: { userId: string } | null;
+  offlineBoot?: { userId: string; role: string; initialDefaultSort: string } | null;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -1528,13 +1528,15 @@ export function PosClient({
   // new is queued. Previously queued orders are still drained below.
   const offlineSyncEnabled = useOfflineSyncEnabled();
   // Save what this server render gave the POS, so a later cold launch without
-  // a server can open the same screen from the device (see /offline).
+  // a server can open the same screen from the device (see /pos-offline).
   useEffect(() => {
     if (!offlineBoot || !offlineSyncEnabled) return;
     const timer = window.setTimeout(() => {
       void savePosBootSnapshot({
         scopeId: storageScope,
         userId: offlineBoot.userId,
+        role: offlineBoot.role,
+        initialDefaultSort: offlineBoot.initialDefaultSort,
         props: {
           storageScope,
           storeId,
@@ -1549,7 +1551,7 @@ export function PosClient({
           taxPrefs,
           cameraQuoteSettings,
         },
-      }).then((saved) => { if (saved) warmOfflineShell(); });
+      }).then((saved) => { if (saved) warmPosOfflineShell(); });
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [offlineBoot, offlineSyncEnabled, storageScope, storeId, syncRelayEnabled, canRecoverLegacyOutbox, data, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates, posPrefs, taxPrefs, cameraQuoteSettings]);
