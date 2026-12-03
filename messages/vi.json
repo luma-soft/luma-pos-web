@@ -2877,10 +2877,7 @@
     "overpay": {
       "title": "Tiền thừa trả khách",
       "credit": "Tính vào công nợ",
-      "change": "Trả lại khách",
-      "creditHint": "Ghi nhận khách trả {paid}; công nợ của khách giảm {amount}.",
-      "changeHint": "Trả lại khách {amount}.",
-      "walkInHint": "Khách lẻ: trả lại {amount} cho khách."
+      "change": "Trả lại khách"
     },
     "invoiceEdit": {
       "searchPlaceholder": "Tìm hóa đơn...",
