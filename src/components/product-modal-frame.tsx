@@ -7,12 +7,16 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { DetailCloseContext } from "@/components/mobile-detail-nav";
+import { iosMotionEnabled } from "@/components/ios-motion";
+import { claimPendingPush, popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
 
 type ProductModalNavigation = "back" | "push" | "replace";
 const ProductModalDismissContext = createContext<(() => void) | null>(null);
@@ -40,6 +44,7 @@ export function ProductModalFrame({
   closeHref,
   closeNavigation = closeHref ? "replace" : "back",
   closeOnBackdrop = false,
+  presentation = "sheet",
   className,
 }: {
   labelledBy: string;
@@ -47,18 +52,59 @@ export function ProductModalFrame({
   closeHref?: string;
   closeNavigation?: ProductModalNavigation;
   closeOnBackdrop?: boolean;
+  /**
+   * Phones: "sheet" slides up like a fullScreenCover (create/edit forms);
+   * "push" slides in from the right like a navigation push (product detail).
+   */
+  presentation?: "sheet" | "push";
   className?: string;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDivElement>(null);
   const [dismissed, setDismissed] = useState(false);
   const dismiss = useCallback(() => setDismissed(true), []);
-  const close = useCallback(() => {
+  const navigateClose = useCallback(() => {
     dismiss();
     if (closeNavigation === "back") router.back();
     else if (closeHref && closeNavigation === "push") router.push(closeHref);
     else if (closeHref) router.replace(closeHref);
   }, [closeHref, closeNavigation, dismiss, router]);
+
+  // Push presentation: slide in (or take over the list's placeholder push), keep
+  // the screen underneath aside, and slide out before closing.
+  const ownerRef = useRef({});
+  const enteredRef = useRef(false);
+  const leavingRef = useRef(false);
+  const push = presentation === "push";
+  useLayoutEffect(() => {
+    if (!push) return;
+    if (enteredRef.current) {
+      pushUnderlay(ownerRef.current);
+      return;
+    }
+    enteredRef.current = true;
+    if (claimPendingPush(ownerRef.current)) return;
+    pushUnderlay(ownerRef.current);
+    dialogRef.current?.classList.add("ios-push-in");
+  }, [push]);
+  useEffect(() => {
+    if (!push) return;
+    const owner = ownerRef.current;
+    return () => popUnderlay(owner);
+  }, [push]);
+  const close = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!push || !dialog || !iosMotionEnabled()) {
+      navigateClose();
+      return;
+    }
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    popUnderlay(ownerRef.current);
+    dialog.classList.remove("ios-push-in");
+    dialog.classList.add("ios-push-out", "pointer-events-none");
+    window.setTimeout(navigateClose, 300);
+  }, [navigateClose, push]);
 
   const layer = useModalLayer({ open: !dismissed, onEscape: close, lockScroll: true, elementRef: dialogRef });
 
@@ -102,8 +148,12 @@ export function ProductModalFrame({
   return (
     <ProductModalDismissContext.Provider value={dismiss}>
       <ProductModalCloseContext.Provider value={close}>
+      <DetailCloseContext.Provider value={push ? close : null}>
       <div
-        className="ios-fade-in fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+        className={cn(
+          "fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5",
+          push ? "max-lg:bg-transparent max-lg:backdrop-blur-none" : "ios-fade-in",
+        )}
         onMouseDown={onBackdropMouseDown}
       >
         <div
@@ -113,7 +163,8 @@ export function ProductModalFrame({
           aria-labelledby={labelledBy}
           tabIndex={-1}
           className={cn(
-            "ios-sheet-in flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl outline-none sm:h-[min(92dvh,920px)] sm:rounded-2xl sm:pt-0",
+            !push && "ios-sheet-in",
+            "flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl outline-none sm:h-[min(92dvh,920px)] sm:rounded-2xl sm:pt-0",
             className,
           )}
           onMouseDown={(event) => event.stopPropagation()}
@@ -121,6 +172,7 @@ export function ProductModalFrame({
           {children}
         </div>
       </div>
+      </DetailCloseContext.Provider>
       </ProductModalCloseContext.Provider>
     </ProductModalDismissContext.Provider>
   );

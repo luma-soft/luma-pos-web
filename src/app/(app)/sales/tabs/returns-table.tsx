@@ -14,6 +14,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { SalesTableEmptyState } from "./sales-table-empty-state";
 import { MobileDocumentRow } from "./mobile-document-row";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "./mobile-document-day";
+import { beginPendingPush } from "@/components/mobile-push-stack";
 
 export function ReturnsTable({
   rows: serverRows,
@@ -40,9 +41,10 @@ export function ReturnsTable({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // Phones push NativeReturnDetailView instead of the table's detail modal.
-  function openMobile(id: string) {
+  function openMobile(id: string, code: string) {
     const next = new URLSearchParams(searchParams.toString());
     next.set("expandedReturn", id);
+    beginPendingPush(code, () => router.replace(`${pathname}?${searchParams.toString()}`, { scroll: false }));
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
   const dayGroups = mobileDocumentDayGroups(rows, (row) => row.createdAt, (row) => Number(row.totalRefund), {
@@ -159,7 +161,7 @@ export function ReturnsTable({
           amount={formatCurrency(Number(row.totalRefund))}
           amountTone="danger"
           createdAt={mobileDocumentTimestamp(row.createdAt, locale)}
-          onOpen={phone ? () => openMobile(row.id) : toggle}
+          onOpen={phone ? () => openMobile(row.id, row.code) : toggle}
           details={(
             <>
               <span className="block text-xs">

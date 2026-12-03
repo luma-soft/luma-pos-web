@@ -421,12 +421,11 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
 .ios-menu-rows [role="group"] > div { width: 100% !important; }
 .ios-menu-rows :is([data-menu-action], [role="group"]) { margin: 0 !important; }
 
-/* Route push/pop: RouteTransitions animates these layers itself (Web Animations). */
-::view-transition-old(root),
-::view-transition-new(root) { animation: none; }
-::view-transition-group(luma-route) { animation: none; }
-::view-transition-old(luma-route),
-::view-transition-new(luma-route) { animation: none; mix-blend-mode: normal; }
+/* Route push/pop (RouteTransitions): the new screen slides in / settles back. */
+@media (max-width: 1023px) {
+  .ios-route-push-in { animation: ios-push-in var(--ios-nav-duration) var(--ios-nav-ease) backwards; box-shadow: -12px 0 32px rgb(0 0 0 / 0.12); }
+  .ios-route-pop-in { animation: ios-under-in var(--ios-nav-duration) var(--ios-nav-ease) backwards; }
+}
 
 
 /* Input số dùng NumberInput/QuantityInput chung; không để spinner native xen vào UI. */

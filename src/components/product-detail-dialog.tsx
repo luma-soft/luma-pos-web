@@ -15,7 +15,7 @@ export function ProductDetailDialog({
   closeHref?: string;
 }) {
   return (
-    <ProductModalFrame labelledBy="product-detail-title" closeHref={closeHref} closeOnBackdrop>
+    <ProductModalFrame labelledBy="product-detail-title" closeHref={closeHref} closeOnBackdrop presentation="push">
       {/* Phones: ProductDetailView draws its own iOS navigation bar. */}
       <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border-soft px-4 py-3 max-lg:hidden sm:px-6">
         <div className="min-w-0">

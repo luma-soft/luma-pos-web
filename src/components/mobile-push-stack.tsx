@@ -19,6 +19,17 @@ const ROUTE_LAYER = "[data-route-layer]";
 // remounted effect (React StrictMode) never counts the same screen twice.
 const owners = new Set<object>();
 
+// An overlay push/pop already animates the screen; a route change caused by the
+// same tap (intercepted routes, history back) must not slide a second time.
+let routeSlideSuppressedUntil = 0;
+function suppressRouteSlide() {
+  routeSlideSuppressedUntil = performance.now() + 1500;
+}
+/** True while an overlay push or pop is animating or loading. */
+export function routeSlideSuppressed() {
+  return pending !== null || owners.size > 0 || performance.now() < routeSlideSuppressedUntil;
+}
+
 function routeLayer() {
   return document.querySelector<HTMLElement>(ROUTE_LAYER);
 }
@@ -27,6 +38,7 @@ function routeLayer() {
 export function pushUnderlay(owner: object) {
   if (owners.has(owner)) return;
   owners.add(owner);
+  suppressRouteSlide();
   if (owners.size !== 1 || !iosMotionEnabled()) return;
   const layer = routeLayer();
   if (!layer) return;
@@ -36,7 +48,9 @@ export function pushUnderlay(owner: object) {
 
 /** A pushed screen is leaving: bring the screen underneath back. */
 export function popUnderlay(owner: object) {
-  if (!owners.delete(owner) || owners.size !== 0) return;
+  if (!owners.delete(owner)) return;
+  suppressRouteSlide();
+  if (owners.size !== 0) return;
   const layer = routeLayer();
   if (!layer || !layer.classList.contains("ios-under-pushed")) return;
   layer.classList.remove("ios-under-pushed");

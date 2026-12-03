@@ -1,41 +1,11 @@
 "use client";
 
-import { ViewTransition, useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { iosMotionEnabled } from "@/components/ios-motion";
+import { routeSlideSuppressed } from "@/components/mobile-push-stack";
 
 type NavKind = "push" | "back" | "none";
-
-const PUSHED_UNDER = { transform: "translateX(-30%)", filter: "brightness(0.92)" };
-const RESTING = { transform: "translateX(0)", filter: "brightness(1)" };
-const OFFSCREEN = { transform: "translateX(100%)" };
-
-/**
- * Runs once per navigation, when React's view transition is ready: slides the
- * old/new route snapshots, then clears the direction so a later commit for the
- * same screen (loading skeleton → content) does not slide a second time.
- */
-function slideRoute() {
-  const root = document.documentElement;
-  const kind = root.dataset.nav;
-  root.dataset.nav = "none";
-  if (kind !== "push" && kind !== "back") return;
-  const timing = {
-    duration: 420,
-    easing: "cubic-bezier(0.32, 0.72, 0, 1)",
-    fill: "both" as const,
-  };
-  const oldLayer = "::view-transition-old(luma-route)";
-  const newLayer = "::view-transition-new(luma-route)";
-  if (kind === "push") {
-    root.animate([RESTING, PUSHED_UNDER], { ...timing, pseudoElement: oldLayer });
-    root.animate([OFFSCREEN, { transform: "translateX(0)" }], { ...timing, pseudoElement: newLayer });
-  } else {
-    // The screen being popped stays on top while it slides away.
-    root.animate([{ transform: "translateX(0)", zIndex: 1 }, { ...OFFSCREEN, zIndex: 1 }], { ...timing, pseudoElement: oldLayer });
-    root.animate([PUSHED_UNDER, RESTING], { ...timing, pseudoElement: newLayer });
-  }
-}
 
 /**
  * Phones: animates route changes like UINavigationController. A link or
@@ -44,9 +14,10 @@ function slideRoute() {
  * Tab bar switches, query-only changes and refreshes stay instant, and Safari's
  * own swipe-back animation is not doubled. Desktop never animates.
  *
- * The pending direction lives in <html data-nav>; React starts the view
- * transition for the navigation and `slideRoute` animates it.
- * `children` must be a single element: it becomes the animated "luma-route" layer.
+ * The pending direction lives in <html data-nav>. Once the new screen has
+ * rendered, the route layer ([data-route-layer]) slides in from the right
+ * (push) or settles back from the left (pop). Plain CSS on the new screen, not
+ * a View Transition: those freeze the page while a slow screen loads.
  */
 export function RouteTransitions({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -107,18 +78,30 @@ export function RouteTransitions({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
+  // Layout effect: start the slide before the new screen's first paint.
+  useLayoutEffect(() => {
+    if (pathnameRef.current === pathname) return;
     pathnameRef.current = pathname;
     const root = document.documentElement;
-    if (!root.dataset.nav) return;
-    // Keep the direction until the slide has finished, then go back to instant.
+    const kind = root.dataset.nav;
+    delete root.dataset.nav;
     window.clearTimeout(resetTimerRef.current);
-    resetTimerRef.current = window.setTimeout(() => { delete root.dataset.nav; }, 600);
+    // Overlay screens (order/product detail) animate themselves.
+    if ((kind !== "push" && kind !== "back") || routeSlideSuppressed() || !iosMotionEnabled()) return;
+    const layer = document.querySelector<HTMLElement>("[data-route-layer]");
+    if (!layer) return;
+    const motion = kind === "push" ? "ios-route-push-in" : "ios-route-pop-in";
+    layer.classList.remove("ios-route-push-in", "ios-route-pop-in");
+    void layer.offsetWidth; // restart the animation if one is still running
+    layer.classList.add(motion);
+    const onEnd = (event: AnimationEvent) => { if (event.target === layer) finish(); };
+    const finish = () => {
+      layer.classList.remove(motion);
+      layer.removeEventListener("animationend", onEnd);
+    };
+    layer.addEventListener("animationend", onEnd);
+    window.setTimeout(finish, 600);
   }, [pathname]);
 
-  return (
-    <ViewTransition name="luma-route" update="auto" default="none" onUpdate={slideRoute}>
-      {children}
-    </ViewTransition>
-  );
+  return children;
 }

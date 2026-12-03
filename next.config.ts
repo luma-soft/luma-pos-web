@@ -31,8 +31,6 @@ const nextConfig: NextConfig = {
     // hiện ngay màn cũ như app iOS; AppDataSyncProvider làm mới ngầm màn đã
     // cũ hơn 30s (không hiện skeleton). Server action revalidate vẫn xoá cache.
     staleTimes: { dynamic: 300, static: 300 },
-    // React <ViewTransition> for iOS-style push/pop on phones (RouteTransitions).
-    viewTransition: true,
   },
   async headers() {
     return [

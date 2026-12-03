@@ -10,6 +10,7 @@ import { SalesTableEmptyState } from "./sales-table-empty-state";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { MobileDocumentRow } from "./mobile-document-row";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "./mobile-document-day";
+import { beginPendingPush } from "@/components/mobile-push-stack";
 
 type BookingRow = {
   id: string;
@@ -39,6 +40,8 @@ export function BookingsTable({
   function openOrder(row: BookingRow) {
     const next = new URLSearchParams(searchParams.toString());
     next.set("detailOrderId", row.id);
+    // Phones push the detail at once (nav bar + skeleton) while it loads, like iOS.
+    beginPendingPush(row.code, () => router.replace(`${pathname}?${searchParams.toString()}`, { scroll: false }));
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
   const locale = useLocale();

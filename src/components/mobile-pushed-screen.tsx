@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DetailCloseContext, MobileDetailNav } from "@/components/mobile-detail-nav";
 import { cn } from "@/lib/utils";
 import { useHideMobileTabBar } from "@/components/mobile-tabbar-visibility";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { iosMotionEnabled } from "@/components/ios-motion";
-import { popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
+import { claimPendingPush, popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
 
 /**
  * A screen pushed onto the phone navigation stack (SwiftUI navigationDestination):
@@ -38,8 +38,21 @@ export function MobilePushedScreen({
   const leaveTimerRef = useRef<number | undefined>(undefined);
   const ownerRef = useRef({});
   const releaseUnderlay = useCallback(() => popUnderlay(ownerRef.current), []);
-  useEffect(() => {
+  // Slide in, unless the list already pushed a placeholder for this screen
+  // (server-rendered details); set before the first paint so it never flashes.
+  const enteredRef = useRef(false);
+  useLayoutEffect(() => {
+    // A remounted effect (React StrictMode) keeps the screen aside without sliding again.
+    if (enteredRef.current) {
+      pushUnderlay(ownerRef.current);
+      return;
+    }
+    enteredRef.current = true;
+    if (claimPendingPush(ownerRef.current)) return;
     pushUnderlay(ownerRef.current);
+    layerSurfaceRef.current?.classList.add("ios-push-in");
+  }, []);
+  useEffect(() => {
     return () => {
       window.clearTimeout(leaveTimerRef.current);
       releaseUnderlay();
@@ -64,7 +77,7 @@ export function MobilePushedScreen({
         aria-modal="true"
         className={cn(
           "fixed inset-0 flex flex-col overflow-y-auto overscroll-contain bg-canvas lg:hidden",
-          leaving ? "ios-push-out pointer-events-none" : "ios-push-in",
+          leaving && "ios-push-out pointer-events-none",
           className,
         )}
         style={{ zIndex: 95 + layer }}

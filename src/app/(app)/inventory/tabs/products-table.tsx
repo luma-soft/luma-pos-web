@@ -96,6 +96,7 @@ import {
 import { resolveProductStockHistoryPanelState } from "@/lib/product-stock-history-state";
 import { loadProductPriceBookRows, type ProductPriceBookRow } from "./product-price-actions";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { beginPendingPush } from "@/components/mobile-push-stack";
 
 type ProductRow = ProductListResult["rows"][number];
 type StockMovementRow = ProductRow["stockMovements"][number];
@@ -409,6 +410,10 @@ export function ProductsTable({
   };
 
   function openProduct(product: ProductRow) {
+    // Phones push ProductDetailView at once (nav bar + skeleton) while it loads.
+    beginPendingPush(t("mobile.products.title"), () => {
+      if (window.location.pathname.startsWith("/products/")) router.back();
+    });
     router.push(Routes.productDetail(product.id), { scroll: false });
   }
 
