@@ -11,6 +11,8 @@ import {
   useState,
 } from "react";
 import { ChevronLeft, CircleX, Loader2, Search, X } from "lucide-react";
+import { pickScannedItem, type ScanFields } from "@/lib/scan-match";
+import { ProductSearchScanButton } from "./product-search-scan-button";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { isPhoneLayout, keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
@@ -105,6 +107,14 @@ export type ProductSearchPickerProps<T> = {
    * Phones: open as a full-screen product search (iOS POSProductSearch) with a
    * back button, the result list and a footer "Done · N" when items are picked.
    */
+  /**
+   * Phones: a camera scan button inside the search field (iOS
+   * LumaProductSelectionInlineScanButton). A scanned code is looked up with
+   * `loadItems` and matched by barcode, SKU, then normalized code/name.
+   */
+  scan?: (item: T) => ScanFields;
+  /** Open the camera scanner right away (e.g. the dashboard's "Scan" shortcut). */
+  initialScanOpen?: boolean;
   mobileFullScreen?: {
     title: string;
     subtitle?: string;
@@ -148,7 +158,10 @@ export function ProductSearchPicker<T>({
   inputAriaLabel,
   testId,
   mobileFullScreen,
+  scan,
+  initialScanOpen = false,
 }: ProductSearchPickerProps<T>) {
+
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const fullScreen = Boolean(mobileFullScreen) && open;
@@ -264,6 +277,17 @@ export function ProductSearchPicker<T>({
     const animationFrame = window.requestAnimationFrame(() => revealFocusedRow(listRef.current));
     return () => window.cancelAnimationFrame(animationFrame);
   }, [frameTop, frameHeight]);
+
+  // A scanned product is added even if it is already on the list (the line's
+  // quantity goes up), like scanning in the iOS app.
+  async function resolveScan(code: string) {
+    if (!scan) return false;
+    const items = await loadItems(code);
+    const item = pickScannedItem(code, items, scan);
+    if (!item) return false;
+    onSelect(item);
+    return true;
+  }
 
   function select(item: T) {
     if (!shouldSelectProductSearchItem({
@@ -385,6 +409,14 @@ export function ProductSearchPicker<T>({
           fullScreen && "max-lg:h-[52px] max-lg:rounded-[15px] max-lg:border-ios-stroke/50 max-lg:bg-canvas max-lg:pl-[42px] max-lg:pr-11 max-lg:text-[17px] max-lg:placeholder:text-ios-label-secondary max-lg:focus:!border-ios-stroke/50",
         )}
       />
+      {scan && (
+        <ProductSearchScanButton
+          hidden={Boolean(query)}
+          fullScreen={fullScreen}
+          initialOpen={initialScanOpen}
+          onCode={resolveScan}
+        />
+      )}
       {open && (!fullScreen || query) && (
         <button
           type="button"

@@ -99,7 +99,7 @@ export function MobileDashboardView({ data, range, storeName, subtitle }: {
             title={t("mobile.dashboard.quickActions")}
             items={[
               { href: Routes.POS, icon: ShoppingCart, label: t("mobile.dashboard.newSale") },
-              { href: Routes.POS, icon: ScanLine, label: t("mobile.dashboard.scan") },
+              { href: `${Routes.POS}?scan=1`, icon: ScanLine, label: t("mobile.dashboard.scan") },
               { href: Routes.PurchaseNew, icon: Package, label: t("mobile.dashboard.receive") },
               { href: `${Routes.Inventory}?tab=stock`, icon: ListChecks, label: t("mobile.dashboard.stocktake") },
             ]}

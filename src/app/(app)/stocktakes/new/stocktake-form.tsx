@@ -262,6 +262,7 @@ export function StocktakeForm({
                   browseItems={browseProducts}
                   loadItems={searchProducts}
                   itemKey={(product) => product.id}
+                  scan={(product) => ({ id: product.id, barcode: product.barcode, sku: product.sku, name: product.name })}
                   onSelect={addLine}
                   isItemSelected={(product) => added.has(product.id)}
                   keepOpenOnSelect

@@ -11,7 +11,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { DocumentTimeField, documentTimeDate, documentTimePayload } from "@/components/document-time-field";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, ShieldCheck, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle, Clock3 } from "lucide-react";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
@@ -160,6 +160,7 @@ import { productDisplayName } from "@/lib/products/variant-presentation";
 import { sortProductsBySort } from "@/lib/product-sort-policy";
 import { sameOriginVietQrImageUrl } from "@/lib/payments/vietqr";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { unitResultScanFields } from "@/lib/scan-match";
 
 type CartLine = {
   key: string;
@@ -2330,6 +2331,17 @@ export function PosClient({
     },
   ];
 
+  // Dashboard "Scan" shortcut: /pos?scan=1 opens the camera scanner once.
+  // (Read from the router: the URL bar updates only after the new screen renders.)
+  const scanParam = useSearchParams().get("scan") === "1";
+  const [openScannerOnStart] = useState(scanParam);
+  useEffect(() => {
+    if (!openScannerOnStart) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("scan");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [openScannerOnStart]);
+
   function openProductCreator(productKind: ProductKind) {
     const params = new URLSearchParams(window.location.search);
     for (const key of ["createdProductId", "productModal", "productKind", "returnTo"]) {
@@ -3805,6 +3817,8 @@ export function PosClient({
               browseItems={browseSearchResults}
               loadItems={loadPosSearchResults}
               itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
+              initialScanOpen={openScannerOnStart}
               onSelect={(result) => selectProduct(result.product, result.unitName)}
               isItemDisabled={(result) => cart.some((line) => line.product.id === result.product.id && (result.unitName == null || line.unitName === result.unitName))}
               keepOpenOnSelect

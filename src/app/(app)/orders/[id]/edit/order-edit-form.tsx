@@ -22,6 +22,7 @@ import { ProductSearchThumbnail } from "@/components/product-search/product-sear
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandPosSearchUnitResults, rankProductSearchUnitResults, type PosSearchUnitResult } from "@/lib/pos/search-unit-results";
 import { posLineTotal } from "@/lib/pos/line-price-editor";
+import { unitResultScanFields } from "@/lib/scan-match";
 
 interface Line {
   productId: string;
@@ -231,6 +232,7 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
             browseItems={browseSearchResults}
             loadItems={searchProducts}
             itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
             onSelect={addProduct}
             isItemSelected={(result) => items.some((line) =>
               line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),

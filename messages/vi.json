@@ -8165,5 +8165,17 @@
     "orderLinesOnline": "Chi tiết từng dòng hàng cần kết nối mạng.",
     "customerOrders": "Đơn gần đây",
     "customersSavedAt": "Dữ liệu lưu lúc {time}."
+  },
+  "scanner": {
+    "title": "Quét mã",
+    "open": "Quét mã vạch",
+    "aim": "Đưa mã vạch hoặc mã QR vào khung quét",
+    "noMatch": "Không có sản phẩm khớp mã này.",
+    "unavailable": "Không thể mở máy quét",
+    "denied": "Hãy cho phép trang này dùng camera trong cài đặt Safari, rồi thử lại.",
+    "insecure": "Camera chỉ dùng được khi mở trang bằng HTTPS.",
+    "failed": "Không mở được camera trên thiết bị này.",
+    "torchOn": "Bật đèn pin",
+    "torchOff": "Tắt đèn pin"
   }
 }

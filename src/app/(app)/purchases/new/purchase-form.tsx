@@ -48,6 +48,7 @@ import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/
 import { ProductCreateMenu, type ProductKind } from "@/app/(app)/inventory/tabs/product-create-menu";
 import { SupplierCreateDialog } from "@/components/partners/supplier-create-dialog";
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
+import { unitResultScanFields } from "@/lib/scan-match";
 
 type PUnit = { unitName: string; multiplier: number };
 type Line = {
@@ -657,6 +658,7 @@ export function PurchaseForm({
                 browseItems={browseSearchResults}
                 loadItems={searchProducts}
                 itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
                 onSelect={(result) => addProduct(catalogItemToPurchaseProduct(result.product), result.unitName ?? result.product.baseUnit)}
                 isItemSelected={(result) => lines.some((line) =>
                   line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),

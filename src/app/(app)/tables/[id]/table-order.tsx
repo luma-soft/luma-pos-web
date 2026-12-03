@@ -26,6 +26,7 @@ import { expandPosSearchUnitResults, rankProductSearchUnitResults } from "@/lib/
 import { resolvePosCartUnit } from "@/lib/pos/cart-unit";
 import { isProductStockManaged } from "@/lib/product-stock";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { unitResultScanFields } from "@/lib/scan-match";
 
 type Method = "cash" | "bank_transfer" | "credit";
 const METHODS: Method[] = ["cash", "bank_transfer", "credit"];
@@ -208,6 +209,7 @@ export function TableOrder({
             browseItems={browseSearchResults}
             loadItems={searchProducts}
             itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
             onSelect={(result) => choose(result.product, result.unitName ?? result.product.baseUnit)}
             isItemSelected={(result) => cart.some((line) =>
               line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit) && !line.sent,

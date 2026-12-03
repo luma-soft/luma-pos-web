@@ -36,6 +36,7 @@ import { ProductSearchThumbnail } from "@/components/product-search/product-sear
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
+import { unitResultScanFields } from "@/lib/scan-match";
 
 const DEPARTMENTS = [
   "kitchen", "office", "marketing", "management", "security", "maintenance",
@@ -228,6 +229,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                   browseItems={browseSearchResults}
                   loadItems={searchProducts}
                   itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
                   onSelect={(result) => addItem(catalogItemToPurchaseProduct(result.product), result.unitName ?? result.product.baseUnit)}
                   isItemSelected={(result) => lines.some((line) =>
                     line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),

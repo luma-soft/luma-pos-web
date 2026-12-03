@@ -8165,5 +8165,17 @@
     "orderLinesOnline": "Line-by-line details need a connection.",
     "customerOrders": "Recent orders",
     "customersSavedAt": "Data saved at {time}."
+  },
+  "scanner": {
+    "title": "Scan code",
+    "open": "Scan barcode",
+    "aim": "Place a barcode or QR code inside the frame",
+    "noMatch": "No product matches this code.",
+    "unavailable": "Can’t open the scanner",
+    "denied": "Allow this site to use the camera in Safari settings, then try again.",
+    "insecure": "The camera only works when the page is opened over HTTPS.",
+    "failed": "The camera could not be opened on this device.",
+    "torchOn": "Turn on flashlight",
+    "torchOff": "Turn off flashlight"
   }
 }

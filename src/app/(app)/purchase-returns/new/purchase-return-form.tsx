@@ -40,6 +40,7 @@ import { ProductSearchThumbnail } from "@/components/product-search/product-sear
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
+import { unitResultScanFields } from "@/lib/scan-match";
 
 type Line = {
   key: string;
@@ -374,6 +375,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                 browseItems={browseSearchResults}
                 loadItems={searchProducts}
                 itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
                 onSelect={(result) => addProduct(
                   catalogItemToPurchaseReturnProduct(result.product, warehouseId),
                   result.unitName ?? result.product.baseUnit,
