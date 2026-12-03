@@ -5,7 +5,7 @@
  */
 export const OFFLINE_SCREENS = [
   "overview", "pos", "inventory", "product", "orders", "order", "customers", "customer",
-  "suppliers", "supplier", "reports", "more",
+  "suppliers", "supplier", "returnDoc", "reports", "more",
 ] as const;
 export type OfflineScreen = (typeof OFFLINE_SCREENS)[number];
 export const OFFLINE_ORDER_TABS = ["sale", "returns", "quotes", "bookings"] as const;
@@ -27,6 +27,8 @@ export function offlineScreenParams(url: URL): URLSearchParams | null {
   const detailOrderId = query.get("detailOrderId");
   const detailCustomerId = query.get("detailCustomerId");
   const detailSupplierId = query.get("detailSupplierId");
+  const expandedReturn = query.get("expandedReturn");
+  const returnDoc = path.match(/^\/returns\/([0-9a-f-]{36})$/i);
   const product = path.match(/^\/products\/([0-9a-f-]{36})$/i);
   const order = path.match(/^\/orders\/([0-9a-f-]{36})$/i);
   const customer = path.match(/^\/customers\/([0-9a-f-]{36})$/i);
@@ -42,6 +44,7 @@ export function offlineScreenParams(url: URL): URLSearchParams | null {
   if (customer || (detailCustomerId && UUID.test(detailCustomerId))) return set("customer", customer ? customer[1] : detailCustomerId);
   if (supplier || (detailSupplierId && UUID.test(detailSupplierId))) return set("supplier", supplier ? supplier[1] : detailSupplierId);
   if (product) return set("product", product[1]);
+  if (returnDoc || (expandedReturn && UUID.test(expandedReturn))) return set("returnDoc", returnDoc ? returnDoc[1] : expandedReturn);
 
   if (path === SHELL) {
     const screen = query.get("screen");
@@ -56,8 +59,10 @@ export function offlineScreenParams(url: URL): URLSearchParams | null {
   if (path === "/pos") return set("pos");
   if (path === "/reports") {
     set("reports");
-    const period = query.get("period");
-    if (period) params.set("period", period);
+    for (const key of ["period", "tab"]) {
+      const value = query.get(key);
+      if (value) params.set(key, value);
+    }
     return params;
   }
   if (path === "/more") return set("more");

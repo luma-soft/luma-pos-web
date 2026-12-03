@@ -7,3 +7,6 @@ export const OFFLINE_REPORT_PERIODS = ["today", "7d", "this_month"] as const sat
 
 export type OfflineDashboardRange = (typeof OFFLINE_DASHBOARD_RANGES)[number];
 export type OfflineReportPeriod = (typeof OFFLINE_REPORT_PERIODS)[number];
+
+/** Rows kept from the first page of each Reports table tab. */
+export const OFFLINE_REPORT_TABLE_ROWS = 50;

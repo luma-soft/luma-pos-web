@@ -21,7 +21,7 @@ import { normalizeSearch } from "@/lib/normalize";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 
-type Open = (screen: "order" | "customer" | "supplier", id: string) => void;
+type Open = (screen: "order" | "customer" | "supplier" | "returnDoc", id: string) => void;
 
 function matches(query: string, ...fields: Array<string | null | undefined>) {
   const needle = normalizeSearch(query.trim());
@@ -203,7 +203,7 @@ export function OfflineOrdersScreen({ lists, insights, tab, onOpen }: {
   return (
     <div className="min-h-full bg-surface">
       <MobileTopBar title={t("nav.mobileOrders")} subtitle={savedAt} className="pt-3" />
-      <div className="sticky top-0 z-10 border-b border-border bg-surface px-4">
+      <div className="sticky top-11 z-10 border-b border-border bg-surface px-4">
         <GroupTabs base={Routes.Sales} items={SALES_TABS} edgeToEdge={false} nativeMobileStyle />
       </div>
       <div className="px-4 py-3">

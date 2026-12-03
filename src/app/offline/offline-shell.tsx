@@ -32,10 +32,12 @@ import {
   OfflineMoreScreen,
   OfflineOverviewScreen,
   OfflineReportsScreen,
+  OfflineReturnDetail,
   OfflineSupplierDetail,
   OfflineSuppliersScreen,
   readDashboardRange,
   readReportPeriod,
+  readReportTab,
 } from "./offline-insights-screens";
 import { OFFLINE_ORDER_TABS, OFFLINE_SCREENS, offlineScreenParams, type OfflineOrderTab, type OfflineScreen } from "@/lib/offline/offline-routes";
 
@@ -45,8 +47,9 @@ type TabId = "overview" | "pos" | "inventory" | "orders" | "more";
 
 function readScreen(value: string | null, role: string): Screen {
   if (OFFLINE_SCREENS.includes(value as Screen)) return value as Screen;
-  // Default screen: the Overview tab, like the app's start page.
-  return role === "technician" ? "pos" : "overview";
+  // Default screen: the Overview tab, like the app's start page. Technicians
+  // only have the More tab online, so they start there.
+  return role === "technician" ? "more" : "overview";
 }
 
 function readOrderTab(value: string | null): OfflineOrderTab | null {
@@ -55,7 +58,7 @@ function readOrderTab(value: string | null): OfflineOrderTab | null {
 
 function tabOf(screen: Screen): TabId {
   if (screen === "product") return "inventory";
-  if (screen === "order") return "orders";
+  if (screen === "order" || screen === "returnDoc") return "orders";
   if (screen === "overview" || screen === "pos" || screen === "inventory" || screen === "orders") return screen;
   return "more";
 }
@@ -71,6 +74,7 @@ const ONLINE_ROUTE: Record<Screen, string> = {
   customer: Routes.Customers,
   suppliers: Routes.Suppliers,
   supplier: Routes.Suppliers,
+  returnDoc: `${Routes.Sales}?tab=returns`,
   reports: Routes.Reports,
   more: Routes.More,
 };
@@ -149,7 +153,7 @@ export function OfflineShell() {
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const goReconnect = useCallback(() => reconnect(screen), [screen]);
-  const openRecord = useCallback((target: "order" | "customer" | "supplier", id: string) => openScreen(target, { id }), []);
+  const openRecord = useCallback((target: "order" | "customer" | "supplier" | "returnDoc", id: string) => openScreen(target, { id }), []);
   const goBack = useCallback((fallback: Screen) => {
     if (window.history.length > 1) window.history.back();
     else openScreen(fallback);
@@ -199,7 +203,8 @@ export function OfflineShell() {
   const insightsMissing = <MissingNotice title={t("offline.insightsMissingTitle")} body={t("offline.insightsMissingBody")} onReconnect={goReconnect} />;
   const listsMissing = <MissingNotice title={t("offline.listsMissingTitle")} body={t("offline.listsMissingBody")} onReconnect={goReconnect} />;
   const manager = session.role === "owner" || session.role === "manager";
-  const tabs = (session.role === "technician" ? [] : [
+  const technician = session.role === "technician";
+  const tabs = (technician ? [{ id: "more", label: t("nav.more"), icon: Ellipsis }] : [
     { id: "overview", label: t("nav.dashboard"), icon: House },
     { id: "pos", label: t("nav.mobileSales"), icon: ShoppingCart },
     { id: "inventory", label: t("nav.mobileInventory"), icon: Package },
@@ -208,7 +213,10 @@ export function OfflineShell() {
   ]) as Array<{ id: TabId; label: string; icon: typeof House }>;
 
   let content: React.ReactNode = null;
-  if (screen === "pos") {
+  if (technician) {
+    // Technicians only have the More tab online; nothing else is saved for them.
+    content = <OfflineMoreScreen role={session.role} />;
+  } else if (screen === "pos") {
     content = pos === undefined ? null
       : pos ? <div className="h-full"><PosClient {...pos.props} /></div>
         : <MissingNotice title={t("offline.posMissingTitle")} body={t("offline.posMissingBody")} onReconnect={goReconnect} />;
@@ -229,11 +237,15 @@ export function OfflineShell() {
         : insightsMissing;
   } else if (screen === "reports") {
     content = insights === undefined ? null
-      : !manager ? <OfflineMoreScreen role={session.role} />
-        : insights?.reports ? <OfflineReportsScreen insights={insights} period={readReportPeriod(params.get("period"))} onBack={() => goBack("more")} />
+      : !manager ? <OfflineMoreScreen role={session.role} features={insights?.features} />
+        : insights?.reports ? <OfflineReportsScreen insights={insights} period={readReportPeriod(params.get("period"))} tab={readReportTab(params.get("tab"))} onBack={() => goBack("more")} />
           : insightsMissing;
   } else if (screen === "more") {
-    content = <OfflineMoreScreen role={session.role} />;
+    content = insights === undefined ? null : <OfflineMoreScreen role={session.role} features={insights?.features} />;
+  } else if (screen === "returnDoc") {
+    content = insights === undefined ? null
+      : !insights?.returns ? insightsMissing
+        : <OfflineReturnDetail insights={insights} returnId={recordId} onBack={() => goBack("orders")} />;
   } else if (screen === "suppliers" || screen === "supplier") {
     content = insights === undefined ? null
       : !insights?.suppliers ? insightsMissing
@@ -275,7 +287,12 @@ export function OfflineShell() {
               </button>
             </div>
 
-            <div id="offline-scroll" className="min-h-0 flex-1 overflow-y-auto pb-(--mobile-tabbar-space) lg:pb-0">
+            {/* Screens' fixed large-title bars start under the banner (h-9); the
+                shell already clears the safe area above it. */}
+            <div
+              id="offline-scroll"
+              className="min-h-0 flex-1 overflow-y-auto pb-(--mobile-tabbar-space) [--mobile-bar-top:calc(env(safe-area-inset-top)+2.25rem)] [--mobile-safe-top:0px] lg:pb-0"
+            >
               {content}
             </div>
 

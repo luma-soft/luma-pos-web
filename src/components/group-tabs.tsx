@@ -23,7 +23,7 @@ export function GroupTabs({
   mobileSegmented = false,
 }: {
   base: string;
-  items: GroupTab[];
+  items: readonly GroupTab[];
   preserveParams?: readonly string[];
   edgeToEdge?: boolean;
   linkClassName?: string;

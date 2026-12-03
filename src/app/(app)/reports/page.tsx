@@ -13,6 +13,7 @@ import { CustomersReport, InventoryReport, OrdersReport, OverviewReport, Product
 import { ReportExportButton } from "./report-export-button";
 import { ReportPeriodFilter } from "./report-period-filter";
 import { formatReportRange } from "./report-period-label";
+import { REPORT_TABS, isReportTab } from "./report-tabs";
 
 interface PageProps {
   searchParams: Promise<{
@@ -22,20 +23,13 @@ interface PageProps {
   }>;
 }
 
-const REPORT_TABS = [
-  { tab: "overview", labelKey: "reports.overview" },
-  { tab: "invoices", labelKey: "reports.invoices" },
-  { tab: "products", labelKey: "reports.products" },
-  { tab: "customers", labelKey: "reports.customers" },
-  { tab: "inventory", labelKey: "reports.inventory" },
-];
 const REPORT_FILTER_PARAMS = ["period", "range", "from", "to", "customerId", "customer", "q", "source"] as const;
 
 export default async function ReportsPage({ searchParams }: PageProps) {
   const context = await requireStoreContext();
   const t = await getTranslations();
   const params = await searchParams;
-  const activeTab = REPORT_TABS.find((item) => item.tab === params.tab)?.tab ?? "overview";
+  const activeTab = isReportTab(params.tab) ? params.tab : "overview";
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = parsePageSize(params.size);
   const legacyPeriod = ["7", "30", "90"].includes(params.range ?? "") ? `${params.range}d` : undefined;

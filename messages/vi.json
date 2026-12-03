@@ -8164,7 +8164,10 @@
     "customerNotFound": "Không tìm thấy khách hàng này trong dữ liệu trên thiết bị.",
     "orderLinesOnline": "Chi tiết từng dòng hàng cần kết nối mạng.",
     "customerOrders": "Đơn gần đây",
-    "customersSavedAt": "Dữ liệu lưu lúc {time}."
+    "customersSavedAt": "Dữ liệu lưu lúc {time}.",
+    "reportFirstPage": "Đang hiện {count} dòng đầu đã lưu. Kết nối mạng để xem đủ.",
+    "returnReadOnly": "Đang xem offline · Kết nối mạng để hủy hoặc in phiếu trả.",
+    "returnNotSaved": "Chưa lưu chi tiết phiếu trả này. Mở lại khi có mạng để tải."
   },
   "scanner": {
     "title": "Quét mã",

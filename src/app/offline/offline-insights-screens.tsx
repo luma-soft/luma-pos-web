@@ -7,10 +7,16 @@ import {
   BellDot,
   BookOpen,
   Building2,
+  Camera,
+  Clock3,
+  Cpu,
   ChevronLeft,
+  FileText,
   Images,
+  Lightbulb,
   Phone,
   Settings,
+  Sparkles,
   Truck,
   Users,
   Wallet,
@@ -21,7 +27,10 @@ import { ListSearchInput } from "@/components/list-search-filter";
 import { MobileListRow, MobileListSection, MobileSegmentedLinks, MobileTopBar } from "@/components/mobile-ui";
 import { MobileDashboardView } from "@/app/(app)/dashboard/mobile-dashboard";
 import { SupplierMobileRow } from "@/app/(app)/partners/tabs/supplier-mobile";
-import { OverviewReport } from "@/app/(app)/reports/report-dashboard";
+import { CustomersReport, InventoryReport, OrdersReport, OverviewReport, ProductsReport } from "@/app/(app)/reports/report-dashboard";
+import { REPORT_TABS, isReportTab, type ReportTab } from "@/app/(app)/reports/report-tabs";
+import { ReturnDetailMobileContent } from "@/app/(app)/sales/tabs/return-detail-mobile-content";
+import { GroupTabs } from "@/components/group-tabs";
 import { MobileDocumentRow } from "@/app/(app)/sales/tabs/mobile-document-row";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
 import type { OfflineInsightsSnapshot } from "@/lib/offline/pos-boot-snapshot";
@@ -30,10 +39,11 @@ import type { ReturnListRow } from "@/lib/data/returns";
 import { normalizeSearch } from "@/lib/normalize";
 import { Routes } from "@/lib/routes";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
-import type { OfflineSupplierRow } from "./insights-actions";
+import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, OFFLINE_REPORT_TABLE_ROWS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
+import type { OfflineMoreFeatures, OfflineSupplierRow } from "./insights-actions";
+import { SHIFT_MANAGEMENT_UI_ENABLED } from "@/lib/features";
 
-type Open = (screen: "order" | "customer" | "supplier", id: string) => void;
+type Open = (screen: "order" | "customer" | "supplier" | "returnDoc", id: string) => void;
 
 export function formatSavedAt(value: string) {
   const date = new Date(value);
@@ -95,10 +105,23 @@ export function readReportPeriod(value: string | null): OfflineReportPeriod {
   return OFFLINE_REPORT_PERIODS.includes(value as OfflineReportPeriod) ? value as OfflineReportPeriod : "today";
 }
 
-/** Reports overview tab for the periods kept on the device (owners and managers). */
-export function OfflineReportsScreen({ insights, period, onBack }: { insights: OfflineInsightsSnapshot; period: OfflineReportPeriod; onBack: () => void }) {
+export function readReportTab(value: string | null): ReportTab {
+  return isReportTab(value) ? value : "overview";
+}
+
+/** Reports for the periods kept on the device (owners and managers): every tab, first page of each table. */
+export function OfflineReportsScreen({ insights, period, tab, onBack }: { insights: OfflineInsightsSnapshot; period: OfflineReportPeriod; tab: ReportTab; onBack: () => void }) {
   const t = useTranslations();
   const data = insights.reports?.[period];
+  const tables = insights.reportTables?.[period];
+  const missing = <Empty>{t("offline.insightsMissing")}</Empty>;
+  const content = tab === "overview" ? (data ? <OverviewReport data={data} /> : missing)
+    : tab === "invoices" ? (data && tables?.invoices ? <OrdersReport data={data} rows={tables.invoices} /> : missing)
+      : tab === "products" ? (data && tables?.products ? <ProductsReport data={data} rows={tables.products} /> : missing)
+        : tab === "customers" ? (data && tables?.customers ? <CustomersReport data={data} rows={tables.customers} /> : missing)
+          : tables?.inventory ? <InventoryReport data={tables.inventory} /> : missing;
+  const partial = tab !== "overview" && tables && (tab === "inventory" ? tables.inventory && tables.inventory.pageCount > 1
+    : (tables[tab]?.length ?? 0) >= OFFLINE_REPORT_TABLE_ROWS);
   return (
     <div className="min-h-full bg-canvas pb-6">
       <MobileTopBar
@@ -107,16 +130,20 @@ export function OfflineReportsScreen({ insights, period, onBack }: { insights: O
         leading={<BackButton label={t("nav.more")} onBack={onBack} />}
         className="pt-0"
       />
+      <div className="sticky top-11 z-10 mb-3 border-b border-border bg-canvas px-ios-inset">
+        <GroupTabs base={Routes.Reports} items={REPORT_TABS} preserveParams={["period"]} edgeToEdge={false} linkClassName="h-11" />
+      </div>
       <div className="space-y-4 px-ios-inset">
         <MobileSegmentedLinks
           label={t("reports.title")}
           items={OFFLINE_REPORT_PERIODS.map((item) => ({
-            href: `${Routes.Reports}?period=${item}`,
+            href: `${Routes.Reports}?period=${item}&tab=${tab}`,
             label: t(`reports.period.options.${item}` as never),
             active: item === period,
           }))}
         />
-        {data ? <OverviewReport data={data} /> : <Empty>{t("offline.insightsMissing")}</Empty>}
+        {content}
+        {partial && <p className="px-1 text-center text-[13px] text-ios-label-secondary">{t("offline.reportFirstPage", { count: OFFLINE_REPORT_TABLE_ROWS })}</p>}
       </div>
     </div>
   );
@@ -125,10 +152,11 @@ export function OfflineReportsScreen({ insights, period, onBack }: { insights: O
 // ---- More --------------------------------------------------------------
 
 /**
- * The More tab (MoreView.swift order). Rows with an offline screen open it;
- * the rest stay visible, marked as needing a connection.
+ * The More tab, same sections and order as the online page (MoreView.swift).
+ * Rows with an offline screen open it; the rest stay visible, marked as
+ * needing a connection. Feature rows follow the store features saved online.
  */
-export function OfflineMoreScreen({ role }: { role: string }) {
+export function OfflineMoreScreen({ role, features }: { role: string; features?: OfflineMoreFeatures }) {
   const t = useTranslations();
   const manager = role === "owner" || role === "manager";
   const stock = manager || role === "warehouse";
@@ -155,16 +183,34 @@ export function OfflineMoreScreen({ role }: { role: string }) {
         </MobileListSection>
         {sales && (
           <MobileListSection>
+            {features?.fieldServices && row(Routes.ServiceJobs, Wrench, t("mobile.more.serviceJobs"), false)}
             {row(Routes.Projects, Building2, t("nav.projects"), false)}
           </MobileListSection>
         )}
         <MobileListSection title={t("nav.tools")}>
           {row(Routes.Tools, Wrench, t("nav.tools"), false)}
+          {sales && features?.cameraQuote && row(Routes.CameraQuote, Camera, t("mobile.more.cameraQuote"), false)}
+          {sales && features?.hunonicPriceList && row(Routes.HunonicPriceList, Cpu, t("mobile.more.hunonicPriceList"), false)}
+          {sales && features?.rangDongPriceList && row(Routes.RangDongSmartPriceList, Lightbulb, t("mobile.more.rangDongPriceList"), false)}
         </MobileListSection>
+        {features?.ai && (
+          <MobileListSection title="AI">
+            {row("/ai", Sparkles, t("nav.ai"), false)}
+          </MobileListSection>
+        )}
         <MobileListSection title={t("nav.groups.system")}>
           {row(Routes.Library, Images, t("nav.library"), false)}
-          {manager && row(Routes.Settings, Settings, t("nav.settings"), false)}
         </MobileListSection>
+        {sales && SHIFT_MANAGEMENT_UI_ENABLED && (
+          <MobileListSection title={t("nav.shifts")}>
+            {row(`${Routes.Finance}?tab=shifts`, Clock3, t("nav.shifts"), false)}
+          </MobileListSection>
+        )}
+        {manager && (
+          <MobileListSection title={t("mobile.more.account")}>
+            {row(Routes.Settings, Settings, t("nav.settings"), false)}
+          </MobileListSection>
+        )}
         <p className="px-1 text-[13px] leading-5 text-ios-label-secondary">{t("offline.moreHint")}</p>
       </div>
     </div>
@@ -282,7 +328,7 @@ export function OfflineReturnsList({ rows, query, onOpen }: { rows: ReturnListRo
           amount={formatCurrency(Number(row.totalRefund))}
           amountTone="danger"
           createdAt={mobileDocumentTimestamp(row.createdAt, locale)}
-          onOpen={() => { if (row.orderId) onOpen("order", row.orderId); }}
+          onOpen={() => onOpen("returnDoc", row.id)}
           details={(
             <>
               <span className="block text-xs">
@@ -332,6 +378,35 @@ export function OfflineDocumentOrdersList({ kind, rows, query, onOpen }: { kind:
           ) : undefined}
         />
       ))}
+    </div>
+  );
+}
+
+/** A saved return (NativeReturnDetailView). Read-only: cancelling needs a connection. */
+export function OfflineReturnDetail({ insights, returnId, onBack }: { insights: OfflineInsightsSnapshot; returnId: string; onBack: () => void }) {
+  const t = useTranslations();
+  const detail = insights.returnDetails?.[returnId];
+  const row = insights.returns?.find((item) => item.id === returnId);
+  const back = <BackButton label={t("nav.returns")} onBack={onBack} />;
+  if (!detail) {
+    return (
+      <>
+        <MobileTopBar title={row?.code ?? t("nav.returns")} leading={back} className="pt-0" />
+        <Empty>{t("offline.returnNotSaved")}</Empty>
+        {row?.orderId && (
+          <div className="px-ios-inset">
+            <MobileListSection>
+              <MobileListRow href={`/orders/${row.orderId}`} icon={FileText} title={t("returns.sourceOrder")} subtitle={row.orderCode ?? undefined} />
+            </MobileListSection>
+          </div>
+        )}
+      </>
+    );
+  }
+  return (
+    <div className="min-h-full bg-canvas pb-6">
+      <MobileTopBar title={detail.code} subtitle={t("offline.returnReadOnly")} leading={back} className="pt-0" />
+      <ReturnDetailMobileContent ret={detail} />
     </div>
   );
 }

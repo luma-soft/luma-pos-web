@@ -137,6 +137,8 @@
   --ios-accent: #007AFF; /* luma → systemBlue */
   /* Space reserved under scrolling content for the floating tab bar (62px bar + 8px gap). */
   --mobile-tabbar-space: calc(70px + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+  /* Top inset the large-title bar clears; hosts that already clear it set 0. */
+  --mobile-safe-top: env(safe-area-inset-top);
 }
 [data-theme="ocean"]   { --ios-accent: #32ADE6; }
 [data-theme="terra"]   { --ios-accent: #FF9500; }

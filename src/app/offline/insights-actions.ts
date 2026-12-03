@@ -4,10 +4,22 @@ import { requireStoreContext } from "@/lib/auth/store-context";
 import { getDashboard, type DashboardData } from "@/lib/data/dashboard";
 import { getOrders, type OrderListRow } from "@/lib/data/orders";
 import { getSuppliers } from "@/lib/data/partners";
-import { getReports, type ReportsData } from "@/lib/data/reports";
-import { getReturns, type ReturnListRow } from "@/lib/data/returns";
+import {
+  getReportCustomers,
+  getReportInventory,
+  getReportInvoices,
+  getReportProducts,
+  getReports,
+  type ReportCustomerRow,
+  type ReportInventory,
+  type ReportInvoiceRow,
+  type ReportProductRow,
+  type ReportsData,
+} from "@/lib/data/reports";
+import { getReturn, getReturns, type ReturnListRow } from "@/lib/data/returns";
+import { getStoreSettings } from "@/lib/data/settings";
 import { resolveReportRange } from "@/lib/reports/period";
-import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
+import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, OFFLINE_REPORT_TABLE_ROWS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
 import { bookingsListFilters } from "@/app/(app)/sales/tabs/bookings";
 import { quotesListFilters } from "@/app/(app)/sales/tabs/quotes";
 import { returnsListFilters } from "@/app/(app)/sales/tabs/returns";
@@ -20,6 +32,27 @@ import { returnsListFilters } from "@/app/(app)/sales/tabs/returns";
 const DOCUMENT_PAGES = 2;
 const SUPPLIER_PAGES = 5;
 const PAGE_SIZE = 100;
+/** Return details fetched per refresh; the rest follow on the next refreshes. */
+const RETURN_DETAIL_LIMIT = 40;
+const RETURN_DETAIL_CONCURRENCY = 4;
+
+export type OfflineReturnDetail = NonNullable<Awaited<ReturnType<typeof getReturn>>>;
+
+export type OfflineReportTables = {
+  invoices: ReportInvoiceRow[] | null;
+  products: ReportProductRow[] | null;
+  customers: ReportCustomerRow[] | null;
+  inventory: ReportInventory | null;
+};
+
+/** Store features the More tab uses to decide which rows to show. */
+export type OfflineMoreFeatures = {
+  fieldServices: boolean;
+  cameraQuote: boolean;
+  hunonicPriceList: boolean;
+  rangDongPriceList: boolean;
+  ai: boolean;
+};
 
 export type OfflineSupplierRow = {
   id: string;
@@ -35,6 +68,10 @@ export type OfflineInsightsPayload = {
   storeName: string;
   dashboard: Partial<Record<OfflineDashboardRange, DashboardData>> | null;
   reports: Partial<Record<OfflineReportPeriod, ReportsData>> | null;
+  reportTables?: Partial<Record<OfflineReportPeriod, OfflineReportTables>> | null;
+  /** Return details by id; kept across refreshes while the return is unchanged. */
+  returnDetails?: Record<string, OfflineReturnDetail>;
+  features?: OfflineMoreFeatures;
   returns: ReturnListRow[] | null;
   quotes: OrderListRow[] | null;
   bookings: OrderListRow[] | null;
@@ -60,7 +97,24 @@ async function settle<T>(load: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export async function loadOfflineInsightsSnapshot(): Promise<OfflineInsightsPayload | null> {
+/** Details for returns that are new or whose status changed since the device saved them. */
+async function loadReturnDetails(storeId: string, rows: ReturnListRow[], known: Record<string, string>) {
+  const ids = rows.filter((row) => known[row.id] !== row.status).map((row) => row.id).slice(0, RETURN_DETAIL_LIMIT);
+  const details: Record<string, OfflineReturnDetail> = {};
+  for (let start = 0; start < ids.length; start += RETURN_DETAIL_CONCURRENCY) {
+    await Promise.all(ids.slice(start, start + RETURN_DETAIL_CONCURRENCY).map(async (id) => {
+      const detail = await getReturn(storeId, id).catch(() => null);
+      if (detail) details[id] = detail;
+    }));
+  }
+  return details;
+}
+
+/**
+ * `knownReturns` maps saved return ids to their saved status, so only new or
+ * changed returns are fetched again; the caller merges the rest.
+ */
+export async function loadOfflineInsightsSnapshot(knownReturns: Record<string, string> = {}): Promise<OfflineInsightsPayload | null> {
   const context = await requireStoreContext();
   const role = context.role;
   // Technicians only see their service jobs.
@@ -80,6 +134,27 @@ export async function loadOfflineInsightsSnapshot(): Promise<OfflineInsightsPayl
     for (const period of OFFLINE_REPORT_PERIODS) {
       const range = resolveReportRange(period);
       entries[period] = await getReports(context.storeId, range.rangeDays, { from: range.from, to: range.toExclusive });
+    }
+    return entries;
+  }) : null;
+
+  const reportTables = manager ? await settle(async () => {
+    const entries: Partial<Record<OfflineReportPeriod, OfflineReportTables>> = {};
+    for (const period of OFFLINE_REPORT_PERIODS) {
+      const range = resolveReportRange(period);
+      const filters = { from: range.from, to: range.toExclusive };
+      const [invoices, products, customers, inventory] = await Promise.all([
+        settle(() => getReportInvoices(context.storeId, range.rangeDays, filters, 1, OFFLINE_REPORT_TABLE_ROWS)),
+        settle(() => getReportProducts(context.storeId, range.rangeDays, filters, 1, OFFLINE_REPORT_TABLE_ROWS)),
+        settle(() => getReportCustomers(context.storeId, range.rangeDays, filters, 1, OFFLINE_REPORT_TABLE_ROWS)),
+        settle(() => getReportInventory(context.storeId, range.rangeDays, filters, 1, OFFLINE_REPORT_TABLE_ROWS)),
+      ]);
+      entries[period] = {
+        invoices: invoices?.rows ?? null,
+        products: products?.rows ?? null,
+        customers: customers?.rows ?? null,
+        inventory,
+      };
     }
     return entries;
   }) : null;
@@ -106,5 +181,18 @@ export async function loadOfflineInsightsSnapshot(): Promise<OfflineInsightsPayl
     };
   }, SUPPLIER_PAGES)) : null;
 
-  return { storeName: context.storeName, dashboard, reports, returns, quotes, bookings, suppliers };
+  const returnDetails = returns ? (await settle(() => loadReturnDetails(context.storeId, returns, knownReturns))) ?? {} : {};
+
+  const aiReady = context.features.ai_assistant
+    ? Boolean((await settle(() => getStoreSettings(context.storeId)))?.prefs.ai.openaiApiKeySet)
+    : false;
+  const features: OfflineMoreFeatures = {
+    fieldServices: Boolean(context.features.field_services),
+    cameraQuote: Boolean(context.features.camera_quote_builder),
+    hunonicPriceList: Boolean(context.features.hunonic_price_list),
+    rangDongPriceList: Boolean(context.features.rang_dong_price_list),
+    ai: aiReady,
+  };
+
+  return { storeName: context.storeName, dashboard, reports, reportTables, returns, returnDetails, quotes, bookings, suppliers, features };
 }

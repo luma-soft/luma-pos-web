@@ -3,7 +3,7 @@
    tenant/user data). NEVER persist authenticated HTML/RSC/API.
    The shell reads only the device's own scoped IndexedDB data
    (src/lib/offline/pos-boot-snapshot.ts, Product Catalog). */
-const CACHE = "lumapos-static-v12";
+const CACHE = "lumapos-static-v13";
 const SHELL_CACHE = "lumapos-offline-shell-v2";
 const APP_SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-180.png"];
 const OFFLINE_DOCUMENT = "/offline.html";
@@ -87,7 +87,7 @@ async function cachedShell() {
     Same mapping as src/lib/offline/offline-routes.ts; keep both in sync.
     Pages without an offline version open the shell's default screen. */
 const UUID_RE = /^[0-9a-f-]{36}$/i;
-const OFFLINE_SCREENS = ["overview", "pos", "inventory", "product", "orders", "order", "customers", "customer", "suppliers", "supplier", "reports", "more"];
+const OFFLINE_SCREENS = ["overview", "pos", "inventory", "product", "orders", "order", "customers", "customer", "suppliers", "supplier", "returnDoc", "reports", "more"];
 
 function offlineScreenParams(url) {
   const params = new URLSearchParams();
@@ -96,6 +96,8 @@ function offlineScreenParams(url) {
   const detailOrderId = query.get("detailOrderId");
   const detailCustomerId = query.get("detailCustomerId");
   const detailSupplierId = query.get("detailSupplierId");
+  const expandedReturn = query.get("expandedReturn");
+  const returnDoc = path.match(/^\/returns\/([0-9a-f-]{36})$/i);
   const product = path.match(/^\/products\/([0-9a-f-]{36})$/i);
   const order = path.match(/^\/orders\/([0-9a-f-]{36})$/i);
   const customer = path.match(/^\/customers\/([0-9a-f-]{36})$/i);
@@ -109,6 +111,7 @@ function offlineScreenParams(url) {
   if (customer || (detailCustomerId && UUID_RE.test(detailCustomerId))) return set("customer", customer ? customer[1] : detailCustomerId);
   if (supplier || (detailSupplierId && UUID_RE.test(detailSupplierId))) return set("supplier", supplier ? supplier[1] : detailSupplierId);
   if (product) return set("product", product[1]);
+  if (returnDoc || (expandedReturn && UUID_RE.test(expandedReturn))) return set("returnDoc", returnDoc ? returnDoc[1] : expandedReturn);
   if (path === OFFLINE_SHELL) {
     return OFFLINE_SCREENS.includes(query.get("screen")) ? new URLSearchParams(query) : params;
   }
@@ -120,7 +123,7 @@ function offlineScreenParams(url) {
   if (path === "/pos") return set("pos");
   if (path === "/reports") {
     set("reports");
-    if (query.get("period")) params.set("period", query.get("period"));
+    for (const key of ["period", "tab"]) if (query.get(key)) params.set(key, query.get(key));
     return params;
   }
   if (path === "/more") return set("more");

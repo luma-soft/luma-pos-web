@@ -8164,7 +8164,10 @@
     "customerNotFound": "This customer isn't in the on-device data.",
     "orderLinesOnline": "Line-by-line details need a connection.",
     "customerOrders": "Recent orders",
-    "customersSavedAt": "Data saved at {time}."
+    "customersSavedAt": "Data saved at {time}.",
+    "reportFirstPage": "Showing the first {count} saved rows. Connect to see them all.",
+    "returnReadOnly": "Viewing offline · Connect to cancel or print this return.",
+    "returnNotSaved": "This return's details are not saved yet. Open it once online to save them."
   },
   "scanner": {
     "title": "Scan code",

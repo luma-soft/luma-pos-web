@@ -15,8 +15,8 @@ const CUSTOMER_PAGES = 20;
 const PAGE_SIZE = 100;
 // Line items need one detail call per order: fetch only new or changed
 // orders, a bounded number per refresh, and reuse the device's copy otherwise.
-const LINE_FETCH_LIMIT = 60;
-const LINE_FETCH_CONCURRENCY = 4;
+const LINE_FETCH_LIMIT = 150;
+const LINE_FETCH_CONCURRENCY = 6;
 
 export type OfflineOrderRow = Pick<OrderListRow,
   "id" | "code" | "documentType" | "status" | "paymentStatus" | "projectName" | "total" | "amountPaid"

@@ -57,8 +57,17 @@ async function refreshOfflineInsights(session: OfflineSession) {
   try {
     const current = await readOfflineInsights(session.scopeId);
     if (current && Date.now() - new Date(current.savedAt).getTime() < OFFLINE_LISTS_REFRESH_MS) return;
-    const payload = await loadOfflineInsightsSnapshot();
-    if (payload) await saveOfflineInsights({ ...payload, scopeId: session.scopeId, userId: session.userId });
+    // Keep saved return details whose status is unchanged; fetch only the rest.
+    const saved = current?.returnDetails ?? {};
+    const known = Object.fromEntries(Object.values(saved).map((detail) => [detail.id, detail.status]));
+    const payload = await loadOfflineInsightsSnapshot(known);
+    if (!payload) return;
+    const returnDetails: NonNullable<typeof payload.returnDetails> = {};
+    for (const row of payload.returns ?? []) {
+      const detail = payload.returnDetails?.[row.id] ?? (saved[row.id]?.status === row.status ? saved[row.id] : undefined);
+      if (detail) returnDetails[row.id] = detail;
+    }
+    await saveOfflineInsights({ ...payload, returnDetails, scopeId: session.scopeId, userId: session.userId });
   } catch {
     // Keep the previous snapshot and retry later.
   } finally {
