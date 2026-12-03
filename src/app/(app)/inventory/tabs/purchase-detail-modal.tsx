@@ -47,6 +47,12 @@ export function purchaseOwed(purchase: PurchaseRow) {
   return Math.max(0, Number(purchase.total) - Number(purchase.amountPaid));
 }
 
+/** Paid above the purchase total: kept as supplier credit (negative supplier debt). */
+export function purchasePrepaid(purchase: PurchaseRow) {
+  if (purchase.status === "cancelled") return 0;
+  return Math.max(0, Number(purchase.amountPaid) - Number(purchase.total));
+}
+
 export function PurchaseDetailModal({
   purchase,
   printTemplates,
@@ -266,6 +272,13 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
             valueClassName={owed > 0 ? "text-warn" : "text-ok"}
             strong
           />
+          {purchasePrepaid(purchase) > 0 && (
+            <InfoLine
+              label={t("purchases.prepaid")}
+              value={formatCurrency(purchasePrepaid(purchase))}
+              valueClassName="text-ok"
+            />
+          )}
           {payable && (
             <PurchasePayableDocuments
               documents={payable.documents}

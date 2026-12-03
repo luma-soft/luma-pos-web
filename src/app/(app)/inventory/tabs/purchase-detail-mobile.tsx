@@ -14,7 +14,7 @@ import { cancelPurchase } from "@/lib/actions/purchases";
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
-import { purchaseOwed, type PurchaseRow } from "./purchase-detail-modal";
+import { purchaseOwed, purchasePrepaid, type PurchaseRow } from "./purchase-detail-modal";
 import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
 import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
 
@@ -141,6 +141,9 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
             />
           )}
           <LabeledRow label={td("owedLabel")} value={formatCurrency(payable?.remaining ?? purchaseOwed(purchase))} />
+          {purchasePrepaid(purchase) > 0 && (
+            <LabeledRow label={tRoot("purchases.prepaid")} value={formatCurrency(purchasePrepaid(purchase))} />
+          )}
           {purchase.note && <LabeledRow label={td("note")} value={purchase.note} />}
         </MobileGroupedSection>
         {payable && payable.documents.length > 0 && (

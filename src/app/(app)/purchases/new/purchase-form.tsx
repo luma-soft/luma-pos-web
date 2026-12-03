@@ -1015,7 +1015,14 @@ export function PurchaseForm({
             {!payFull && (
               <div className="flex justify-between items-center gap-2"><span className="text-slate-500">{t("purchases.amountPaid")}</span><MoneyInput value={amountPaid || ""} placeholder="0" onChange={(v) => { clearError(); setAmountPaid(v ?? 0); }} className={cn(numCls, "w-36")} /></div>
             )}
-            <div className="flex justify-between items-center"><span className="text-slate-500">{t("purchases.cols.owed")}</span><span className={cn("tabular-nums font-semibold", owed > 0 ? "text-warn" : "text-slate-400")}>{formatCurrency(owed)}</span></div>
+            {owed < -0.5 ? (
+              <>
+                <div className="flex justify-between items-center"><span className="text-slate-500">{t("purchases.prepaid")}</span><span className="tabular-nums font-semibold text-ok">{formatCurrency(-owed)}</span></div>
+                <p className="text-xs text-slate-500 text-right">{t("purchases.prepaidHint", { amount: formatCurrency(-owed) })}</p>
+              </>
+            ) : (
+              <div className="flex justify-between items-center"><span className="text-slate-500">{t("purchases.cols.owed")}</span><span className={cn("tabular-nums font-semibold", owed > 0 ? "text-warn" : "text-slate-400")}>{formatCurrency(owed)}</span></div>
+            )}
           </div>
 
           <Textarea value={note} onChange={(e) => { clearError(); setNote(e.target.value); }} placeholder={t("orders.detail.notePlaceholder")} rows={3} className="h-24 shrink-0 resize-none" />

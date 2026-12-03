@@ -68,7 +68,7 @@ export function SupplierPayableActions({
   return (
     <>
       {!hideTriggers && <>
-      <button type="button" onClick={() => setMode("pay")} disabled={overview.currentDebt <= 0} className="inline-flex h-10 min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-primary-600 bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:pointer-events-none disabled:opacity-50 lg:min-h-0 lg:min-w-0">
+      <button type="button" onClick={() => setMode("pay")} className="inline-flex h-10 min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-primary-600 bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:pointer-events-none disabled:opacity-50 lg:min-h-0 lg:min-w-0">
         <WalletCards className="h-4 w-4" />Thanh toán
       </button>
       <button type="button" onClick={() => setMode("adjust")} className="inline-flex h-10 min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-slate-700 hover:bg-surface-2 dark:text-slate-200 lg:min-h-0 lg:min-w-0">
@@ -121,13 +121,14 @@ function SupplierPaymentDialog({
     () => allocations.reduce((sum, row) => sum + row.amount, 0),
     [allocations],
   );
-  const valid = amount > 0 && amount <= overview.currentDebt + 0.01 &&
+  // Paying above the current debt is a prepayment (KiotViet): the supplier's
+  // debt goes negative.
+  const prepayment = Math.max(0, amount - Math.max(0, overview.currentDebt));
+  const valid = amount > 0 &&
     Boolean(occurredAt) &&
     (method !== "bank_transfer" || Boolean(bankAccountId)) &&
     allocationTotal <= amount + 0.01;
-  const amountIssue = amount > overview.currentDebt + 0.01
-    ? "Số tiền không được vượt nợ hiện tại."
-    : allocationTotal > amount + 0.01
+  const amountIssue = allocationTotal > amount + 0.01
       ? "Tổng phân bổ không được vượt số tiền thanh toán."
       : "";
 
@@ -190,7 +191,7 @@ function SupplierPaymentDialog({
       title="Thanh toán nhà cung cấp"
       onClose={onClose}
       footer={<>
-        <p className={cn("text-xs", amountIssue ? "text-er" : "text-slate-500")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Chưa phân bổ: ${formatCurrency(amount - allocationTotal)}` : ""}{amountIssue ? ` — ${amountIssue}` : ""}</p>
+        <p className={cn("text-xs", amountIssue ? "text-er" : "text-slate-500")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Chưa phân bổ: ${formatCurrency(amount - allocationTotal)}` : ""}{prepayment > 0.01 && !amountIssue ? ` · Trả trước NCC: ${formatCurrency(prepayment)}` : ""}{amountIssue ? ` — ${amountIssue}` : ""}</p>
         {error && <p className="text-sm text-er">{error}</p>}
         <DebtDialogFooter onCancel={onClose} onConfirm={submit} confirmLabel={pending ? "Đang ghi nhận..." : "Xác nhận thanh toán"} disabled={!valid || pending} />
       </>}

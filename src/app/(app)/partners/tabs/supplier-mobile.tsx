@@ -181,7 +181,7 @@ export function MobileSupplierDetail({
       actions={profile && (
         <div className="space-y-2">
           <MenuAction icon={Pencil} label={ts("edit")} onSelect={() => setEditOpen(true)} />
-          <MenuAction icon={Banknote} label={ts("collectDebt")} disabled={debt <= 0 || !payables} onSelect={() => payablesRef.current?.open("pay")} />
+          <MenuAction icon={Banknote} label={ts("collectDebt")} disabled={!payables} onSelect={() => payablesRef.current?.open("pay")} />
           <MenuAction icon={SlidersHorizontal} label={ts("adjustDebt")} disabled={!payables} onSelect={() => payablesRef.current?.open("adjust")} />
           <MenuAction icon={Trash2} label={ts("delete")} destructive disabled={deleting} onSelect={() => void remove()} />
         </div>
@@ -276,7 +276,7 @@ export function MobileSupplierDetail({
             }))}
             collectLabel={tl("collect")}
             adjustLabel={tl("adjust")}
-            collectDisabled={debt <= 0 || !payables}
+            collectDisabled={!payables}
             onCollect={() => payablesRef.current?.open("pay")}
             onAdjust={() => payablesRef.current?.open("adjust")}
           />

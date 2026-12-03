@@ -4458,6 +4458,8 @@
     }
   },
   "purchases": {
+    "prepaid": "Trả trước NCC",
+    "prepaidHint": "Đã trả dư {amount} — tính vào công nợ NCC (NCC còn nợ lại cửa hàng).",
     "saveDraft": "Lưu nháp",
     "draftHint": "Cần nhà cung cấp và ít nhất một sản phẩm có số lượng lớn hơn 0. Nháp chưa cập nhật tồn kho hoặc công nợ.",
     "title": "Nhập hàng",
@@ -8159,6 +8161,10 @@
     "pendingTitle": "Chờ đồng bộ · {count}",
     "pendingSync": "Chờ gửi",
     "pendingFailed": "Lỗi đồng bộ",
+    "pendingPaymentsTitle": "Phiếu thu chờ đồng bộ · {count}",
+    "dismissFailed": "Bỏ qua",
+    "paymentQueued": "Đã lưu phiếu thu trên máy. Sẽ ghi nhận khi có mạng.",
+    "paymentNotSaved": "Không lưu được phiếu thu trên máy này.",
     "banner": "Mất kết nối · Đang dùng dữ liệu đã lưu",
     "bannerSavedAt": "Mất kết nối · Dữ liệu lưu lúc {time}",
     "reconnect": "Kết nối lại",
@@ -8194,6 +8200,7 @@
       "items": "Hàng hóa",
       "total": "Tổng tiền",
       "paid": "Đã thanh toán",
+      "paidPendingSync": "Đã thu, chờ đồng bộ",
       "due": "Còn phải thu",
       "paymentMethod": "Thanh toán bằng",
       "orderCount": "Số đơn",

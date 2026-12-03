@@ -4458,6 +4458,8 @@
     }
   },
   "purchases": {
+    "prepaid": "Supplier prepayment",
+    "prepaidHint": "Overpaid {amount} — kept as supplier credit.",
     "saveDraft": "Save draft",
     "draftHint": "Choose a supplier and at least one product with a positive quantity. Drafts do not update stock or debt.",
     "title": "Purchasing",
@@ -8159,6 +8161,10 @@
     "pendingTitle": "Waiting to sync · {count}",
     "pendingSync": "Not sent",
     "pendingFailed": "Sync failed",
+    "pendingPaymentsTitle": "Payments waiting to sync · {count}",
+    "dismissFailed": "Dismiss",
+    "paymentQueued": "Payment saved on this device. It will be recorded once online.",
+    "paymentNotSaved": "Could not save the payment on this device.",
     "banner": "Offline · Using saved data",
     "bannerSavedAt": "Offline · Data saved at {time}",
     "reconnect": "Reconnect",
@@ -8194,6 +8200,7 @@
       "items": "Items",
       "total": "Total",
       "paid": "Paid",
+      "paidPendingSync": "Collected, waiting to sync",
       "due": "Amount due",
       "paymentMethod": "Paid by",
       "orderCount": "Orders",

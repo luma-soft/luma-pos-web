@@ -266,7 +266,7 @@ export function MobileCustomerDetail({
       actions={(
         <div className="space-y-2">
           <MenuAction icon={Pencil} label={t("edit")} onSelect={() => setEditOpen(true)} />
-          <MenuAction icon={Banknote} label={t("collectDebt")} disabled={debt <= 0} onSelect={() => receivablesRef.current?.open("collect")} />
+          <MenuAction icon={Banknote} label={t("collectDebt")} onSelect={() => receivablesRef.current?.open("collect")} />
           <MenuAction icon={SlidersHorizontal} label={t("adjustDebt")} onSelect={() => receivablesRef.current?.open("adjust")} />
           {customer.isActive && <MenuAction icon={Ban} label={t("stop")} destructive onSelect={() => void deactivate()} />}
         </div>
@@ -479,7 +479,7 @@ function CustomerLedgerScreen({
         }))}
         collectLabel={tl("collect")}
         adjustLabel={tl("adjust")}
-        collectDisabled={debt <= 0}
+        collectDisabled={false}
         onCollect={onCollect}
         onAdjust={onAdjust}
       />
