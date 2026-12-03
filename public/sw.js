@@ -3,7 +3,7 @@
    tenant/user data). NEVER persist authenticated HTML/RSC/API.
    The shell reads only the device's own scoped IndexedDB data
    (src/lib/offline/pos-boot-snapshot.ts, Product Catalog). */
-const CACHE = "lumapos-static-v13";
+const CACHE = "lumapos-static-v14";
 const SHELL_CACHE = "lumapos-offline-shell-v2";
 const APP_SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-180.png"];
 const OFFLINE_DOCUMENT = "/offline.html";
@@ -87,7 +87,7 @@ async function cachedShell() {
     Same mapping as src/lib/offline/offline-routes.ts; keep both in sync.
     Pages without an offline version open the shell's default screen. */
 const UUID_RE = /^[0-9a-f-]{36}$/i;
-const OFFLINE_SCREENS = ["overview", "pos", "inventory", "product", "orders", "order", "customers", "customer", "suppliers", "supplier", "returnDoc", "reports", "more"];
+const OFFLINE_SCREENS = ["overview", "pos", "inventory", "product", "orders", "order", "customers", "customer", "suppliers", "supplier", "returnDoc", "reports", "serviceJobs", "more"];
 
 function offlineScreenParams(url) {
   const params = new URLSearchParams();
@@ -127,6 +127,11 @@ function offlineScreenParams(url) {
     return params;
   }
   if (path === "/more") return set("more");
+  if (path === "/services/jobs") {
+    set("serviceJobs");
+    if (query.get("scope") === "week") params.set("scope", "week");
+    return params;
+  }
   if (path === "/suppliers" || (path === "/partners" && query.get("tab") === "suppliers")) return set("suppliers");
   if (path === "/customers" || path === "/partners") {
     set("customers");

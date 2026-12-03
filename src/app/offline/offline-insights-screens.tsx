@@ -156,7 +156,7 @@ export function OfflineReportsScreen({ insights, period, tab, onBack }: { insigh
  * Rows with an offline screen open it; the rest stay visible, marked as
  * needing a connection. Feature rows follow the store features saved online.
  */
-export function OfflineMoreScreen({ role, features }: { role: string; features?: OfflineMoreFeatures }) {
+export function OfflineMoreScreen({ role, features, serviceJobsSaved = false }: { role: string; features?: OfflineMoreFeatures; serviceJobsSaved?: boolean }) {
   const t = useTranslations();
   const manager = role === "owner" || role === "manager";
   const stock = manager || role === "warehouse";
@@ -181,10 +181,10 @@ export function OfflineMoreScreen({ role, features }: { role: string; features?:
           {manager && row(`${Routes.Finance}?tab=summary`, Wallet, t("nav.groups.finance"), false)}
           {manager && row(Routes.Accounting, BookOpen, t("mobile.more.accountingTax"), false)}
         </MobileListSection>
-        {sales && (
+        {(sales || serviceJobsSaved) && (
           <MobileListSection>
-            {features?.fieldServices && row(Routes.ServiceJobs, Wrench, t("mobile.more.serviceJobs"), false)}
-            {row(Routes.Projects, Building2, t("nav.projects"), false)}
+            {(serviceJobsSaved || (sales && features?.fieldServices)) && row(Routes.ServiceJobs, Wrench, t("mobile.more.serviceJobs"), serviceJobsSaved)}
+            {sales && row(Routes.Projects, Building2, t("nav.projects"), false)}
           </MobileListSection>
         )}
         <MobileListSection title={t("nav.tools")}>

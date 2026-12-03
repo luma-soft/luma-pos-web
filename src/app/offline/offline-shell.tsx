@@ -27,6 +27,7 @@ import { canViewPurchasePrices } from "@/lib/pricing/system-price-books";
 import { parseProductSort } from "@/lib/product-sort-policy";
 import { Routes } from "@/lib/routes";
 import { OfflineProductDetail } from "./offline-product-detail";
+import { ServiceJobsView } from "@/app/(app)/services/jobs/service-jobs-view";
 import { OfflineCustomerDetail, OfflineCustomersScreen, OfflineOrderDetail, OfflineOrdersScreen } from "./offline-sales-screens";
 import {
   OfflineMoreScreen,
@@ -76,6 +77,7 @@ const ONLINE_ROUTE: Record<Screen, string> = {
   supplier: Routes.Suppliers,
   returnDoc: `${Routes.Sales}?tab=returns`,
   reports: Routes.Reports,
+  serviceJobs: Routes.ServiceJobs,
   more: Routes.More,
 };
 
@@ -220,9 +222,22 @@ export function OfflineShell() {
   ]) as Array<{ id: TabId; label: string; icon: typeof House }>;
 
   let content: React.ReactNode = null;
-  if (technician) {
-    // Technicians only have the More tab online; nothing else is saved for them.
-    content = <OfflineMoreScreen role={session.role} />;
+  const serviceJobsSaved = Boolean(insights?.serviceJobs);
+  const moreScreen = insights === undefined ? null
+    : <OfflineMoreScreen role={session.role} features={insights?.features} serviceJobsSaved={serviceJobsSaved} />;
+  if (screen === "serviceJobs") {
+    const scope = params.get("scope") === "week" ? "week" : "today";
+    content = insights === undefined ? null
+      : insights?.serviceJobs ? (
+        <ServiceJobsView
+          jobs={insights.serviceJobs[scope]}
+          scope={scope}
+          subtitle={t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })}
+        />
+      ) : insightsMissing;
+  } else if (technician) {
+    // Technicians only have the More tab online; their service jobs are the only other screen.
+    content = moreScreen;
   } else if (screen === "pos") {
     content = pos === undefined ? null
       : pos ? <div className="h-full"><PosClient {...pos.props} /></div>
@@ -244,11 +259,11 @@ export function OfflineShell() {
         : insightsMissing;
   } else if (screen === "reports") {
     content = insights === undefined ? null
-      : !manager ? <OfflineMoreScreen role={session.role} features={insights?.features} />
+      : !manager ? moreScreen
         : insights?.reports ? <OfflineReportsScreen insights={insights} period={readReportPeriod(params.get("period"))} tab={readReportTab(params.get("tab"))} onBack={() => goBack("more")} />
           : insightsMissing;
   } else if (screen === "more") {
-    content = insights === undefined ? null : <OfflineMoreScreen role={session.role} features={insights?.features} />;
+    content = moreScreen;
   } else if (screen === "returnDoc") {
     content = insights === undefined ? null
       : !insights?.returns ? insightsMissing

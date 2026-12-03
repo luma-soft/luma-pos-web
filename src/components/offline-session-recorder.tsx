@@ -52,7 +52,7 @@ let insightsRefreshInFlight = false;
 
 /** Refresh Overview, Reports, other sales documents and suppliers when stale. */
 async function refreshOfflineInsights(session: OfflineSession) {
-  if (insightsRefreshInFlight || session.role === "technician") return;
+  if (insightsRefreshInFlight) return;
   insightsRefreshInFlight = true;
   try {
     const current = await readOfflineInsights(session.scopeId);

@@ -5,7 +5,7 @@
  */
 export const OFFLINE_SCREENS = [
   "overview", "pos", "inventory", "product", "orders", "order", "customers", "customer",
-  "suppliers", "supplier", "returnDoc", "reports", "more",
+  "suppliers", "supplier", "returnDoc", "reports", "serviceJobs", "more",
 ] as const;
 export type OfflineScreen = (typeof OFFLINE_SCREENS)[number];
 export const OFFLINE_ORDER_TABS = ["sale", "returns", "quotes", "bookings"] as const;
@@ -66,6 +66,11 @@ export function offlineScreenParams(url: URL): URLSearchParams | null {
     return params;
   }
   if (path === "/more") return set("more");
+  if (path === "/services/jobs") {
+    set("serviceJobs");
+    if (query.get("scope") === "week") params.set("scope", "week");
+    return params;
+  }
   if (path === "/suppliers" || (path === "/partners" && query.get("tab") === "suppliers")) return set("suppliers");
   if (path === "/customers" || path === "/partners") {
     set("customers");

@@ -18,6 +18,8 @@ import {
 } from "@/lib/data/reports";
 import { getReturn, getReturns, type ReturnListRow } from "@/lib/data/returns";
 import { getStoreSettings } from "@/lib/data/settings";
+import { getFieldServiceJobs } from "@/lib/data/service-field";
+import type { ServiceJobRow } from "@/app/(app)/services/jobs/service-jobs-view";
 import { resolveReportRange } from "@/lib/reports/period";
 import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, OFFLINE_REPORT_TABLE_ROWS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
 import { bookingsListFilters } from "@/app/(app)/sales/tabs/bookings";
@@ -72,6 +74,8 @@ export type OfflineInsightsPayload = {
   /** Return details by id; kept across refreshes while the return is unchanged. */
   returnDetails?: Record<string, OfflineReturnDetail>;
   features?: OfflineMoreFeatures;
+  /** Field work orders for today and the next 7 days (Lệnh việc). */
+  serviceJobs?: { today: ServiceJobRow[]; week: ServiceJobRow[] } | null;
   returns: ReturnListRow[] | null;
   quotes: OrderListRow[] | null;
   bookings: OrderListRow[] | null;
@@ -117,8 +121,29 @@ async function loadReturnDetails(storeId: string, rows: ReturnListRow[], known: 
 export async function loadOfflineInsightsSnapshot(knownReturns: Record<string, string> = {}): Promise<OfflineInsightsPayload | null> {
   const context = await requireStoreContext();
   const role = context.role;
-  // Technicians only see their service jobs.
-  if (role === "technician") return null;
+  const technician = role === "technician";
+  const fieldServices = Boolean(context.features.field_services);
+  const loadServiceJobs = () => settle(async () => {
+    const actor = { userId: context.userId, role: context.role };
+    const [today, week] = await Promise.all([
+      getFieldServiceJobs({ actor, scope: "today" }),
+      getFieldServiceJobs({ actor, scope: "week" }),
+    ]);
+    return { today, week };
+  });
+  // Technicians only see their own service jobs.
+  if (technician) {
+    return {
+      storeName: context.storeName,
+      dashboard: null,
+      reports: null,
+      returns: null,
+      quotes: null,
+      bookings: null,
+      suppliers: null,
+      serviceJobs: fieldServices ? await loadServiceJobs() : null,
+    };
+  }
   const manager = role === "owner" || role === "manager";
   const sales = manager || role === "cashier";
   const stock = manager || role === "warehouse";
@@ -187,12 +212,14 @@ export async function loadOfflineInsightsSnapshot(knownReturns: Record<string, s
     ? Boolean((await settle(() => getStoreSettings(context.storeId)))?.prefs.ai.openaiApiKeySet)
     : false;
   const features: OfflineMoreFeatures = {
-    fieldServices: Boolean(context.features.field_services),
+    fieldServices,
     cameraQuote: Boolean(context.features.camera_quote_builder),
     hunonicPriceList: Boolean(context.features.hunonic_price_list),
     rangDongPriceList: Boolean(context.features.rang_dong_price_list),
     ai: aiReady,
   };
 
-  return { storeName: context.storeName, dashboard, reports, reportTables, returns, returnDetails, quotes, bookings, suppliers, features };
+  const serviceJobs = sales && fieldServices ? await loadServiceJobs() : null;
+
+  return { storeName: context.storeName, dashboard, reports, reportTables, returns, returnDetails, quotes, bookings, suppliers, features, serviceJobs };
 }
