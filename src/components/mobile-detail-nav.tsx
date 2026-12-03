@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useState, useRef, type ReactNode, type Ref, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, Ellipsis, X } from "lucide-react";
@@ -24,7 +24,7 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  const circle = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
+  const circle = DETAIL_NAV_CIRCLE;
   return (
     <>
       <div className="sticky top-0 z-20 flex items-center gap-3 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
@@ -38,22 +38,9 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
           <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{title}</h1>
-        {actions ? (
-          <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label={t("common.actions")}
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            data-button-radius="pill"
-            className={`${circle} text-ios-accent`}
-          >
-            <span className="grid size-[26px] place-items-center rounded-full border-2 border-current">
-              <Ellipsis className="size-4" strokeWidth={3} aria-hidden="true" />
-            </span>
-          </button>
-        ) : <span className="size-11 shrink-0" aria-hidden="true" />}
+        {actions
+          ? <MobileDetailMenuButton ref={menuButtonRef} expanded={menuOpen} onClick={() => setMenuOpen(true)} />
+          : <span className="size-11 shrink-0" aria-hidden="true" />}
       </div>
       {actions && <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} anchorRef={menuButtonRef}>{actions}</MobileActionSheet>}
     </>
@@ -66,6 +53,29 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
  * a UIMenu blooming out of that button instead (toolbar "…" menus on iOS).
  * Choosing a row marked `data-menu-action` dismisses it.
  */
+const DETAIL_NAV_CIRCLE = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
+
+/** The detail bar's circular "…" button; pair it with MobileActionSheet anchored to it. */
+export function MobileDetailMenuButton({ ref, expanded, onClick }: { ref?: Ref<HTMLButtonElement>; expanded: boolean; onClick: () => void }) {
+  const t = useTranslations();
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      aria-label={t("common.actions")}
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      data-button-radius="pill"
+      className={`${DETAIL_NAV_CIRCLE} text-ios-accent`}
+    >
+      <span className="grid size-[26px] place-items-center rounded-full border-2 border-current">
+        <Ellipsis className="size-4" strokeWidth={3} aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
 export function MobileActionSheet({
   open,
   onClose,

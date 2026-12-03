@@ -8177,6 +8177,7 @@
     "customersSavedAt": "Data saved at {time}.",
     "reportFirstPage": "Showing the first {count} saved rows. Connect to see them all.",
     "returnReadOnly": "Viewing offline · Connect to cancel or print this return.",
+    "actionNeedsConnection": "This action needs a connection.",
     "returnNotSaved": "This return's details are not saved yet. Open it once online to save them."
   },
   "scanner": {

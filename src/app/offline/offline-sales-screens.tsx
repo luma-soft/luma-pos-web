@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, CloudOff, Phone } from "lucide-react";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { getOutbox, type OutboxOrder } from "@/lib/offline/pos-store";
 import { ListSearchInput } from "@/components/list-search-filter";
 import { MobileListSection, MobileTopBar } from "@/components/mobile-ui";
+import { MobileActionSheet, MobileDetailMenuButton } from "@/components/mobile-detail-nav";
+import { OrderDetailActionGroup } from "@/components/order-detail-action-group";
 import { OrderMobileRow, orderItemSummary, orderMobileStatusKey } from "@/app/(app)/sales/tabs/orders-table";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
 import { CustomerMobileRow } from "@/app/(app)/partners/tabs/customer-mobile";
@@ -224,7 +226,55 @@ export function OfflineOrdersScreen({ lists, insights, tab, onOpen }: {
   );
 }
 
-export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen }: { lists: OfflineListsSnapshot; insights: OfflineInsightsSnapshot | null; orderId: string; onBack: () => void; onOpen: Open }) {
+/**
+ * The online detail's "…" menu, with the same actions in the same order
+ * (order-detail-panel.tsx). Every action needs the server, so each row is
+ * dimmed and choosing it explains that a connection is needed.
+ */
+function OfflineOrderMenu({ order, due, onNeedsConnection }: { order: OfflineOrderRow; due: number; onNeedsConnection: () => void }) {
+  const t = useTranslations();
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const isQuote = order.status === "quote";
+  const isBooking = order.status === "confirmed";
+  const cancelled = order.status === "cancelled" || order.status === "merged";
+  const editable = order.status === "completed" || isQuote || isBooking;
+  const actions: Array<{ label: string; destructive?: boolean }> = [
+    ...(!isQuote && !cancelled && due > 0 ? [{ label: t("orders.detail.paymentAction") }] : []),
+    ...(isQuote ? [{ label: t("quotes.convert") }] : []),
+    ...(isBooking && !cancelled ? [{ label: t("bookings.convert") }] : []),
+    ...(!cancelled ? [{ label: t("print.shareBtn") }] : []),
+    { label: t("print.printBtn") },
+    ...(editable ? [{ label: isQuote ? t("quotes.edit") : isBooking ? t("bookings.edit") : t("orderEdit.action") }] : []),
+    ...(!cancelled ? [{ label: t("pos.modes.copyShort") }] : []),
+    ...(order.status === "completed" ? [{ label: t("returns.action") }] : []),
+    // Destructive actions last, like the online menu.
+    ...(!cancelled ? [{ label: isQuote ? t("common.delete") : t("orders.detail.cancel"), destructive: true }] : []),
+  ];
+  return (
+    <>
+      <MobileDetailMenuButton ref={buttonRef} expanded={open} onClick={() => setOpen(true)} />
+      <MobileActionSheet open={open} onClose={() => setOpen(false)} anchorRef={buttonRef}>
+        <OrderDetailActionGroup label={t("common.actions")}>
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              data-menu-action
+              aria-disabled="true"
+              onClick={onNeedsConnection}
+              className={action.destructive ? "text-ios-red opacity-45" : "opacity-45"}
+            >
+              {action.label}
+            </button>
+          ))}
+        </OrderDetailActionGroup>
+      </MobileActionSheet>
+    </>
+  );
+}
+
+export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, onNeedsConnection }: { lists: OfflineListsSnapshot; insights: OfflineInsightsSnapshot | null; orderId: string; onBack: () => void; onOpen: Open; onNeedsConnection: () => void }) {
   const t = useTranslations();
   const locale = useLocale();
   // Sales come from the lists snapshot; quotes and bookings from insights.
@@ -248,7 +298,13 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen }:
   const items = lines ? null : orderItemSummary(order as unknown as OrderListRow, t);
   return (
     <div className="pb-6">
-      <MobileTopBar title={order.code} subtitle={lines ? t("offline.orderReadOnly") : t("offline.orderLinesOnline")} leading={back} className="pt-0" />
+      <MobileTopBar
+        title={order.code}
+        subtitle={lines ? t("offline.orderReadOnly") : t("offline.orderLinesOnline")}
+        leading={back}
+        trailing={<OfflineOrderMenu order={order} due={due} onNeedsConnection={onNeedsConnection} />}
+        className="pt-0"
+      />
       <div className="space-y-4 px-ios-inset">
         <MobileListSection title={t("offline.detail.overview")}>
           {order.customerId ? (

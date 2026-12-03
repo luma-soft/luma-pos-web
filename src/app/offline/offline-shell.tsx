@@ -159,6 +159,15 @@ export function OfflineShell() {
     else openScreen(fallback);
   }, []);
 
+  /** Short toast, e.g. for pages and actions that only work with a connection. */
+  const showNotice = useCallback((message: string) => {
+    window.clearTimeout(noticeTimer.current);
+    setNotice(message);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 3000);
+  }, []);
+  const showNeedsConnection = useCallback(() => showNotice(t("offline.needsConnectionNotice")), [showNotice, t]);
+  const showActionNeedsConnection = useCallback(() => showNotice(t("offline.actionNeedsConnection")), [showNotice, t]);
+
   /**
    * Keep in-app links inside the shell: screens reused from the online app
    * (dashboard tiles, "See all", partner and order links) link to online
@@ -177,10 +186,8 @@ export function OfflineShell() {
       openParams(next);
       return;
     }
-    window.clearTimeout(noticeTimer.current);
-    setNotice(t("offline.needsConnectionNotice"));
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 3000);
-  }, [t]);
+    showNeedsConnection();
+  }, [showNeedsConnection]);
 
   if (session === undefined) {
     return (
@@ -255,7 +262,7 @@ export function OfflineShell() {
     content = lists === undefined || insights === undefined ? null
       : !lists ? listsMissing
         : screen === "orders" ? <OfflineOrdersScreen lists={lists} insights={insights} tab={readOrderTab(params.get("tab"))} onOpen={openRecord} />
-          : screen === "order" ? <OfflineOrderDetail lists={lists} insights={insights} orderId={recordId} onBack={() => goBack("orders")} onOpen={openRecord} />
+          : screen === "order" ? <OfflineOrderDetail lists={lists} insights={insights} orderId={recordId} onBack={() => goBack("orders")} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} />
             : screen === "customers" ? <OfflineCustomersScreen lists={lists} owingOnly={params.get("owing") === "1"} onOpen={openRecord} />
               : <OfflineCustomerDetail lists={lists} customerId={recordId} onBack={() => goBack("customers")} onOpen={openRecord} />;
   }

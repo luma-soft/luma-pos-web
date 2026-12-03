@@ -8177,6 +8177,7 @@
     "customersSavedAt": "Dữ liệu lưu lúc {time}.",
     "reportFirstPage": "Đang hiện {count} dòng đầu đã lưu. Kết nối mạng để xem đủ.",
     "returnReadOnly": "Đang xem offline · Kết nối mạng để hủy hoặc in phiếu trả.",
+    "actionNeedsConnection": "Thao tác này cần kết nối mạng.",
     "returnNotSaved": "Chưa lưu chi tiết phiếu trả này. Mở lại khi có mạng để tải."
   },
   "scanner": {
