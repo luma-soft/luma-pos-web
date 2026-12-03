@@ -45,6 +45,8 @@ type Payment = {
     due?: number;
     /** Paid-invoice edit summary (already paid / excess handling). */
     settlement?: ReactNode;
+  /** Paid above the total: give change or keep it as customer credit. */
+  overpay?: ReactNode;
   } | null;
   /** VietQR session being paid; replaces the amount section while it is open. */
   qr: Qr | null;
@@ -311,6 +313,7 @@ function PaidSection({ total, paid }: { total: number; paid: NonNullable<Payment
         <span>{t(settled ? "change" : "remaining")}</span>
         <span className={cn("text-[18px] font-black tabular-nums", !settled && "text-ios-label")}>{formatCurrency(Math.abs(total - amount))}</span>
       </div>
+      {settled && amount > total ? paid.overpay : null}
       {paid.owedNotice && <p className="text-[13px] text-ios-orange">{paid.owedNotice}</p>}
     </section>
   );

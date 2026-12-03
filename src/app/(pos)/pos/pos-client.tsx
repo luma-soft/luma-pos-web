@@ -17,6 +17,7 @@ import { Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical,
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { editSettlement, type EditExcessChoice } from "@/lib/pos/edit-settlement";
 import { EditSettlementSummary } from "@/components/pos/edit-settlement-summary";
+import { OverpaySummary, type OverpayChoice } from "@/components/pos/overpay-summary";
 import { createPortal } from "react-dom";
 import { Combobox } from "@/components/combobox";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -306,6 +307,8 @@ interface PosDraft {
   paidInput: number | null;
   /** Editing a paid invoice down: refund the excess or keep it as credit. */
   editExcess?: EditExcessChoice;
+  /** New sale paid above the total: give change or keep it as customer credit. */
+  overpay?: OverpayChoice;
   note?: string;
   returnOrderId?: string;
   returnOrderCode?: string;
@@ -1199,6 +1202,7 @@ export function PosClient({
     payMethod,
     paidInput,
     editExcess: editExcessChoiceInput,
+    overpay: overpayChoiceInput,
     note: orderNote,
     returnOrderId,
     returnOrderCode,
@@ -1278,6 +1282,7 @@ export function PosClient({
   const setPayMethod = (v: PayMethod) => patchActive({ payMethod: v });
   const setPaidInput = (v: number | null) => patchActive({ paidInput: v });
   const setEditExcessChoice = (v: EditExcessChoice) => patchActive({ editExcess: v });
+  const setOverpayChoice = (v: OverpayChoice) => patchActive({ overpay: v });
 
   /** Thêm tab POS mới và chuyển sang nó. */
   function addDraft(kind: PosDraftKind, cameraQuote = false) {
@@ -1956,6 +1961,12 @@ export function PosClient({
   const remaining = Math.max(0, amountDue - paid);
   // Paid total printed on the edited invoice (carried + new − refunded).
   const invoicePaidTotal = settlement.alreadyPaid + payableAmount - settlement.refund;
+  // New sale paid above the total (KiotViet "Tiền thừa trả khách"). Customers
+  // keep it as credit by default; walk-in sales always get change back.
+  const overpaid = isInvoiceDraft && !isPaidInvoiceEdit && sourceInvoice?.mode !== "edit" && payMethod !== "credit"
+    ? Math.max(0, paid - amountDue)
+    : 0;
+  const overpayChoice: OverpayChoice = customerId ? overpayChoiceInput ?? "credit" : "change";
   // The unpaid part becomes debt, so it needs a saved customer. Existing invoices being edited keep theirs.
   const partialNeedsCustomer = isInvoiceDraft && payMethod !== "credit" && remaining > 0 && !customerId
     && sourceInvoice?.mode !== "edit" && sourceInvoice?.mode !== "draft_edit";
@@ -2072,7 +2083,7 @@ export function PosClient({
         shipping: shippingFee,
       },
       grandTotal: total,
-      paid: isInvoiceDraft ? invoicePaidTotal : 0,
+      paid: isInvoiceDraft ? invoicePaidTotal + (overpayChoice === "credit" ? overpaid : 0) : 0,
       remaining: isInvoiceDraft ? remaining : total,
       payMethod: isInvoiceDraft ? payMethod : "credit",
       isTemporarySlip: input.isTemporarySlip === true,
@@ -2734,6 +2745,7 @@ export function PosClient({
         amount: isCheckoutMode && selectedPayMethod === "bank_transfer"
           ? paymentSessionId ? selectedPayableAmount : 0
           : isCheckoutMode ? (isPaidInvoiceEdit ? selectedPayableAmount : paid) : 0,
+        ...(isCheckoutMode && selectedPayMethod !== "bank_transfer" && overpaid > 0 ? { excess: overpayChoice } : {}),
         // Edits: the amount is money collected now, on top of what was paid.
         ...(sourceInvoice?.mode === "edit" ? { scope: "additional" as const } : {}),
       },
@@ -4237,6 +4249,15 @@ export function PosClient({
                 </div>
               )}
               {owedNotice && <p className="text-xs text-warn text-right">{owedNotice}</p>}
+              {overpaid > 0 && (
+                <OverpaySummary
+                  paid={paid}
+                  excess={overpaid}
+                  choice={overpayChoice}
+                  hasCustomer={Boolean(customerId)}
+                  onChoice={setOverpayChoice}
+                />
+              )}
             </>
           ) : (
             <div className="flex justify-between rounded-lg border border-border bg-surface-2 px-3 py-2">
@@ -4389,6 +4410,16 @@ export function PosClient({
                   excessChoice={settlement.excessChoice}
                   hasCustomer={Boolean(customerId)}
                   onExcessChoice={setEditExcessChoice}
+                />
+              ) : null,
+              overpay: overpaid > 0 ? (
+                <OverpaySummary
+                  variant="mobile"
+                  paid={paid}
+                  excess={overpaid}
+                  choice={overpayChoice}
+                  hasCustomer={Boolean(customerId)}
+                  onChoice={setOverpayChoice}
                 />
               ) : null,
               isCredit: payMethod === "credit",

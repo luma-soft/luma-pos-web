@@ -2874,6 +2874,14 @@
       "copy": "Copy invoice",
       "copyShort": "Copy"
     },
+    "overpay": {
+      "title": "Change due",
+      "credit": "Add to customer balance",
+      "change": "Give change",
+      "creditHint": "Records {paid} paid; the customer's balance drops by {amount}.",
+      "changeHint": "Give {amount} back to the customer.",
+      "walkInHint": "Walk-in sale: give {amount} back to the customer."
+    },
     "invoiceEdit": {
       "searchPlaceholder": "Find invoice...",
       "loadEdit": "Load invoice to edit",
