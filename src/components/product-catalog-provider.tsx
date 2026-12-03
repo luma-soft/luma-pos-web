@@ -252,7 +252,11 @@ export function ProductCatalogProvider({
   }, [scopeId, userId]);
 
   const refresh = useCallback(async (expectedRevision?: string | null) => {
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    // navigator.onLine is only a hint: WebKit can keep reporting offline while
+    // the server answers. Skip the request only when a catalog is already on
+    // screen; with none, try anyway so the page never waits forever (a real
+    // failure still ends in "unavailable").
+    if (typeof navigator !== "undefined" && !navigator.onLine && snapshotRef.current) return;
     const queue = syncQueueRef.current;
     if (!queue) return;
     const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
