@@ -1,6 +1,7 @@
 "use client";
 
 import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CreditCard, FilePlus2, Loader2, MessageCircle, X, XCircle } from "lucide-react";
@@ -110,7 +111,12 @@ export function SendOrderZaloButton({ orderId }: { orderId: string }) {
   );
 }
 
-export function PaymentForm({ orderId, remaining }: { orderId: string; remaining: number }) {
+export function PaymentForm({ orderId, remaining, submitPayment }: {
+  orderId: string;
+  remaining: number;
+  /** Replaces the server call, e.g. the offline shell queues the payment on the device. */
+  submitPayment?: (input: Parameters<typeof addPayment>[0]) => Promise<{ ok: true } | { ok: false; error: string }>;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const [amount, setAmount] = useState(remaining);
@@ -161,7 +167,7 @@ export function PaymentForm({ orderId, remaining }: { orderId: string; remaining
     if (amount <= 0 || amount > remaining || busy) return;
     setBusy(true);
     setError("");
-    const res = await addPayment({
+    const res = await (submitPayment ?? addPayment)({
       orderId,
       amount,
       method,
@@ -173,7 +179,7 @@ export function PaymentForm({ orderId, remaining }: { orderId: string; remaining
       setReference("");
       setNote("");
       setOpen(false);
-      router.refresh();
+      if (!submitPayment) router.refresh();
     } else {
       setError(t(res.error as never));
     }
@@ -197,7 +203,9 @@ export function PaymentForm({ orderId, remaining }: { orderId: string; remaining
         <CreditCard className="h-4 w-4" />
         {t("orders.detail.paymentAction")}
       </button>
-      {open && (
+      {/* Portal: the trigger can sit inside the phone "…" menu, whose row styles
+          (.ios-menu-rows) would otherwise restyle the dialog's own buttons. */}
+      {open && createPortal(
         <div
           className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
           onMouseDown={onBackdropMouseDown}
@@ -306,7 +314,8 @@ export function PaymentForm({ orderId, remaining }: { orderId: string; remaining
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

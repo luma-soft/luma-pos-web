@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 import {
   OFFLINE_LISTS_REFRESH_MS,
@@ -15,16 +16,18 @@ import {
 } from "@/lib/offline/pos-boot-snapshot";
 import { loadOfflineListsSnapshot } from "@/app/offline/snapshot-actions";
 import { loadOfflineInsightsSnapshot } from "@/app/offline/insights-actions";
+import { addPayment } from "@/lib/actions/orders";
+import { flushQueuedPayments } from "@/lib/offline/payment-queue";
 
 let listsRefreshInFlight = false;
 
 /** Refresh recent orders + customers for the offline shell when they are stale. */
-async function refreshOfflineLists(session: OfflineSession) {
+async function refreshOfflineLists(session: OfflineSession, force = false) {
   if (listsRefreshInFlight || session.role === "technician") return;
   listsRefreshInFlight = true;
   try {
     const current = await readOfflineLists(session.scopeId);
-    if (current && Date.now() - new Date(current.savedAt).getTime() < OFFLINE_LISTS_REFRESH_MS) return;
+    if (!force && current && Date.now() - new Date(current.savedAt).getTime() < OFFLINE_LISTS_REFRESH_MS) return;
     // Reuse line items the device already has for unchanged orders.
     const previousLines = current?.orderLines ?? {};
     const totals = new Map((current?.orders ?? []).map((order) => [order.id, order.total]));
@@ -93,5 +96,27 @@ export function OfflineSessionRecorder({ scopeId, userId, role, initialDefaultSo
     }, 3000);
     return () => window.clearTimeout(timer);
   }, [offlineSyncEnabled, scopeId, userId, role, initialDefaultSort]);
+
+  // Payments collected in the offline shell. Drained even with offline sync
+  // switched off, so money taken earlier is never left on the device.
+  const router = useRouter();
+  useEffect(() => {
+    const session = { scopeId, userId, role, initialDefaultSort };
+    const flush = () => {
+      void flushQueuedPayments(scopeId, addPayment).then((recorded) => {
+        if (recorded === 0) return;
+        router.refresh();
+        // Saved balances still show the old debt; refresh them now.
+        void refreshOfflineLists(session, true);
+      }).catch(() => {});
+    };
+    flush();
+    const timer = window.setInterval(flush, 30_000);
+    window.addEventListener("online", flush);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", flush);
+    };
+  }, [router, scopeId, userId, role, initialDefaultSort]);
   return null;
 }

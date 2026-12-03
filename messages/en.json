@@ -8175,7 +8175,7 @@
     "moreHint": "Offline, only saved data can be viewed. Other items open when you are back online.",
     "supplierNotFound": "Supplier not found in the data on this device.",
     "owingOnly": "Owing",
-    "orderReadOnly": "Viewing offline · Connect to collect payment or edit the order.",
+    "orderReadOnly": "Viewing offline · You can take payments; editing needs a connection.",
     "pendingTitle": "Waiting to sync · {count}",
     "pendingSync": "Not sent",
     "pendingFailed": "Sync failed",
