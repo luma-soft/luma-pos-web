@@ -2896,6 +2896,8 @@
       "editDescription": "Hủy hóa đơn gốc + tạo hóa đơn thay thế · Giữ ngày giờ bán cũ: {dateTime}",
       "editDraftDescription": "Sửa nội dung và lưu lại thành đơn nháp. Chưa tạo hóa đơn, trừ tồn kho hay ghi công nợ.",
       "draftPaymentHint": "Lưu nháp không ghi nhận thanh toán.",
+      "totalPaid": "Khách đã trả",
+      "paidBelowCollected": "Đã thu {amount} trên hóa đơn gốc; nhập thấp hơn không giảm số đã thu.",
       "alreadyPaid": "Đã thanh toán",
       "collectMore": "Cần thu thêm",
       "excess": "Tiền thừa của khách",

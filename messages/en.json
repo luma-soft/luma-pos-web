@@ -2896,6 +2896,8 @@
       "editDescription": "Cancel original invoice + create replacement · Keep original sale time: {dateTime}",
       "editDraftDescription": "Edit and save this draft. No invoice, stock deduction, or receivable is created.",
       "draftPaymentHint": "Saving a draft does not record a payment.",
+      "totalPaid": "Customer paid (total)",
+      "paidBelowCollected": "{amount} was already collected on the original invoice; a lower amount does not reduce it.",
       "alreadyPaid": "Already paid",
       "collectMore": "Still to collect",
       "excess": "Customer overpaid",

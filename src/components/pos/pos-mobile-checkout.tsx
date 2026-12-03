@@ -47,6 +47,8 @@ type Payment = {
     settlement?: ReactNode;
   /** Paid above the total: give change or keep it as customer credit. */
   overpay?: ReactNode;
+  /** Field label override (invoice edits: the invoice's total paid). */
+  label?: string;
   } | null;
   /** VietQR session being paid; replaces the amount section while it is open. */
   qr: Qr | null;
@@ -297,12 +299,12 @@ function PaidSection({ total, paid }: { total: number; paid: NonNullable<Payment
   return (
     <section className={cn(card, "space-y-2.5")}>
       {paid.settlement}
-      <h2 className="text-[15px] text-ios-label-secondary">{t("received")}</h2>
+      <h2 className="text-[15px] text-ios-label-secondary">{paid.label ?? t("received")}</h2>
       {paid.isCredit ? (
         <p className="rounded-[14px] border border-ios-orange/25 bg-ios-orange/10 p-3 text-[15px] font-semibold text-ios-orange">{t("fullDebtNotice")}</p>
       ) : (
         <div className={inputBox}>
-          <MoneyInput value={paid.value} onChange={(value) => paid.onChange(value ?? 0)} placeholder="0" aria-label={t("received")} className={inputText} />
+          <MoneyInput value={paid.value} onChange={(value) => paid.onChange(value ?? 0)} placeholder="0" aria-label={paid.label ?? t("received")} className={inputText} />
           <span className="text-[15px] text-ios-label-secondary" aria-hidden="true">đ</span>
         </div>
       )}

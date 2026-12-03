@@ -1956,7 +1956,14 @@ export function PosClient({
     choice: editExcessChoiceInput,
   });
   const amountDue = settlement.due;
-  const paid = payMethod === "credit" ? 0 : (paidInput ?? amountDue);
+  // Editing a paid invoice, the field holds the invoice's total paid (like
+  // KiotViet "Khách đã trả"): prefilled with what was collected plus what is
+  // still due. Only the part above the collected money is a new payment.
+  const paidOffset = isPaidInvoiceEdit ? settlement.alreadyPaid : 0;
+  const paidFieldDefault = paidOffset + amountDue;
+  const paidFieldValue = paidInput ?? paidFieldDefault;
+  const paidBelowCollected = isPaidInvoiceEdit && payMethod !== "credit" && paidFieldValue < paidOffset - 0.5;
+  const paid = payMethod === "credit" ? 0 : Math.max(0, paidFieldValue - paidOffset);
   const payableAmount = Math.min(Math.max(0, paid), amountDue);
   const remaining = Math.max(0, amountDue - paid);
   // Paid total printed on the edited invoice (carried + new − refunded).
@@ -2613,7 +2620,7 @@ export function PosClient({
       setError(t("pos.quickLine.cannotSubmit"));
       return;
     }
-    const amount = Math.min(Math.max(0, paidInput ?? amountDue), amountDue);
+    const amount = Math.min(Math.max(0, paidFieldValue - paidOffset), amountDue);
     // Checked before the customer transfers anything, never after.
     if (amount <= 0) {
       setError(t("pos.sepay.invalidAmount"));
@@ -2691,7 +2698,7 @@ export function PosClient({
       return;
     }
     const isCheckoutMode = submitMode === "sale";
-    const selectedPaid = selectedPayMethod === "credit" ? 0 : (paidInput ?? amountDue);
+    const selectedPaid = selectedPayMethod === "credit" ? 0 : Math.max(0, paidFieldValue - paidOffset);
     const selectedPayableAmount = Math.min(Math.max(0, selectedPaid), amountDue);
     if (submitMode === "sale" && selectedPayMethod === "credit" && !customerId) {
       setError(t("pos.errors.creditNeedsCustomer"));
@@ -4233,11 +4240,11 @@ export function PosClient({
               {/* hàng "khách trả" luôn render để không nhảy layout khi đổi ghi nợ; sửa hóa đơn đã trả đủ vẫn nhập được tiền thu thêm (vào công nợ) */}
               <div className="flex justify-between items-center gap-2">
                   <span className="text-slate-500">
-                    {payMethod === "credit" ? t("pos.payMethods.credit") : t("pos.paidAmount")}
+                    {payMethod === "credit" ? t("pos.payMethods.credit") : isPaidInvoiceEdit ? t("pos.invoiceEdit.totalPaid") : t("pos.paidAmount")}
                   </span>
                   {payMethod !== "credit" ? (
                     <MoneyInput
-                      value={paidInput ?? amountDue}
+                      value={paidFieldValue}
                       onChange={(v) => setPaidInput(v ?? 0)}
                       className="no-spinner min-h-11 w-36 rounded-md border border-border bg-surface px-2 py-1 text-right text-base lg:min-h-0 lg:text-sm"
                     />
@@ -4248,9 +4255,12 @@ export function PosClient({
                   )}
                 </div>
               {owedNotice && <p className="text-xs text-warn text-right">{owedNotice}</p>}
+              {paidBelowCollected && (
+                <p className="text-xs text-warn text-right">{t("pos.invoiceEdit.paidBelowCollected", { amount: formatCurrency(paidOffset) })}</p>
+              )}
               {overpaid > 0 && (
                 <OverpaySummary
-                  paid={paid}
+                  paid={paidFieldValue}
                   excess={overpaid}
                   choice={overpayChoice}
                   hasCustomer={Boolean(customerId)}
@@ -4396,10 +4406,11 @@ export function PosClient({
             selected: payMethod,
             onSelect: (method) => void selectPayMethod(method),
             paid: isReturnDraft ? null : {
-              value: paidInput ?? amountDue,
+              value: paidFieldValue,
+              ...(isPaidInvoiceEdit ? { label: t("pos.invoiceEdit.totalPaid") } : {}),
               // Typing the full amount makes the field follow the total again.
-              onChange: (value) => setPaidInput(value === amountDue ? null : value),
-              due: amountDue,
+              onChange: (value) => setPaidInput(value === paidFieldDefault ? null : value),
+              due: paidFieldDefault,
               settlement: isPaidInvoiceEdit ? (
                 <EditSettlementSummary
                   variant="mobile"
@@ -4414,7 +4425,7 @@ export function PosClient({
               overpay: overpaid > 0 ? (
                 <OverpaySummary
                   variant="mobile"
-                  paid={paid}
+                  paid={paidFieldValue}
                   excess={overpaid}
                   choice={overpayChoice}
                   hasCustomer={Boolean(customerId)}
