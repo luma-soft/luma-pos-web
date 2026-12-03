@@ -15,8 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, ShieldCheck, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle, Clock3 } from "lucide-react";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
-import { editSettlement, type EditExcessChoice } from "@/lib/pos/edit-settlement";
-import { EditSettlementSummary } from "@/components/pos/edit-settlement-summary";
+import { editSettlement } from "@/lib/pos/edit-settlement";
 import { OverpaySummary, type OverpayChoice } from "@/components/pos/overpay-summary";
 import { createPortal } from "react-dom";
 import { Combobox } from "@/components/combobox";
@@ -305,8 +304,6 @@ interface PosDraft {
   shippingFee: number;
   payMethod: PayMethod;
   paidInput: number | null;
-  /** Editing a paid invoice down: refund the excess or keep it as credit. */
-  editExcess?: EditExcessChoice;
   /** New sale paid above the total: give change or keep it as customer credit. */
   overpay?: OverpayChoice;
   note?: string;
@@ -1201,7 +1198,6 @@ export function PosClient({
     shippingFee,
     payMethod,
     paidInput,
-    editExcess: editExcessChoiceInput,
     overpay: overpayChoiceInput,
     note: orderNote,
     returnOrderId,
@@ -1281,7 +1277,6 @@ export function PosClient({
   const setOrderNote = (v: string) => patchActive({ note: v });
   const setPayMethod = (v: PayMethod) => patchActive({ payMethod: v });
   const setPaidInput = (v: number | null) => patchActive({ paidInput: v });
-  const setEditExcessChoice = (v: EditExcessChoice) => patchActive({ editExcess: v });
   const setOverpayChoice = (v: OverpayChoice) => patchActive({ overpay: v });
 
   /** Thêm tab POS mới và chuyển sang nó. */
@@ -1949,11 +1944,16 @@ export function PosClient({
   // Editing a paid invoice keeps what was collected; the cashier only enters
   // money collected now (backend resolveEditSettlement mirrors this).
   const isPaidInvoiceEdit = isInvoiceDraft && sourceInvoice?.mode === "edit" && (sourceInvoice.amountPaid ?? 0) > 0;
+  // One choice for any money above the total (KiotViet "Tiền thừa trả khách"):
+  // customers keep it as credit by default, walk-in sales always get it back.
+  // It covers both money typed above the total and, when an edit lowers the
+  // total, money already collected above the new total.
+  const overpayChoice: OverpayChoice = customerId ? overpayChoiceInput ?? "credit" : "change";
   const settlement = editSettlement({
     total,
     alreadyPaid: isPaidInvoiceEdit ? sourceInvoice?.amountPaid ?? 0 : 0,
     hasCustomer: Boolean(customerId),
-    choice: editExcessChoiceInput,
+    choice: overpayChoice === "change" ? "refund" : "credit",
   });
   const amountDue = settlement.due;
   // Editing a paid invoice, the field holds the invoice's total paid (like
@@ -1968,13 +1968,13 @@ export function PosClient({
   const remaining = Math.max(0, amountDue - paid);
   // Paid total printed on the edited invoice (carried + new − refunded).
   const invoicePaidTotal = settlement.alreadyPaid + payableAmount - settlement.refund;
-  // Paid above what is due (KiotViet "Tiền thừa trả khách"), on a new sale or
-  // an invoice edit. Customers keep it as credit by default; walk-in sales
-  // always get change back.
+  // New money above what is due (sent as payment.excess).
   const overpaid = isInvoiceDraft && payMethod !== "credit"
     ? Math.max(0, paid - amountDue)
     : 0;
-  const overpayChoice: OverpayChoice = customerId ? overpayChoiceInput ?? "credit" : "change";
+  // The invoice's total paid as entered, and everything above its total.
+  const enteredTotalPaid = paidOffset + paid;
+  const excessOverTotal = isInvoiceDraft ? Math.max(0, enteredTotalPaid - total) : 0;
   // The unpaid part becomes debt, so it needs a saved customer. Existing invoices being edited keep theirs.
   const partialNeedsCustomer = isInvoiceDraft && payMethod !== "credit" && remaining > 0 && !customerId
     && sourceInvoice?.mode !== "edit" && sourceInvoice?.mode !== "draft_edit";
@@ -4227,20 +4227,10 @@ export function PosClient({
                 ))}
               </div>
 
-              {isPaidInvoiceEdit && (
-                <EditSettlementSummary
-                  alreadyPaid={settlement.alreadyPaid}
-                  due={amountDue}
-                  excess={settlement.excess}
-                  excessChoice={settlement.excessChoice}
-                  hasCustomer={Boolean(customerId)}
-                  onExcessChoice={setEditExcessChoice}
-                />
-              )}
-              {/* hàng "khách trả" luôn render để không nhảy layout khi đổi ghi nợ; sửa hóa đơn đã trả đủ vẫn nhập được tiền thu thêm (vào công nợ) */}
+              {/* Sửa hóa đơn dùng đúng UI như tạo hóa đơn: ô "khách trả" là tổng khách đã trả */}
               <div className="flex justify-between items-center gap-2">
                   <span className="text-slate-500">
-                    {payMethod === "credit" ? t("pos.payMethods.credit") : isPaidInvoiceEdit ? t("pos.invoiceEdit.totalPaid") : t("pos.paidAmount")}
+                    {payMethod === "credit" ? t("pos.payMethods.credit") : t("pos.paidAmount")}
                   </span>
                   {payMethod !== "credit" ? (
                     <MoneyInput
@@ -4258,10 +4248,10 @@ export function PosClient({
               {paidBelowCollected && (
                 <p className="text-xs text-warn text-right">{t("pos.invoiceEdit.paidBelowCollected", { amount: formatCurrency(paidOffset) })}</p>
               )}
-              {overpaid > 0 && (
+              {excessOverTotal > 0 && (
                 <OverpaySummary
-                  paid={paidFieldValue}
-                  excess={overpaid}
+                  paid={enteredTotalPaid}
+                  excess={excessOverTotal}
                   choice={overpayChoice}
                   hasCustomer={Boolean(customerId)}
                   onChoice={setOverpayChoice}
@@ -4407,26 +4397,25 @@ export function PosClient({
             onSelect: (method) => void selectPayMethod(method),
             paid: isReturnDraft ? null : {
               value: paidFieldValue,
-              ...(isPaidInvoiceEdit ? { label: t("pos.invoiceEdit.totalPaid") } : {}),
               // Typing the full amount makes the field follow the total again.
               onChange: (value) => setPaidInput(value === paidFieldDefault ? null : value),
-              due: paidFieldDefault,
-              settlement: isPaidInvoiceEdit ? (
-                <EditSettlementSummary
-                  variant="mobile"
-                  alreadyPaid={settlement.alreadyPaid}
-                  due={amountDue}
-                  excess={settlement.excess}
-                  excessChoice={settlement.excessChoice}
+              // Change/remaining compare the entered total paid with the invoice total.
+              due: total,
+              // On "Ghi nợ" the amount row is hidden, so the excess choice sits on top.
+              settlement: payMethod === "credit" && excessOverTotal > 0 ? (
+                <OverpaySummary
+                  paid={enteredTotalPaid}
+                  excess={excessOverTotal}
+                  choice={overpayChoice}
                   hasCustomer={Boolean(customerId)}
-                  onExcessChoice={setEditExcessChoice}
+                  onChoice={setOverpayChoice}
                 />
               ) : null,
-              overpay: overpaid > 0 ? (
+              overpay: excessOverTotal > 0 ? (
                 <OverpaySummary
                   variant="mobile"
-                  paid={paidFieldValue}
-                  excess={overpaid}
+                  paid={enteredTotalPaid}
+                  excess={excessOverTotal}
                   choice={overpayChoice}
                   hasCustomer={Boolean(customerId)}
                   onChoice={setOverpayChoice}
