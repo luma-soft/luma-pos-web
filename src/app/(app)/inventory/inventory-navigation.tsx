@@ -8,6 +8,8 @@ const TABS = [
   { tab: "products", labelKey: "nav.products" },
   { tab: "purchases", labelKey: "nav.purchases" },
   { tab: "stock", labelKey: "inventory.warehouseTab" },
+  // Phones only, like iOS InventoryTab.movements; desktop shows the history inside the stock tab.
+  { tab: "movements", labelKey: "inventory.movementsTab.tab", phoneOnly: true },
   { tab: "pricing", labelKey: "nav.pricing" },
   { tab: "purchase-returns", labelKey: "purchaseReturns.title" },
   { tab: "internal", labelKey: "nav.internalUse" },
@@ -34,6 +36,7 @@ export function InventoryNavigation({ activeTab }: { activeTab: string }) {
               ? "text-primary-700 after:bg-primary-600 dark:text-primary-300"
               : "text-slate-500 hover:text-slate-900",
             "min-h-14 min-w-11 lg:min-h-0 lg:min-w-0",
+            "phoneOnly" in item && "lg:hidden",
           )}
         >
           {t(item.labelKey)}

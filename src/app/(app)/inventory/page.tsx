@@ -9,6 +9,7 @@ import { PricingTab } from "./tabs/pricing";
 import { PurchasesTab } from "./tabs/purchases";
 import { PurchaseReturnsTab } from "./tabs/purchase-returns";
 import { InternalUseTab } from "./tabs/internal-use";
+import { MovementsTab } from "./tabs/movements";
 import { InventoryNavigation } from "./inventory-navigation";
 import { InventoryTabErrorBoundary } from "./inventory-tab-error-boundary";
 import { KeepPreviousContent } from "@/components/keep-previous-content";
@@ -36,6 +37,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     : tab === "camera-materials" ? t("inventory.cameraMaterials")
       : tab === "purchases" ? t("nav.purchases")
         : tab === "stock" ? t("inventory.warehouseTab")
+          : tab === "movements" ? t("inventory.movementsTab.tab")
           : tab === "pricing" ? t("nav.pricing")
             : tab === "purchase-returns" ? t("purchaseReturns.title")
               : tab === "internal" ? t("nav.internalUse")
@@ -45,6 +47,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       : tab === "purchases" ? <PurchasesTab searchParams={params} />
         : tab === "purchase-returns" ? <PurchaseReturnsTab searchParams={params} />
           : tab === "internal" ? <InternalUseTab searchParams={params} />
+            : tab === "movements" ? <MovementsTab />
                 : <StockTab searchParams={params} />;
   const showProductListLoadingBoundary =
     tab === "products" && !effectiveParams.productModal && effectiveParams.catalog !== "categories";

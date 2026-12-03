@@ -2896,6 +2896,8 @@
       "editDescription": "Hủy hóa đơn gốc + tạo hóa đơn thay thế · Giữ ngày giờ bán cũ: {dateTime}",
       "editDraftDescription": "Sửa nội dung và lưu lại thành đơn nháp. Chưa tạo hóa đơn, trừ tồn kho hay ghi công nợ.",
       "draftPaymentHint": "Lưu nháp không ghi nhận thanh toán.",
+      "totalPaid": "Khách đã trả",
+      "paidBelowCollected": "Đã thu {amount} trên hóa đơn gốc; nhập thấp hơn không giảm số đã thu.",
       "alreadyPaid": "Đã thanh toán",
       "collectMore": "Cần thu thêm",
       "excess": "Tiền thừa của khách",
@@ -4766,6 +4768,25 @@
         "itemProduct": "Tên hàng",
         "itemUnit": "ĐVT",
         "itemQty": "SL xuất"
+      }
+    },
+    "movementsTab": {
+      "tab": "Biến động",
+      "searchPrompt": "Tìm mã, sản phẩm",
+      "filterTitle": "Lọc lịch sử kho",
+      "allTypes": "Tất cả loại",
+      "entries": "{count} giao dịch",
+      "noMatches": "Không có giao dịch phù hợp",
+      "itemCount": "{count} mặt hàng",
+      "emptyMessage": "Giao dịch nhập xuất sẽ xuất hiện tại đây.",
+      "clearSearch": "Xoá tìm kiếm",
+      "types": {
+        "purchase": "Nhập hàng",
+        "sale": "Bán hàng",
+        "internal_use": "Xuất nội bộ",
+        "adjust": "Điều chỉnh",
+        "return_in": "Nhập trả",
+        "return_out": "Xuất trả"
       }
     }
   },
@@ -8157,7 +8178,7 @@
     "moreHint": "Khi offline chỉ xem được dữ liệu đã lưu. Các mục khác mở được khi có mạng.",
     "supplierNotFound": "Không tìm thấy nhà cung cấp trong dữ liệu trên thiết bị.",
     "owingOnly": "Đang nợ",
-    "orderReadOnly": "Đang xem offline · Kết nối mạng để thu nợ hoặc sửa đơn.",
+    "orderReadOnly": "Đang xem offline · Thu tiền được ngay, sửa đơn cần kết nối mạng.",
     "pendingTitle": "Chờ đồng bộ · {count}",
     "pendingSync": "Chờ gửi",
     "pendingFailed": "Lỗi đồng bộ",

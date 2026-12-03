@@ -2896,6 +2896,8 @@
       "editDescription": "Cancel original invoice + create replacement · Keep original sale time: {dateTime}",
       "editDraftDescription": "Edit and save this draft. No invoice, stock deduction, or receivable is created.",
       "draftPaymentHint": "Saving a draft does not record a payment.",
+      "totalPaid": "Customer paid (total)",
+      "paidBelowCollected": "{amount} was already collected on the original invoice; a lower amount does not reduce it.",
       "alreadyPaid": "Already paid",
       "collectMore": "Still to collect",
       "excess": "Customer overpaid",
@@ -4766,6 +4768,25 @@
         "itemProduct": "Product",
         "itemUnit": "Unit",
         "itemQty": "Qty"
+      }
+    },
+    "movementsTab": {
+      "tab": "Movements",
+      "searchPrompt": "Search code or product",
+      "filterTitle": "Filter inventory history",
+      "allTypes": "All types",
+      "entries": "{count} entries",
+      "noMatches": "No matching history",
+      "itemCount": "{count} items",
+      "emptyMessage": "Stock in and out transactions appear here.",
+      "clearSearch": "Clear search",
+      "types": {
+        "purchase": "Purchase",
+        "sale": "Sale",
+        "internal_use": "Internal use",
+        "adjust": "Adjustment",
+        "return_in": "Customer return",
+        "return_out": "Supplier return"
       }
     }
   },
@@ -8157,7 +8178,7 @@
     "moreHint": "Offline, only saved data can be viewed. Other items open when you are back online.",
     "supplierNotFound": "Supplier not found in the data on this device.",
     "owingOnly": "Owing",
-    "orderReadOnly": "Viewing offline · Connect to collect payment or edit the order.",
+    "orderReadOnly": "Viewing offline · You can take payments; editing needs a connection.",
     "pendingTitle": "Waiting to sync · {count}",
     "pendingSync": "Not sent",
     "pendingFailed": "Sync failed",
