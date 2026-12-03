@@ -8172,6 +8172,7 @@
     "pendingFailed": "Lỗi đồng bộ",
     "pendingPaymentsTitle": "Phiếu thu chờ đồng bộ · {count}",
     "dismissFailed": "Bỏ qua",
+    "debtReceipt": "Thu nợ",
     "paymentQueued": "Đã lưu phiếu thu trên máy. Sẽ ghi nhận khi có mạng.",
     "paymentNotSaved": "Không lưu được phiếu thu trên máy này.",
     "banner": "Mất kết nối · Đang dùng dữ liệu đã lưu",

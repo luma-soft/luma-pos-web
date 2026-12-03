@@ -2,10 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronLeft, CloudOff, Phone } from "lucide-react";
+import { Ban, Banknote, ChevronLeft, CloudOff, Pencil, Phone, SlidersHorizontal } from "lucide-react";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { getOutbox, type OutboxOrder } from "@/lib/offline/pos-store";
-import { enqueuePayment, getQueuedPayments, onQueuedPaymentsChange, removeQueuedPayment, type QueuedPayment } from "@/lib/offline/payment-queue";
+import {
+  enqueuePayment,
+  enqueueReceivable,
+  getQueuedPayments,
+  onQueuedPaymentsChange,
+  queuedAmountForCustomer,
+  queuedAmountForOrder,
+  queuedPaymentTime,
+  removeQueuedPayment,
+  type QueuedPayment,
+} from "@/lib/offline/payment-queue";
+import { CustomerCollectDialog, type CustomerReceivableOverview } from "@/components/partners/customer-receivable-actions";
 import { PaymentForm } from "@/app/(app)/orders/[id]/order-actions";
 import { ListSearchInput } from "@/components/list-search-filter";
 import { MobileListSection, MobileTopBar } from "@/components/mobile-ui";
@@ -20,7 +31,7 @@ import { GroupTabs } from "@/components/group-tabs";
 import { Routes } from "@/lib/routes";
 import { OfflineDocumentOrdersList, OfflineReturnsList } from "./offline-insights-screens";
 import type { OrderListRow } from "@/lib/data/orders";
-import type { OfflineCustomerRow, OfflineOrderRow } from "./snapshot-actions";
+import type { OfflineCustomerRow, OfflineOrderRow, OfflineReceivableOverview } from "./snapshot-actions";
 import { normalizeSearch } from "@/lib/normalize";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { formatCurrency, formatNumber } from "@/lib/utils";
@@ -208,18 +219,27 @@ function PendingPaymentsSection({ scopeId, onOpen }: { scopeId: string; onOpen: 
   );
 }
 
-function PendingPaymentRow({ item, locale, onOpen, showOrder = true }: { item: QueuedPayment; locale: string; onOpen?: Open; showOrder?: boolean }) {
+/**
+ * One queued payment. `showOrder` names the invoice (or customer, for a debt
+ * receipt); inside a detail screen the row shows only how and when it was paid.
+ */
+function PendingPaymentRow({ item, locale, onOpen, showOrder = true, amount }: { item: QueuedPayment; locale: string; onOpen?: Open; showOrder?: boolean; amount?: number }) {
   const t = useTranslations();
-  const method = t.has(`pos.payMethods.${item.payload.method}`) ? t(`pos.payMethods.${item.payload.method}`) : item.payload.method;
+  const payMethod = t.has(`pos.payMethods.${item.payload.method}`) ? t(`pos.payMethods.${item.payload.method}`) : item.payload.method;
+  const method = item.kind === "customer" ? `${t("offline.debtReceipt")} · ${payMethod}` : payMethod;
+  const title = item.kind === "customer"
+    ? item.customerName ?? t("offline.detail.customer")
+    : `${item.orderCode}${item.customerName ? ` · ${item.customerName}` : ""}`;
+  const open = () => item.kind === "customer" ? onOpen?.("customer", item.customerId) : onOpen?.("order", item.orderId);
   return (
     <div className="group flex min-h-[60px] items-center pl-ios-inset">
       <div className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
-        <button type="button" disabled={!onOpen} onClick={() => onOpen?.("order", item.orderId)} className="min-w-0 flex-1 text-left">
+        <button type="button" disabled={!onOpen} onClick={open} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-[17px] leading-[22px] text-ios-label">
-            {showOrder ? `${item.orderCode}${item.customerName ? ` · ${item.customerName}` : ""}` : method}
+            {showOrder ? title : method}
           </span>
           <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ios-label-secondary">
-            {mobileDocumentTimestamp(new Date(item.payload.occurredAt).toISOString(), locale)}{showOrder ? ` · ${method}` : ""}
+            {mobileDocumentTimestamp(queuedPaymentTime(item).toISOString(), locale)}{showOrder ? ` · ${method}` : ""}
           </span>
           {item.failed && (
             <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-red">
@@ -228,7 +248,7 @@ function PendingPaymentRow({ item, locale, onOpen, showOrder = true }: { item: Q
           )}
         </button>
         <span className="shrink-0 text-right">
-          <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(item.payload.amount)}</span>
+          <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(amount ?? item.payload.amount)}</span>
           <span className={item.failed ? "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-ios-red" : "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-amber-600 dark:text-amber-400"}>
             <CloudOff className="size-3" aria-hidden="true" />
             {item.failed ? t("offline.pendingFailed") : t("offline.pendingSync")}
@@ -316,7 +336,7 @@ function OfflineOrderMenu({ order, due, scopeId, onNeedsConnection, onNotice }: 
   // The server takes payments only on completed (or returned) invoices.
   const payable = !isQuote && !cancelled && due > 0 && (order.status === "completed" || order.status === "returned");
   const queuePayment = async (input: Parameters<NonNullable<Parameters<typeof PaymentForm>[0]["submitPayment"]>>[0]) => {
-    const saved = await enqueuePayment(scopeId, { orderId: order.id, orderCode: order.code, customerName: order.customerName ?? null, payload: input });
+    const saved = await enqueuePayment(scopeId, { orderId: order.id, orderCode: order.code, customerId: order.customerId ?? null, customerName: order.customerName ?? null, payload: input });
     if (!saved) return { ok: false as const, error: "offline.paymentNotSaved" };
     setOpen(false);
     onNotice(t("offline.paymentQueued"));
@@ -368,7 +388,9 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, o
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const queued = useQueuedPayments(lists.scopeId).filter((item) => item.orderId === orderId);
+  const allQueued = useQueuedPayments(lists.scopeId);
+  // Invoice payments and debt receipts that pay part of this invoice.
+  const queued = allQueued.filter((item) => queuedAmountForOrder([{ ...item, failed: false }], orderId) > 0);
   // Sales come from the lists snapshot; quotes and bookings from insights.
   const order: OfflineOrderRow | undefined = lists.orders.find((row) => row.id === orderId)
     ?? insights?.quotes?.find((row) => row.id === orderId)
@@ -386,7 +408,7 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, o
   const paid = Number(order.amountPaid);
   // Payments queued on this device count against the saved balance, so the
   // same debt cannot be collected twice before they sync.
-  const queuedPaid = queued.filter((item) => !item.failed).reduce((sum, item) => sum + item.payload.amount, 0);
+  const queuedPaid = queuedAmountForOrder(allQueued, orderId);
   const due = Math.max(0, total - paid - queuedPaid);
   const method = order.paymentMethod ? t.has(`pos.payMethods.${order.paymentMethod}`) ? t(`pos.payMethods.${order.paymentMethod}`) : order.paymentMethod : null;
   const lines = lists.orderLines?.[order.id];
@@ -430,7 +452,7 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, o
         </MobileListSection>
         {queued.length > 0 && (
           <MobileListSection title={t("offline.pendingPaymentsTitle", { count: queued.length })}>
-            {queued.map((item) => <PendingPaymentRow key={item.storageId} item={item} locale={locale} showOrder={false} />)}
+            {queued.map((item) => <PendingPaymentRow key={item.storageId} item={item} locale={locale} showOrder={false} amount={queuedAmountForOrder([{ ...item, failed: false }], orderId)} />)}
           </MobileListSection>
         )}
         {lines && lines.length > 0 && (
@@ -498,9 +520,71 @@ export function OfflineCustomersScreen({ lists, owingOnly = false, onOpen }: { l
   );
 }
 
-export function OfflineCustomerDetail({ lists, customerId, onBack, onOpen }: { lists: OfflineListsSnapshot; customerId: string; onBack: () => void; onOpen: Open }) {
+/**
+ * The online customer "…" menu (customer-mobile.tsx), same rows and order.
+ * Collecting debt opens the online form and queues the receipt on the device;
+ * it needs the customer's open invoices saved while online. The other rows
+ * need the server, so they are dimmed and explain that.
+ */
+function OfflineCustomerMenu({ canCollect, onCollect, onNeedsConnection }: { canCollect: boolean; onCollect: () => void; onNeedsConnection: () => void }) {
+  const t = useTranslations("mobile.customers");
+  const tRoot = useTranslations();
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const rows = [
+    { icon: Pencil, label: t("edit") },
+    { icon: Banknote, label: t("collectDebt"), onSelect: canCollect ? onCollect : undefined },
+    { icon: SlidersHorizontal, label: t("adjustDebt") },
+    { icon: Ban, label: t("stop"), destructive: true },
+  ];
+  return (
+    <>
+      <MobileDetailMenuButton ref={buttonRef} expanded={open} onClick={() => setOpen(true)} />
+      <MobileActionSheet open={open} onClose={() => setOpen(false)} anchorRef={buttonRef}>
+        <OrderDetailActionGroup label={tRoot("common.actions")}>
+          {rows.map(({ icon: Icon, label, onSelect, destructive }) => (
+            <button
+              key={label}
+              type="button"
+              data-menu-action
+              aria-disabled={onSelect ? undefined : "true"}
+              onClick={onSelect ?? onNeedsConnection}
+              className={[destructive ? "text-ios-red" : "", onSelect ? "" : "opacity-45"].join(" ")}
+            >
+              <Icon aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </OrderDetailActionGroup>
+      </MobileActionSheet>
+    </>
+  );
+}
+
+/** The saved overview less what this device has queued but not yet synced. */
+function pendingAdjustedOverview(overview: OfflineReceivableOverview, queued: QueuedPayment[], customerId: string): CustomerReceivableOverview {
+  return {
+    currentDebt: overview.currentDebt - queuedAmountForCustomer(queued, customerId),
+    bankAccounts: overview.bankAccounts,
+    invoices: overview.invoices
+      .map((invoice) => ({ ...invoice, remaining: invoice.remaining - queuedAmountForOrder(queued, invoice.id) }))
+      .filter((invoice) => invoice.remaining > 0.009),
+  };
+}
+
+export function OfflineCustomerDetail({ lists, customerId, onBack, onOpen, onNeedsConnection, onNotice }: {
+  lists: OfflineListsSnapshot;
+  customerId: string;
+  onBack: () => void;
+  onOpen: Open;
+  onNeedsConnection: () => void;
+  onNotice: (message: string) => void;
+}) {
   const t = useTranslations();
   const locale = useLocale();
+  const queuedAll = useQueuedPayments(lists.scopeId);
+  const [collecting, setCollecting] = useState(false);
+  const [collectError, setCollectError] = useState("");
   const customer = lists.customers.find((row) => row.id === customerId);
   const orders = useMemo(() => lists.orders.filter((order) => order.customerId === customerId), [lists.orders, customerId]);
   const back = <BackButton label={t("mobile.customers.title")} onBack={onBack} />;
@@ -512,10 +596,37 @@ export function OfflineCustomerDetail({ lists, customerId, onBack, onOpen }: { l
       </>
     );
   }
-  const debt = Number(customer.currentDebt);
+  const queuedForCustomer = queuedAmountForCustomer(queuedAll, customer.id);
+  const queued = queuedAll.filter((item) => item.customerId === customer.id);
+  const debt = Number(customer.currentDebt) - queuedForCustomer;
+  const saved = lists.receivables?.[customer.id];
+  // A receipt may exceed the debt (prepayment), so collecting needs only the saved invoices.
+  const overview = saved && saved.debt === customer.currentDebt ? pendingAdjustedOverview(saved, queuedAll, customer.id) : null;
+  const queueReceipt = async (input: Parameters<NonNullable<Parameters<typeof CustomerCollectDialog>[0]["submitCollect"]>>[0]) => {
+    const ok = await enqueueReceivable(lists.scopeId, { customerId: customer.id, customerName: customer.name, payload: input });
+    if (!ok) return { ok: false as const, error: "offline.paymentNotSaved" };
+    onNotice(t("offline.paymentQueued"));
+    return { ok: true as const };
+  };
   return (
     <div className="pb-6">
-      <MobileTopBar title={customer.name} subtitle={[customer.code, t(`mobile.customers.tier.${customer.type}`)].filter(Boolean).join(" · ")} leading={back} className="pt-0" />
+      <MobileTopBar
+        title={customer.name}
+        subtitle={[customer.code, t(`mobile.customers.tier.${customer.type}`)].filter(Boolean).join(" · ")}
+        leading={back}
+        trailing={<OfflineCustomerMenu canCollect={Boolean(overview)} onCollect={() => { setCollectError(""); setCollecting(true); }} onNeedsConnection={onNeedsConnection} />}
+        className="pt-0"
+      />
+      {collecting && overview && (
+        <CustomerCollectDialog
+          customerId={customer.id}
+          overview={overview}
+          error={collectError}
+          onError={setCollectError}
+          onClose={() => setCollecting(false)}
+          submitCollect={queueReceipt}
+        />
+      )}
       <div className="space-y-4">
         <div className="space-y-4 px-ios-inset">
           <MobileListSection title={t("mobile.customers.contact")}>
@@ -529,10 +640,16 @@ export function OfflineCustomerDetail({ lists, customerId, onBack, onOpen }: { l
           </MobileListSection>
           <MobileListSection>
             <DetailRow label={t("mobile.customers.currentDebt")} value={formatCurrency(debt)} tone={debt > 0 ? "danger" : undefined} />
+            {queuedForCustomer > 0 && <DetailRow label={t("offline.detail.paidPendingSync")} value={formatCurrency(queuedForCustomer)} />}
             <DetailRow label={t("offline.detail.totalSpent")} value={formatCurrency(Number(customer.totalSpent))} />
             <DetailRow label={t("offline.detail.orderCount")} value={customer.orderCount} />
             {customer.lastTransactionAt && <DetailRow label={t("offline.detail.lastTransaction")} value={mobileDocumentTimestamp(customer.lastTransactionAt, locale)} />}
           </MobileListSection>
+          {queued.length > 0 && (
+            <MobileListSection title={t("offline.pendingPaymentsTitle", { count: queued.length })}>
+              {queued.map((item) => <PendingPaymentRow key={item.storageId} item={item} locale={locale} onOpen={item.kind === "order" ? onOpen : undefined} />)}
+            </MobileListSection>
+          )}
         </div>
         {orders.length > 0 && (
           <section className="bg-surface">

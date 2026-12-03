@@ -279,7 +279,7 @@ export function OfflineShell() {
         : screen === "orders" ? <OfflineOrdersScreen lists={lists} insights={insights} tab={readOrderTab(params.get("tab"))} onOpen={openRecord} />
           : screen === "order" ? <OfflineOrderDetail lists={lists} insights={insights} orderId={recordId} onBack={() => goBack("orders")} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} onNotice={showNotice} />
             : screen === "customers" ? <OfflineCustomersScreen lists={lists} owingOnly={params.get("owing") === "1"} onOpen={openRecord} />
-              : <OfflineCustomerDetail lists={lists} customerId={recordId} onBack={() => goBack("customers")} onOpen={openRecord} />;
+              : <OfflineCustomerDetail lists={lists} customerId={recordId} onBack={() => goBack("customers")} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} onNotice={showNotice} />;
   }
 
   return (

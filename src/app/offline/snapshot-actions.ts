@@ -3,6 +3,7 @@
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getOrder, getOrders, type OrderListRow } from "@/lib/data/orders";
 import { getCustomers } from "@/lib/data/partners";
+import type { CustomerReceivableOverview } from "@/components/partners/customer-receivable-actions";
 
 /**
  * Recent sales and the customer list for the offline shell. Called by the
@@ -44,12 +45,20 @@ export type OfflineCustomerRow = {
   lastTransactionAt: string | null;
 };
 
+/** A debtor's open invoices and the bank accounts, saved for offline debt collection. */
+export type OfflineReceivableOverview = CustomerReceivableOverview & {
+  /** The customer's debt when saved; refetched once it changes. */
+  debt: string;
+};
+
 export type OfflineListsPayload = {
   orderDays: number;
   orders: OfflineOrderRow[];
   customers: OfflineCustomerRow[];
   /** Lines fetched in this refresh, by order id; merge with the device's copy. */
   orderLines: Record<string, OfflineOrderLine[]>;
+  /** By customer id, for customers with debt (sales roles; saved by the client). */
+  receivables?: Record<string, OfflineReceivableOverview>;
 };
 
 function isoDay(date: Date) {

@@ -8172,6 +8172,7 @@
     "pendingFailed": "Sync failed",
     "pendingPaymentsTitle": "Payments waiting to sync · {count}",
     "dismissFailed": "Dismiss",
+    "debtReceipt": "Debt receipt",
     "paymentQueued": "Payment saved on this device. It will be recorded once online.",
     "paymentNotSaved": "Could not save the payment on this device.",
     "banner": "Offline · Using saved data",

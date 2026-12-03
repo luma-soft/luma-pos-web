@@ -31,11 +31,13 @@ import {
 } from "@/components/partners/partner-debt-sheet";
 
 type Invoice = { id: string; code: string; createdAt: string; remaining: number };
-type Overview = {
+/** The customer's open invoices and the store's bank accounts (GET /api/mobile/customers/:id/receivables). */
+export type CustomerReceivableOverview = {
   currentDebt: number;
   invoices: Invoice[];
   bankAccounts: Array<{ id: string; bankCode: string; accountNumber: string; accountName: string; isDefault: boolean }>;
 };
+type Overview = CustomerReceivableOverview;
 type Mode = "collect" | "adjust" | "discount" | "qr";
 export type CustomerReceivableMode = Mode;
 export type CustomerReceivableActionsHandle = { open: (mode: Mode) => void };
@@ -125,7 +127,7 @@ export function CustomerReceivableActions({
       {mode === "collect" && loading && (phone
         ? <DebtSheet title="Thanh toán công nợ" confirmLabel="Xác nhận" confirmDisabled pending={false} onConfirm={() => undefined} onClose={() => setMode(null)}><DebtSheetNote>Đang tải hóa đơn...</DebtSheetNote></DebtSheet>
         : <PartnerDebtDialog title="Thanh toán công nợ" onClose={() => setMode(null)}><p className="text-sm text-slate-500">Đang tải hóa đơn...</p></PartnerDebtDialog>)}
-      {mode === "collect" && !loading && <CollectDialog customerId={customerId} overview={overview} error={error} onError={setError} onClose={() => setMode(null)} />}
+      {mode === "collect" && !loading && <CustomerCollectDialog customerId={customerId} overview={overview} error={error} onError={setError} onClose={() => setMode(null)} />}
       {mode === "qr" && loading && <PartnerDebtDialog title="Tạo QR thanh toán" onClose={() => setMode(null)}><p className="text-sm text-slate-500">Đang tải hóa đơn...</p></PartnerDebtDialog>}
       {mode === "qr" && !loading && <QrCreateDialog invoices={overview?.invoices ?? []} error={error} onCreate={createQr} onClose={() => setMode(null)} />}
       {(mode === "adjust" || mode === "discount") && <EntryDialog customerId={customerId} currentDebt={currentDebt} mode={mode} error={error} onError={setError} onClose={() => setMode(null)} />}
@@ -157,7 +159,16 @@ function QrCreateDialog({ invoices, error, onCreate, onClose }: { invoices: Invo
   </PartnerDebtDialog>;
 }
 
-function CollectDialog({ customerId, overview, error, onError, onClose }: { customerId: string; overview: Overview | null; error: string; onError: (value: string) => void; onClose: () => void }) {
+/** "Thanh toán công nợ": one receipt for the customer, allocated to their open invoices. */
+export function CustomerCollectDialog({ customerId, overview, error, onError, onClose, submitCollect }: {
+  customerId: string;
+  overview: Overview | null;
+  error: string;
+  onError: (value: string) => void;
+  onClose: () => void;
+  /** Replaces the server call, e.g. the offline shell queues the receipt on the device. */
+  submitCollect?: (input: Parameters<typeof collectCustomerReceivable>[0]) => Promise<{ ok: true } | { ok: false; error: string }>;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const phone = usePhoneLayout();
@@ -179,11 +190,11 @@ function CollectDialog({ customerId, overview, error, onError, onClose }: { cust
   function submit() {
     if (!valid || pending) return;
     startTransition(async () => {
-      const result = await collectCustomerReceivable({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), clientRequestId });
+      const result = await (submitCollect ?? collectCustomerReceivable)({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), clientRequestId });
       if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể ghi nhận phiếu thu.");
       onClose();
       // The backend action does not revalidate; reload the ledger and balance.
-      router.refresh();
+      if (!submitCollect) router.refresh();
     });
   }
   if (phone) {

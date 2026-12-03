@@ -14,12 +14,52 @@ import {
   type OfflineListsSnapshot,
   type OfflineSession,
 } from "@/lib/offline/pos-boot-snapshot";
-import { loadOfflineListsSnapshot } from "@/app/offline/snapshot-actions";
+import { loadOfflineListsSnapshot, type OfflineCustomerRow, type OfflineReceivableOverview } from "@/app/offline/snapshot-actions";
 import { loadOfflineInsightsSnapshot } from "@/app/offline/insights-actions";
 import { addPayment } from "@/lib/actions/orders";
+import { collectCustomerReceivable } from "@/lib/actions/receivables";
 import { flushQueuedPayments } from "@/lib/offline/payment-queue";
 
 let listsRefreshInFlight = false;
+
+const RECEIVABLE_FETCH_LIMIT = 150;
+const RECEIVABLE_FETCH_CONCURRENCY = 4;
+
+/**
+ * Open invoices and bank accounts of customers with debt, for offline debt
+ * collection: the same data the online form loads. Saved overviews are kept
+ * while the customer's debt is unchanged; only new or changed ones are fetched.
+ */
+async function loadReceivables(customers: OfflineCustomerRow[], saved: Record<string, OfflineReceivableOverview>) {
+  const result: Record<string, OfflineReceivableOverview> = {};
+  const stale: OfflineCustomerRow[] = [];
+  for (const customer of customers) {
+    if (Number(customer.currentDebt) <= 0) continue;
+    const previous = saved[customer.id];
+    if (previous?.debt === customer.currentDebt) result[customer.id] = previous;
+    else stale.push(customer);
+  }
+  const batch = stale.slice(0, RECEIVABLE_FETCH_LIMIT);
+  for (let start = 0; start < batch.length; start += RECEIVABLE_FETCH_CONCURRENCY) {
+    await Promise.all(batch.slice(start, start + RECEIVABLE_FETCH_CONCURRENCY).map(async (customer) => {
+      try {
+        const response = await fetch(`/api/mobile/customers/${encodeURIComponent(customer.id)}/receivables`, { cache: "no-store" });
+        const json = await response.json();
+        if (!response.ok || !json.ok) return;
+        const data = json.data as OfflineReceivableOverview;
+        result[customer.id] = {
+          debt: customer.currentDebt,
+          currentDebt: Number(data.currentDebt),
+          invoices: data.invoices.map((invoice) => ({ id: invoice.id, code: invoice.code, createdAt: String(invoice.createdAt), remaining: Number(invoice.remaining) })),
+          bankAccounts: data.bankAccounts.map((account) => ({ id: account.id, bankCode: account.bankCode, accountNumber: account.accountNumber, accountName: account.accountName, isDefault: account.isDefault })),
+        };
+      } catch {
+        // Skip this customer; the next refresh retries it.
+      }
+    }));
+  }
+  return result;
+}
 
 /** Refresh recent orders + customers for the offline shell when they are stale. */
 async function refreshOfflineLists(session: OfflineSession, force = false) {
@@ -43,7 +83,10 @@ async function refreshOfflineLists(session: OfflineSession, force = false) {
       const lines = payload.orderLines[order.id] ?? (known[order.id] === order.total ? previousLines[order.id] : undefined);
       if (lines) orderLines[order.id] = lines;
     }
-    await saveOfflineLists({ ...payload, orderLines, scopeId: session.scopeId, userId: session.userId });
+    // Debt collection is for sales roles, like the online form.
+    const sales = session.role === "owner" || session.role === "manager" || session.role === "cashier";
+    const receivables = sales ? await loadReceivables(payload.customers, current?.receivables ?? {}) : undefined;
+    await saveOfflineLists({ ...payload, orderLines, receivables, scopeId: session.scopeId, userId: session.userId });
   } catch {
     // Offline or server error: keep the previous snapshot and retry later.
   } finally {
@@ -103,7 +146,7 @@ export function OfflineSessionRecorder({ scopeId, userId, role, initialDefaultSo
   useEffect(() => {
     const session = { scopeId, userId, role, initialDefaultSort };
     const flush = () => {
-      void flushQueuedPayments(scopeId, addPayment).then((recorded) => {
+      void flushQueuedPayments(scopeId, { order: addPayment, customer: collectCustomerReceivable }).then((recorded) => {
         if (recorded === 0) return;
         router.refresh();
         // Saved balances still show the old debt; refresh them now.

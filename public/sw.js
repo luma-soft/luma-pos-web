@@ -3,7 +3,7 @@
    tenant/user data). NEVER persist authenticated HTML/RSC/API.
    The shell reads only the device's own scoped IndexedDB data
    (src/lib/offline/pos-boot-snapshot.ts, Product Catalog). */
-const CACHE = "lumapos-static-v16";
+const CACHE = "lumapos-static-v17";
 const SHELL_CACHE = "lumapos-offline-shell-v2";
 const APP_SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-180.png"];
 const OFFLINE_DOCUMENT = "/offline.html";
