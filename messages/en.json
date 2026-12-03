@@ -6955,6 +6955,23 @@
       "notDraft": "Only drafts can be modified.",
       "notCancellable": "This stocktake is already cancelled or cannot be cancelled.",
       "adjustmentAlreadyUsed": "This stocktake cannot be cancelled because its increased stock has already been issued from the batch."
+    },
+    "mobile": {
+      "title": "Stocktake document",
+      "products": "Products",
+      "noProducts": "No products",
+      "addHint": "Choose products to count.",
+      "selectProducts": "Select products",
+      "systemQty": "System quantity",
+      "actualQty": "Counted quantity",
+      "warehouse": "Warehouse",
+      "selectWarehouse": "Select warehouse",
+      "warehouseLocked": "Products are already counted — the warehouse can’t change",
+      "note": "Note",
+      "summary": "Stocktake summary",
+      "remove": "Remove {product}",
+      "saveDraft": "Save draft",
+      "balance": "Balance stock"
     }
   },
   "theme": {

@@ -6955,6 +6955,23 @@
       "notDraft": "Chỉ thao tác được trên phiếu tạm.",
       "notCancellable": "Phiếu này đã hủy hoặc không thể hủy.",
       "adjustmentAlreadyUsed": "Không thể hủy vì hàng tăng từ phiếu này đã được xuất khỏi lô."
+    },
+    "mobile": {
+      "title": "Phiếu kiểm kê",
+      "products": "Hàng hóa",
+      "noProducts": "Chưa có hàng hóa",
+      "addHint": "Chọn những mặt hàng cần kiểm đếm.",
+      "selectProducts": "Chọn hàng hóa",
+      "systemQty": "Tồn hệ thống",
+      "actualQty": "Số lượng thực tế",
+      "warehouse": "Kho",
+      "selectWarehouse": "Chọn kho",
+      "warehouseLocked": "Đã có hàng trong phiếu — không thể đổi kho",
+      "note": "Ghi chú",
+      "summary": "Tổng kết kiểm kê",
+      "remove": "Xóa {product}",
+      "saveDraft": "Lưu phiếu nháp",
+      "balance": "Cân bằng tồn kho"
     }
   },
   "theme": {

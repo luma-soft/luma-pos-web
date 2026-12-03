@@ -24,6 +24,8 @@ import { useProductCatalog } from "@/components/product-catalog-provider";
 import { getCatalogWarehouseStock, type ProductCatalogItem } from "@/lib/product-catalog";
 import type { AiActionPreview } from "@/lib/ai/actions";
 import { ProductSearchPicker } from "@/components/product-search/product-search-picker";
+import { usePhoneLayout } from "@/components/use-phone-layout";
+import { StocktakeMobileForm } from "./stocktake-mobile-form";
 import { ProductSearchResultLayout, ProductSearchStockLabel, productSearchMetaClass, productSearchNameClass } from "@/components/product-search/product-search-layout";
 import { ProductSearchThumbnail } from "@/components/product-search/product-search-thumbnail";
 
@@ -90,6 +92,7 @@ export function StocktakeForm({
   const submitInFlightRef = useRef(false);
   const [error, setError] = useState("");
   const [aiQuickOpen, setAiQuickOpen] = useState(false);
+  const phone = usePhoneLayout();
 
   const added = useMemo(() => new Set(lines.map((l) => l.product.id)), [lines]);
   const products = useMemo(
@@ -218,8 +221,94 @@ export function StocktakeForm({
     }
   }
 
+  const productPicker = (
+    <ProductSearchPicker
+      query={search}
+      onQueryChange={setSearch}
+      browseItems={browseProducts}
+      loadItems={searchProducts}
+      itemKey={(product) => product.id}
+      scan={(product) => ({ id: product.id, barcode: product.barcode, sku: product.sku, name: product.name })}
+      onSelect={addLine}
+      isItemSelected={(product) => added.has(product.id)}
+      keepOpenOnSelect
+      open={searchOpen}
+      onOpenChange={setSearchOpen}
+      placeholder={t("stocktakes.searchPlaceholder")}
+      mobileFullScreen={{
+        title: t("mobile.pos.productSearchTitle"),
+        subtitle: t("mobile.pos.productSearchSubtitle"),
+        backLabel: t("common.back"),
+        doneLabel: t("mobile.invoices.selectDone"),
+        selectedCount: added.size,
+      }}
+      emptyMessage={t("common.noResults")}
+      loadingMessage={t("common.loading")}
+      unavailableMessage={t("common.error")}
+      closeLabel={t("common.close")}
+      catalogStatus={catalog.status === "loading" ? "loading" : catalog.status === "unavailable" ? "unavailable" : "ready"}
+      className="flex-1"
+      inputClassName="bg-canvas text-base"
+      renderItem={(product, { selected }) => (
+        <ProductSearchResultLayout
+          selected={selected}
+          leading={<ProductSearchThumbnail product={product} />}
+          summary={<>
+            <div className={productSearchNameClass}>{productDisplayName(product)}</div>
+            <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
+            <ProductSearchStockLabel
+              quantity={product.stock}
+              unit={product.baseUnit}
+              label={t("pos.stockLabel")}
+              location={warehouses.find((warehouse) => warehouse.id === warehouseId)?.name}
+            />
+          </>}
+          controls={selected ? (
+            <div onClick={(event) => event.stopPropagation()}>
+              <QuantityInput
+                size="sm"
+                className="w-[8.25rem] max-lg:w-[124px]"
+                min={0}
+                value={lines.find((line) => line.product.id === product.id)?.actualQty ?? 0}
+                onChange={(quantity) => setQty(product.id, quantity)}
+                inputLabel={t("common.productQuantity", { product: product.name })}
+              />
+            </div>
+          ) : undefined}
+        />
+      )}
+    />
+  );
+
+  // Phones: NativeStocktakeCreateView. The desktop form stays below `lg`-hidden.
+  const mobileForm = (
+    <StocktakeMobileForm
+      lines={lines}
+      totals={totals}
+      warehouses={warehouses}
+      warehouseId={warehouseId}
+      note={note}
+      occurredAt={occurredAt}
+      busy={busy}
+      error={error}
+      savedHref={savedResult?.href ?? null}
+      onCancel={() => router.back()}
+      onSelectProducts={() => setSearchOpen(true)}
+      onQuantityChange={setQty}
+      onRemove={(id) => setLines((ls) => ls.filter((line) => line.product.id !== id))}
+      onWarehouseChange={(id) => router.push(`${Routes.StocktakeNew}?wh=${id}`)}
+      onNoteChange={setNote}
+      onOccurredAtChange={setOccurredAt}
+      onSaveDraft={() => void submit(false)}
+      onBalance={() => void submit(true)}
+    />
+  );
+
   return (
-    <div className="min-h-dvh bg-canvas p-4 sm:p-6">
+    <>
+    {mobileForm}
+    {phone && searchOpen && <div className="lg:hidden">{productPicker}</div>}
+    <div className="min-h-dvh bg-canvas p-4 max-lg:hidden sm:p-6">
       <MobileDetailHeader
         backHref={Routes.Stocktakes}
         returnToOpener
@@ -256,62 +345,7 @@ export function StocktakeForm({
           <div className="rounded-t-card border-b border-border-soft bg-surface px-4 py-4 sm:px-5">
             <div className="relative">
               <div className="flex gap-2">
-                <ProductSearchPicker
-                  query={search}
-                  onQueryChange={setSearch}
-                  browseItems={browseProducts}
-                  loadItems={searchProducts}
-                  itemKey={(product) => product.id}
-                  scan={(product) => ({ id: product.id, barcode: product.barcode, sku: product.sku, name: product.name })}
-                  onSelect={addLine}
-                  isItemSelected={(product) => added.has(product.id)}
-                  keepOpenOnSelect
-                  open={searchOpen}
-                  onOpenChange={setSearchOpen}
-                  placeholder={t("stocktakes.searchPlaceholder")}
-                  mobileFullScreen={{
-                    title: t("mobile.pos.productSearchTitle"),
-                    subtitle: t("mobile.pos.productSearchSubtitle"),
-                    backLabel: t("common.back"),
-                    doneLabel: t("mobile.invoices.selectDone"),
-                    selectedCount: added.size,
-                  }}
-                  emptyMessage={t("common.noResults")}
-                  loadingMessage={t("common.loading")}
-                  unavailableMessage={t("common.error")}
-                  closeLabel={t("common.close")}
-                  catalogStatus={catalog.status === "loading" ? "loading" : catalog.status === "unavailable" ? "unavailable" : "ready"}
-                  className="flex-1"
-                  inputClassName="bg-canvas text-base"
-                  renderItem={(product, { selected }) => (
-                    <ProductSearchResultLayout
-                      selected={selected}
-                      leading={<ProductSearchThumbnail product={product} />}
-                      summary={<>
-                        <div className={productSearchNameClass}>{productDisplayName(product)}</div>
-                        <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
-                        <ProductSearchStockLabel
-                          quantity={product.stock}
-                          unit={product.baseUnit}
-                          label={t("pos.stockLabel")}
-                          location={warehouses.find((warehouse) => warehouse.id === warehouseId)?.name}
-                        />
-                      </>}
-                      controls={selected ? (
-                        <div onClick={(event) => event.stopPropagation()}>
-                          <QuantityInput
-                            size="sm"
-                            className="w-[8.25rem] max-lg:w-[124px]"
-                            min={0}
-                            value={lines.find((line) => line.product.id === product.id)?.actualQty ?? 0}
-                            onChange={(quantity) => setQty(product.id, quantity)}
-                            inputLabel={t("common.productQuantity", { product: product.name })}
-                          />
-                        </div>
-                      ) : undefined}
-                    />
-                  )}
-                />
+                {!phone && productPicker}
                 <AiQuickActionButton onClick={() => setAiQuickOpen(true)} label={t("aiQuick.stock.create_stocktake.label")} className="h-12 w-14" />
               </div>
             </div>
@@ -539,6 +573,7 @@ export function StocktakeForm({
         onApply={applyAiPreview}
       />
     </div>
+    </>
   );
 }
 
