@@ -1961,9 +1961,10 @@ export function PosClient({
   const remaining = Math.max(0, amountDue - paid);
   // Paid total printed on the edited invoice (carried + new − refunded).
   const invoicePaidTotal = settlement.alreadyPaid + payableAmount - settlement.refund;
-  // New sale paid above the total (KiotViet "Tiền thừa trả khách"). Customers
-  // keep it as credit by default; walk-in sales always get change back.
-  const overpaid = isInvoiceDraft && !isPaidInvoiceEdit && sourceInvoice?.mode !== "edit" && payMethod !== "credit"
+  // Paid above what is due (KiotViet "Tiền thừa trả khách"), on a new sale or
+  // an invoice edit. Customers keep it as credit by default; walk-in sales
+  // always get change back.
+  const overpaid = isInvoiceDraft && payMethod !== "credit"
     ? Math.max(0, paid - amountDue)
     : 0;
   const overpayChoice: OverpayChoice = customerId ? overpayChoiceInput ?? "credit" : "change";
@@ -2744,7 +2745,7 @@ export function PosClient({
           : isCheckoutMode ? selectedPayMethod : "credit",
         amount: isCheckoutMode && selectedPayMethod === "bank_transfer"
           ? paymentSessionId ? selectedPayableAmount : 0
-          : isCheckoutMode ? (isPaidInvoiceEdit ? selectedPayableAmount : paid) : 0,
+          : isCheckoutMode ? (isPaidInvoiceEdit && !(overpaid > 0 && overpayChoice === "credit") ? selectedPayableAmount : paid) : 0,
         ...(isCheckoutMode && selectedPayMethod !== "bank_transfer" && overpaid > 0 ? { excess: overpayChoice } : {}),
         // Edits: the amount is money collected now, on top of what was paid.
         ...(sourceInvoice?.mode === "edit" ? { scope: "additional" as const } : {}),
@@ -4229,9 +4230,8 @@ export function PosClient({
                   onExcessChoice={setEditExcessChoice}
                 />
               )}
-              {/* hàng "khách trả" luôn render để không nhảy layout khi đổi ghi nợ; ẩn khi sửa hóa đơn đã trả đủ */}
-              {!(isPaidInvoiceEdit && amountDue <= 0) && (
-                <div className="flex justify-between items-center gap-2">
+              {/* hàng "khách trả" luôn render để không nhảy layout khi đổi ghi nợ; sửa hóa đơn đã trả đủ vẫn nhập được tiền thu thêm (vào công nợ) */}
+              <div className="flex justify-between items-center gap-2">
                   <span className="text-slate-500">
                     {payMethod === "credit" ? t("pos.payMethods.credit") : t("pos.paidAmount")}
                   </span>
@@ -4247,7 +4247,6 @@ export function PosClient({
                     </span>
                   )}
                 </div>
-              )}
               {owedNotice && <p className="text-xs text-warn text-right">{owedNotice}</p>}
               {overpaid > 0 && (
                 <OverpaySummary
