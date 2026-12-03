@@ -216,6 +216,8 @@ type PosPrintJob = {
   paymentQr?: PrintPaymentQr | null;
   /** Print page of the saved document, for sharing from the phone preview. */
   shareHref?: string | null;
+  /** Invoice note, printed under the totals. */
+  note?: string | null;
 };
 type SepayCheckout = {
   paymentId: string;
@@ -2043,6 +2045,7 @@ export function PosClient({
         inWordsLabel={t("print.inWords")}
         signatures={[t("print.buyerSign"), t("print.delivererSign"), t("print.sellerSign")]}
         signHint={t("print.signHint")}
+        note={job.note}
         cols={{
           index: t("print.index"),
           product: t("orders.cols.product"),
@@ -2081,6 +2084,7 @@ export function PosClient({
           lineDiscountMode: line.lineDiscountMode,
           lineDiscountValue: line.lineDiscountValue,
           total: posLineTotal(line.quantity, effective.price),
+          note: line.note?.trim() || null,
         };
       }),
       totals: {
@@ -2093,6 +2097,7 @@ export function PosClient({
       grandTotal: total,
       paid: isInvoiceDraft ? invoicePaidTotal + (overpayChoice === "credit" ? overpaid : 0) : 0,
       remaining: isInvoiceDraft ? remaining : total,
+      note: orderNote?.trim() || null,
       payMethod: isInvoiceDraft ? payMethod : "credit",
       isTemporarySlip: input.isTemporarySlip === true,
       showPaymentTotals: isInvoiceDraft,
@@ -2732,6 +2737,7 @@ export function PosClient({
       projectName: projectName || undefined,
       deliveryDate: submitMode === "booking" && deliveryDate ? deliveryDate : undefined,
       saleTime: documentTimePayload(saleTime),
+      note: orderNote?.trim() || undefined,
       discount: discountVnd,
       taxEnabled,
       taxRate,

@@ -4206,7 +4206,8 @@
     },
     "unitLabel": "orders",
     "createInvoiceFromDraft": "Create invoice",
-    "createInvoiceFromDraftConfirm": "Finalize this draft as a sales invoice? Stock will be deducted and any remaining balance recorded as customer debt."
+    "createInvoiceFromDraftConfirm": "Finalize this draft as a sales invoice? Stock will be deducted and any remaining balance recorded as customer debt.",
+    "lineNote": "Note: {note}"
   },
   "customerProfit": {
     "show": "Show gross profit",

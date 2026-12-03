@@ -16,6 +16,8 @@ export interface PrintLine {
   lineDiscountMode?: "pct" | "vnd";
   lineDiscountValue?: number;
   total: number;
+  /** Line note typed at the POS. */
+  note?: string | null;
 }
 
 function printLineDisplayName(item: PrintLine) {
@@ -188,6 +190,7 @@ export function PrintDoc(p: PrintDocProps) {
               <td className="border border-slate-400 px-2 py-1.5">
                 <span style={{ fontSize: ty.productName }}>{printLineDisplayName(i)}</span>
                 {t.options.showSku && i.sku && <span className="text-slate-500" style={{ fontSize: ty.productMeta }}> ({i.sku})</span>}
+                {i.note && <div className="whitespace-pre-wrap break-words italic text-slate-600" style={{ fontSize: ty.productMeta }}>{i.note}</div>}
               </td>
               <td className="border border-slate-400 px-2 py-1.5 text-center">{i.unitName}</td>
               <td className="border border-slate-400 px-2 py-1.5 text-center">{formatNumber(i.quantity)}</td>
@@ -324,6 +327,7 @@ function K80Doc(p: PrintDocProps) {
                 <td colSpan={2} className="pt-1.5 pb-0 align-top">
                   <div className="break-words font-bold leading-snug" style={{ fontSize: ty.productName }}>{printLineDisplayName(i)}</div>
                   {t.options.showSku && i.sku && <div className="mt-0.5 text-slate-600" style={{ fontSize: ty.productMeta }}>{i.sku}</div>}
+                  {i.note && <div className="mt-0.5 whitespace-pre-wrap break-words italic text-slate-700" style={{ fontSize: ty.productMeta }}>{i.note}</div>}
                   {(showLineDiscountPercent || showLineDiscountAmount) && Number(i.discount ?? 0) > 0 && (
                     <div className="mt-0.5 text-slate-700" style={{ fontSize: ty.productMeta }}>
                       {p.cols.discount ?? "Giảm giá"}: {[

@@ -229,6 +229,7 @@ export async function OrderDetailPanel({
                     )}
                     <div className="mt-1 text-[11px] text-ios-label-secondary">{t("mobile.orderDetail.netUnitPrice", { amount: formatCurrency(pricing.netUnitPrice) })}</div>
                     {item.priceBookName && <div className="mt-1 text-[13px] text-ios-label-secondary">{item.priceBookName}</div>}
+                    {item.note && <div className="mt-1 whitespace-pre-wrap break-words text-[13px] text-ios-label-secondary">{t("orders.lineNote", { note: item.note })}</div>}
                     {(order.returnedByItem[item.id] ?? 0) > 0 && (
                       <div className="mt-1 text-[13px] text-ios-orange">{t("returns.returnedQty", { qty: formatNumber(order.returnedByItem[item.id]), unit: item.unitName })}</div>
                     )}
@@ -357,6 +358,7 @@ export async function OrderDetailPanel({
                     <div className="min-w-0 font-medium">
                       <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} />
                       {item.priceBookName && <div className="mt-1 text-xs font-normal text-slate-500">{item.priceBookName}</div>}
+                      {item.note && <div className="mt-1 max-w-[420px] whitespace-pre-wrap break-words text-xs font-normal italic text-slate-500">{t("orders.lineNote", { note: item.note })}</div>}
                       {(order.returnedByItem[item.id] ?? 0) > 0 && (
                         <div className="mt-1 text-xs font-normal text-warn">
                           {t("returns.returnedQty", { qty: formatNumber(order.returnedByItem[item.id]), unit: item.unitName })}
@@ -396,6 +398,7 @@ export async function OrderDetailPanel({
                       <td className="px-3 py-3 font-medium">
                         <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} />
                         {item.priceBookName && <div className="mt-1 text-xs font-normal text-slate-500">{item.priceBookName}</div>}
+                        {item.note && <div className="mt-1 max-w-[420px] whitespace-pre-wrap break-words text-xs font-normal italic text-slate-500">{t("orders.lineNote", { note: item.note })}</div>}
                         {(order.returnedByItem[item.id] ?? 0) > 0 && (
                           <span className="ml-2 text-xs font-normal text-warn">
                             {t("returns.returnedQty", { qty: formatNumber(order.returnedByItem[item.id]), unit: item.unitName })}

@@ -48,6 +48,7 @@ export default async function OrderEditPage({ params }: { params: Promise<{ id: 
             lineDiscount: pricing.lineDiscount,
             lineDiscountMode: pricing.lineDiscountMode,
             lineDiscountValue: pricing.lineDiscountValue,
+            note: i.note ?? undefined,
             priceBookId: i.priceBookId,
           };
         }),

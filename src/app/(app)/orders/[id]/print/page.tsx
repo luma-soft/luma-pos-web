@@ -96,6 +96,7 @@ export default async function PrintOrderPage({ params, searchParams }: Props) {
             quantity: Number(i.quantity),
             ...readOrderLinePricing(i),
             total: Number(i.total),
+            note: i.note,
           }))}
           totals={totals}
           grandTotalLabel={t("print.grandTotal")}

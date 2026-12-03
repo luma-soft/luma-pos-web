@@ -106,6 +106,7 @@ export default async function MergePrintPreviewPage({ searchParams }: Props) {
             quantity: Number(item.quantity),
             ...readOrderLinePricing(item),
             total: Number(item.total),
+            note: item.note,
           }))}
           totals={[
             { label: t("pos.subtotal"), value: subtotal, kind: "subtotal" },

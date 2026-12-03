@@ -10,6 +10,8 @@ type PosOrderItemLine = {
   manualPrice?: boolean;
   /** undefined = inherit invoice price book; empty string = explicitly use default book. */
   priceBook?: string;
+  /** Line note typed under the product; saved on the invoice line. */
+  note?: string;
 };
 
 export function buildPosOrderItemPayload(line: PosOrderItemLine) {
@@ -24,5 +26,6 @@ export function buildPosOrderItemPayload(line: PosOrderItemLine) {
     lineDiscountMode: line.lineDiscountMode,
     lineDiscountValue: line.lineDiscountValue,
     priceBookId: line.priceBook === undefined ? undefined : line.priceBook || null,
+    note: line.note?.trim() || undefined,
   };
 }

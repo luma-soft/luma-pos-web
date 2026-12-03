@@ -95,6 +95,7 @@ export default async function PrintBatchPage({ searchParams }: Props) {
             quantity: Number(i.quantity),
             ...readOrderLinePricing(i),
             total: Number(i.total),
+            note: i.note,
           }))}
           totals={[
             { label: t("pos.subtotal"), value: Number(order.subtotal), kind: "subtotal" },

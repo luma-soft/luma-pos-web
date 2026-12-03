@@ -36,6 +36,8 @@ interface Line {
   lineDiscountMode?: "pct" | "vnd";
   lineDiscountValue?: number;
   priceBookId?: string | null;
+  /** Kept as-is so saving an edit does not drop the POS line note. */
+  note?: string;
 }
 
 interface Props {
