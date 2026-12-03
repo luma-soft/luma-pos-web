@@ -542,6 +542,9 @@ export function PurchaseForm({
         productId: l.productId,
         quantity: l.quantity * l.multiplier,
         unitCost: l.multiplier > 0 ? l.unitCost / l.multiplier : l.unitCost,
+        // Đơn vị đã chọn để phiếu hiển thị đúng (vd. 63 Hộp thay vì 100,8 m2).
+        unitName: l.unitName,
+        unitMultiplier: l.multiplier,
         discount: purchaseLineDiscount(l),
         discountMode: l.discMode,
         ...(l.discMode === "pct" ? { discountInput: l.discInput } : {}),
