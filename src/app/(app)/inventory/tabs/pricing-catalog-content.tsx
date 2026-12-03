@@ -126,7 +126,7 @@ export function PricingCatalogContent({
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 className="shrink-0 text-sm font-bold">{t("pricing.booksCount", { n: books.length })}</h2>
+        <h2 className="shrink-0 text-sm font-bold max-lg:hidden">{t("pricing.booksCount", { n: books.length })}</h2>
         <ListSearchFilterBar
           search={<InstantProductSearch value={query} placeholder={t("products.list.searchPlaceholder")} />}
           filter={<InventoryFilterDrawer

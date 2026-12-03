@@ -6873,6 +6873,16 @@
       "baseCurrent": "Giá hiện tại",
       "baseCost": "Giá vốn",
       "applyAll": "Áp dụng công thức này cho tất cả {n} hàng hóa trong"
+    },
+    "mobile": {
+      "books": "Bảng giá",
+      "selectBook": "Chọn bảng giá",
+      "bulkAdjust": "Điều chỉnh giá hàng loạt",
+      "costPrice": "Giá vốn",
+      "noPrice": "Chưa có giá",
+      "readOnly": "Chỉ xem",
+      "add": "Thêm",
+      "unitOption": "{unit} · 1 {unit} = {qty} {base}"
     }
   },
   "stocktakes": {

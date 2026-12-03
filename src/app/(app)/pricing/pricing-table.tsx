@@ -20,6 +20,8 @@ import { productDisplayName } from "@/lib/products/variant-presentation";
 import { UnitPriceConfirmation } from "../products/new/unit-price-confirmation";
 import type { EditablePriceUnit, UnitPriceChoice, UnitPricingSnapshot } from "@/lib/products/unit-price-edit";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { MobileActionSheet } from "@/components/mobile-detail-nav";
+import { PricingBookPickerSheet, PricingMobileSummaryRow, PricingMobileToolbar } from "./pricing-mobile";
 
 export interface PricingBook {
   id: string;
@@ -187,102 +189,6 @@ export function PriceBookEditor(props: Parameters<typeof PriceBookBaseEditor>[0]
   </div>;
 }
 
-export function PricingMobileRow({
-  row,
-  books,
-  defaultBookId,
-  savingCell,
-  savedCell,
-  canEditCostPrice,
-  labels,
-  onOpenFormula,
-  onPriceChange,
-  onPriceCommit,
-  onCostPriceChange,
-  onCostPriceCommit,
-}: {
-  row: PricingRow;
-  books: PricingBook[];
-  defaultBookId: string;
-  savingCell: Set<string>;
-  savedCell: Set<string>;
-  canEditCostPrice: boolean;
-  labels: PriceEditorLabels;
-  onOpenFormula: (rowId: string, bookId: string) => void;
-  onPriceChange: (rowId: string, bookId: string, value: number | null) => void;
-  onPriceCommit: (row: PricingRow, bookId: string, value: number | null, unitName?: string) => void;
-  onCostPriceChange: (rowId: string, value: number | null) => void;
-  onCostPriceCommit: (row: PricingRow, value: number | null) => void;
-}) {
-  const units: EditablePriceUnit[] = [
-    { id: `base:${row.id}`, unitName: row.baseUnit, multiplier: 1 },
-    ...(row.units ?? []).filter((unit) => unit.unitName !== row.baseUnit),
-  ];
-
-  return (
-    <article className="min-w-0 p-4">
-      <div className="min-w-0">
-        <h3 className="break-words text-sm font-semibold">{productDisplayName(row)}</h3>
-        <p className="mt-1 text-xs text-slate-500">{row.sku}</p>
-      </div>
-      <div className="mt-3 divide-y divide-border-soft border-y border-border-soft">
-        {units.map((unit) => {
-          const isBaseUnit = unit.unitName === row.baseUnit;
-          return (
-            <section key={unit.id ?? unit.unitName} className="py-3 first:pt-2 last:pb-2">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">{unit.unitName}
-                  {isBaseUnit && <span className="ml-1.5 text-xs font-normal text-slate-500">· Đơn vị gốc</span>}
-                </div>
-                {!isBaseUnit && <p className="mt-0.5 text-xs text-slate-500">
-                  1 {unit.unitName} = {pricingQuantity(unit.multiplier)} {row.baseUnit}
-                </p>}
-              </div>
-              <div className="mt-2 grid min-w-0 grid-cols-2 gap-x-3 gap-y-3">
-                {[...books].sort(comparePriceBooks).map((book) => {
-                  const key = `${row.id}:${book.id}`;
-                  return <div key={book.id} className="min-w-0">
-                    <div className="mb-1 break-words text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      <PricingBookLabel book={book} />
-                    </div>
-                    {isBaseUnit ? <PriceBookEditor
-                      row={row}
-                      book={book}
-                      defaultBookId={defaultBookId}
-                      saving={savingCell.has(key)}
-                      saved={savedCell.has(key)}
-                      canEditCostPrice={canEditCostPrice}
-                      mobile
-                      labels={labels}
-                      showAlternateUnits={false}
-                      onOpenFormula={() => onOpenFormula(row.id, book.id)}
-                      onChange={(value) => systemPriceBookType(book) === "cost"
-                        ? onCostPriceChange(row.id, value)
-                        : onPriceChange(row.id, book.id, value)}
-                      onCommit={(value) => systemPriceBookType(book) === "cost"
-                        ? onCostPriceCommit(row, value)
-                        : onPriceCommit(row, book.id, value)}
-                    /> : <PricingUnitEditors
-                      row={row}
-                      book={book}
-                      retailId={defaultBookId}
-                      disabled={savingCell.has(key)}
-                      unitName={unit.unitName}
-                      compact
-                      mobile
-                      onCommit={(value, unitName) => onPriceCommit(row, book.id, value, unitName)}
-                    />}
-                  </div>;
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-    </article>
-  );
-}
-
 export function PricingTable({ books: initialBooks, rows: initialRows, total, resetScrollKey, canViewPurchasePrices = false, canEditCostPrice = false, filters = {} }: { books: PricingBook[]; rows: PricingRow[]; total: number; resetScrollKey?: string | number; canViewPurchasePrices?: boolean; canEditCostPrice?: boolean; filters?: PriceFormulaFilters }) {
   const t = useTranslations();
   const router = useRouter();
@@ -377,6 +283,14 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
   const bookMenuRef = useRef<HTMLDivElement>(null);
 
   const defaultBookId = books.find((b) => b.isDefault)?.id ?? books[0]?.id ?? "";
+  // Phones (iOS NativePriceBooksView): one selected book, read-only rows, and a
+  // price editor sheet per product instead of inline inputs for every book.
+  const [mobileBookId, setMobileBookId] = useState("");
+  const [bookPickerOpen, setBookPickerOpen] = useState(false);
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const mobileBook = books.find((b) => b.id === mobileBookId) ?? books.find((b) => b.id === defaultBookId) ?? books[0];
+  const mobileBookEditable = (book: PricingBook | undefined) =>
+    Boolean(book) && (!isPriceBookReadOnly(book!) || (systemPriceBookType(book!) === "cost" && canEditCostPrice));
   const listBookId = books.find((b) => systemPriceBookType(b) === "list")?.id ?? "";
   const cellKey = (rowId: string, bookId: string) => `${rowId}:${bookId}`;
   const formulaRow = formula ? committedRows.find((row) => row.id === formula.rowId) : null;
@@ -402,6 +316,26 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
       document.removeEventListener("keydown", closeBookMenuWithKeyboard);
     };
   }, [bookMenuOpen]);
+
+  async function addMobileBook(name: string) {
+    setError("");
+    const res = await createPriceBook(name);
+    if (!res.ok) {
+      setError(t(res.error as never));
+      return false;
+    }
+    setBooks((b) => [...b, { id: res.data.id, name: res.data.name, isDefault: false, sortOrder: b.length }]);
+    setRows((rs) => rs.map((r) => ({ ...r, prices: { ...r.prices, [res.data.id]: null } })));
+    setMobileBookId(res.data.id);
+    return true;
+  }
+
+  function openMobileBulkAdjust() {
+    const first = rows[0];
+    if (!first || !mobileBook || isPriceBookReadOnly(mobileBook)) return;
+    openFormula(first.id, mobileBook.id);
+    setFAll(true);
+  }
 
   async function addBook() {
     const name = newName.trim();
@@ -685,9 +619,9 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
   }
 
   return (
-    <div className="rounded-card border border-border bg-surface">
+    <div className="rounded-card border border-border bg-surface max-lg:-mx-ios-inset max-lg:rounded-none max-lg:border-x-0">
       {/* thanh quản lý bảng giá */}
-      <div className="px-4 py-3 border-b border-border flex items-center gap-2 flex-wrap">
+      <div className="px-4 py-3 border-b border-border flex items-center gap-2 flex-wrap max-lg:hidden">
         <div ref={bookMenuRef} className="relative">
           <button
             type="button"
@@ -805,6 +739,13 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
         {error && <span className="text-xs text-er ml-auto">{error}</span>}
       </div>
 
+      {mobileBook && <PricingMobileToolbar
+        book={mobileBook}
+        canAdjust={!isPriceBookReadOnly(mobileBook) && rows.length > 0}
+        onPick={() => setBookPickerOpen(true)}
+        onBulkAdjust={openMobileBulkAdjust}
+      />}
+      {error && <p role="alert" className="px-ios-inset pb-2 text-[15px] text-ios-red lg:hidden">{error}</p>}
       <DataTableShell
         tableId="inventory.pricing"
         rows={rows}
@@ -818,23 +759,72 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
         maxHeight="calc(100dvh - 340px)"
         fillHeight
         resetScrollKey={resetScrollKey}
-        renderMobileRow={({ row }) => (
-          <PricingMobileRow
+        renderMobileRow={({ row }) => mobileBook ? (
+          <PricingMobileSummaryRow
             row={row}
-            books={visibleBooks}
+            book={mobileBook}
             defaultBookId={defaultBookId}
-            savingCell={savingCell}
-            savedCell={savedCell}
-            canEditCostPrice={canEditCostPrice}
-            labels={priceEditorLabels}
-            onOpenFormula={openFormula}
-            onPriceChange={updateCell}
-            onPriceCommit={requestSaveCell}
-            onCostPriceChange={updateCostCell}
-            onCostPriceCommit={requestSaveCostPrice}
+            showCost={canViewPurchasePrices}
+            editable={mobileBookEditable(mobileBook)}
+            onOpen={() => setEditingRowId(row.id)}
           />
-        )}
+        ) : null}
       />
+      {mobileBook && <PricingBookPickerSheet
+        open={bookPickerOpen}
+        onClose={() => setBookPickerOpen(false)}
+        books={books}
+        selectedId={mobileBook.id}
+        onSelect={setMobileBookId}
+        onAdd={addMobileBook}
+      />}
+      {(() => {
+        const row = editingRowId ? rows.find((candidate) => candidate.id === editingRowId) : undefined;
+        if (!row || !mobileBook) return null;
+        const key = cellKey(row.id, mobileBook.id);
+        const costBook = systemPriceBookType(mobileBook) === "cost";
+        return (
+          <MobileActionSheet open onClose={() => setEditingRowId(null)} title={productDisplayName(row)}>
+            <div className="space-y-ios-section">
+              <section className="rounded-[14px] bg-surface p-4">
+                <div className="text-[13px] font-semibold uppercase tracking-wide text-ios-label-secondary">{mobileBook.name}</div>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className="text-[17px]">{row.baseUnit}</span>
+                  <span className="text-[13px] text-ios-label-secondary">{row.sku}</span>
+                </div>
+                <div className="mt-2">
+                  <PriceBookEditor
+                    row={row}
+                    book={mobileBook}
+                    defaultBookId={defaultBookId}
+                    saving={savingCell.has(key)}
+                    saved={savedCell.has(key)}
+                    canEditCostPrice={canEditCostPrice}
+                    mobile
+                    labels={priceEditorLabels}
+                    showAlternateUnits={false}
+                    onOpenFormula={() => { setEditingRowId(null); openFormula(row.id, mobileBook.id); }}
+                    onChange={(value) => costBook ? updateCostCell(row.id, value) : updateCell(row.id, mobileBook.id, value)}
+                    onCommit={(value) => costBook ? requestSaveCostPrice(row, value) : requestSaveCell(row, mobileBook.id, value)}
+                  />
+                </div>
+                {!costBook && <PricingUnitEditors
+                  row={row}
+                  book={mobileBook}
+                  retailId={defaultBookId}
+                  disabled={savingCell.has(key)}
+                  mobile
+                  onCommit={(value, unitName) => requestSaveCell(row, mobileBook.id, value, unitName)}
+                />}
+              </section>
+              {canViewPurchasePrices && !costBook && row.costPrice != null && (
+                <p className="px-1 text-[13px] text-ios-label-secondary">{t("pricing.mobile.costPrice")} {pricingMoneyLabel(row.costPrice)}</p>
+              )}
+              {error && <p role="alert" className="px-1 text-[15px] text-ios-red">{error}</p>}
+            </div>
+          </MobileActionSheet>
+        );
+      })()}
       {pendingPriceEdit && <UnitPriceConfirmation name={productDisplayName(pendingPriceEdit.row)} before={pendingPriceEdit.before}
         draft={pendingPriceEdit.draft} books={pendingPriceEdit.books}
         resolveChoice={(mode, source) => resolvePricingPriceEdit(pendingPriceEdit, mode, source).draft}

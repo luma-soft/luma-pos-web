@@ -6873,6 +6873,16 @@
       "baseCurrent": "Current price",
       "baseCost": "Cost price",
       "applyAll": "Apply this formula to all {n} products in"
+    },
+    "mobile": {
+      "books": "Price books",
+      "selectBook": "Choose price book",
+      "bulkAdjust": "Bulk price adjustment",
+      "costPrice": "Cost",
+      "noPrice": "No price",
+      "readOnly": "View only",
+      "add": "Add",
+      "unitOption": "{unit} · 1 {unit} = {qty} {base}"
     }
   },
   "stocktakes": {

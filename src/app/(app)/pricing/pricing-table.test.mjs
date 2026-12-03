@@ -23,7 +23,8 @@ mock.module("@/components/data-table", () => ({
   stopRowToggle: () => {},
 }));
 
-const { PriceBookEditor, PricingMobileRow, PricingTable } = await import("./pricing-table.tsx");
+const { PriceBookEditor, PricingTable } = await import("./pricing-table.tsx");
+const { PricingMobileSummaryRow } = await import("./pricing-mobile.tsx");
 
 const books = [
   { id: "retail", name: "Giá chung", systemType: "retail", isDefault: true, sortOrder: 0 },
@@ -51,13 +52,12 @@ function editor(book, value = row) {
 }
 
 describe("pricing table sources and editing", () => {
-  test.each(["desktop", "mobile"])("%s commit waits for multi-unit confirmation and ignores unchanged prices", async (layout) => {
+  // Phones edit in a sheet that commits through the same requestSaveCell path.
+  test("a commit waits for multi-unit confirmation and ignores unchanged prices", async () => {
     priceWrites.length = 0;
     const multiUnitRow = { ...row, units: [{ unitName: "cây", multiplier: 4, priceOverride: 480000 }] };
     renderToStaticMarkup(createElement(PricingTable, { books, rows: [multiUnitRow], total: 1 }));
-    const commit = layout === "desktop"
-      ? (price) => tableProps.columns.find((column) => column.key === "book:retail").render(multiUnitRow).props.onCommit(price)
-      : (price) => tableProps.renderMobileRow({ row: multiUnitRow }).props.onPriceCommit(multiUnitRow, "retail", price);
+    const commit = (price) => tableProps.columns.find((column) => column.key === "book:retail").render(multiUnitRow).props.onCommit(price);
     await commit(130000);
     expect(priceWrites).toEqual([]);
     await commit(120000);
@@ -99,10 +99,8 @@ describe("pricing table sources and editing", () => {
     };
     const expected = "Đèn pha · Phiên bản A · Trắng · 100W";
 
-    const mobile = renderToStaticMarkup(createElement(PricingMobileRow, {
-      row: variantRow, books, defaultBookId: "retail", savingCell: new Set(), savedCell: new Set(),
-      labels, onOpenFormula: noop, onPriceChange: noop, onPriceCommit: noop,
-      onCostPriceChange: noop, onCostPriceCommit: noop,
+    const mobile = renderToStaticMarkup(createElement(PricingMobileSummaryRow, {
+      row: variantRow, book: books[0], defaultBookId: "retail", showCost: true, editable: true, onOpen: noop,
     }));
     renderToStaticMarkup(createElement(PricingTable, { books, rows: [variantRow], total: 1 }));
     const desktop = renderToStaticMarkup(tableProps.columns.find((column) => column.key === "product").render(variantRow));
@@ -136,19 +134,30 @@ describe("pricing table sources and editing", () => {
     expect(html).toContain('placeholder="120.000');
   });
 
-  test("mobile shows the four fixed sources in the requested order with only catalogue and retail editable", () => {
-    const html = renderToStaticMarkup(createElement(PricingMobileRow, {
-      row, books, defaultBookId: "retail", savingCell: new Set(), savedCell: new Set(),
-      labels: { ...labels, costPrice: "Giá vốn", lastPurchase: "Giá nhập cuối" },
-      onOpenFormula: noop, onPriceChange: noop, onPriceCommit: noop,
+  test("phones list the selected book's prices without inline inputs (iOS price book rows)", () => {
+    const unitRow = { ...row, units: [{ unitName: "cuộn", multiplier: 100 }] };
+    const html = renderToStaticMarkup(createElement(PricingMobileSummaryRow, {
+      row: unitRow, book: books[0], defaultBookId: "retail", showCost: true, editable: true, onOpen: noop,
     }));
-    expect(html.match(/>Giá vốn</g)).toHaveLength(1);
-    const positions = ["Giá vốn", "Giá nhập cuối", "Giá chưa chiết khấu", "Giá chung"].map((label) => html.indexOf(`>${label}<`));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(html.match(/<input/g)).toHaveLength(2);
-    expect(html).toContain("sau chiết khấu nhà cung cấp");
-    expect(html).toContain("Giá niêm yết công ty");
+    expect(html).not.toContain("<input");
+    expect(html).toContain("120.000 đ / m");
+    expect(html).toContain("SP001 · m");
+    expect(html).toContain("costPrice");
+    expect(html).toContain("/ cuộn");
+
+    const hiddenCost = renderToStaticMarkup(createElement(PricingMobileSummaryRow, {
+      row, book: books[2], defaultBookId: "retail", showCost: false, editable: false, onOpen: noop,
+    }));
+    expect(hiddenCost).not.toContain("costPrice");
+    expect(hiddenCost).toContain("noPrice");
+    expect(hiddenCost).toContain("readOnly");
+  });
+
+  test("the table renders phone rows for the selected (default) book", () => {
+    renderToStaticMarkup(createElement(PricingTable, { books, rows: [row], total: 1, canViewPurchasePrices: true }));
+    const html = renderToStaticMarkup(tableProps.renderMobileRow({ row }));
+    expect(html).toContain("120.000 đ / m");
+    expect(html).not.toContain("<input");
   });
 
   test("desktop fixes the four system columns before custom books regardless of legacy sort order", () => {
