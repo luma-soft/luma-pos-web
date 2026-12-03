@@ -3871,6 +3871,15 @@
       "products": "Sản phẩm",
       "partners": "Đối tác",
       "reports": "Báo cáo"
+    },
+    "mobile": {
+      "title": "Trợ lý AI",
+      "liveInsights": "Dữ liệu trực tiếp",
+      "freeChat": "Trò chuyện tự do",
+      "moreActions": "Thao tác khác",
+      "cloudDisclosure": "Tin nhắn và ảnh được gửi đến máy chủ cùng nhà cung cấp AI đã cấu hình để xử lý.",
+      "privacyHint": "Câu trả lời chỉ hiển thị số liệu khi có nguồn dữ liệu xác thực.",
+      "welcome": "Xin chào. Hãy hỏi về doanh thu, tồn kho hoặc khách hàng; tôi sẽ chỉ đưa số liệu khi máy chủ cung cấp nguồn."
     }
   },
   "aiQuick": {

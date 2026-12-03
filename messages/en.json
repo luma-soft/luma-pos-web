@@ -3871,6 +3871,15 @@
       "products": "Products",
       "partners": "Partners",
       "reports": "Reports"
+    },
+    "mobile": {
+      "title": "AI Assistant",
+      "liveInsights": "Live insights",
+      "freeChat": "Free chat",
+      "moreActions": "More actions",
+      "cloudDisclosure": "Messages and images are sent to the server and configured AI provider for processing.",
+      "privacyHint": "Figures are shown only when the server provides a verified source.",
+      "welcome": "Hi. Ask about revenue, inventory, or customers. I will only report figures when the server provides a source."
     }
   },
   "aiQuick": {

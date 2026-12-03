@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Eraser, MessageSquare, Mic, Paperclip, Pencil, Plus, Send, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowUp, Eraser, MessageSquare, Mic, Paperclip, Pencil, Plus, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button, Input, Select, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { ActionPresetButtons } from "./action-preset-buttons";
+import { AiMobilePresetChips } from "./ai-mobile-presets";
 import { AttachmentPill } from "./attachment-pill";
 import { PreviewCard } from "./preview-card";
 import type { AssistantController } from "./types";
@@ -164,12 +165,28 @@ export function AssistantChatSurface({
   return (
     <div className={cn(
       "bg-surface border border-border-soft rounded-[24px] shadow-[0_18px_55px_rgba(15,23,42,0.06)] flex flex-col min-h-0 overflow-hidden",
-      compact ? "border-0 rounded-none shadow-none flex-1" : "flex-1 h-full"
+      compact ? "border-0 rounded-none shadow-none flex-1" : "flex-1 h-full max-lg:rounded-none max-lg:border-0 max-lg:bg-canvas max-lg:shadow-none"
     )}>
+      {/* Phones (iOS NativeAIAssistantView): preset chips and the cloud disclosure on top. */}
+      {!compact && surface === "web" && actionPresets.length > 0 && (
+        <AiMobilePresetChips
+          presets={actionPresets}
+          activePreset={activePreset}
+          busy={busy}
+          onFreeChat={() => { if (activePreset || msgs.length > 0) void newSession(null); }}
+          onSelect={(preset) => void startActionSession(preset)}
+        />
+      )}
+      {!compact && (
+        <p className="shrink-0 bg-ios-accent/[0.07] px-3.5 py-2 text-[11px] leading-[13px] text-ios-label-secondary lg:hidden">
+          {t("ai.mobile.cloudDisclosure")}
+        </p>
+      )}
       {(sessions.length > 0 || sessionId) && (
+        // Phones (workspace) open the latest session like iOS; the free-chat chip starts a new one.
         <div className={cn(
           "shrink-0 flex items-center gap-2 bg-gradient-to-b from-surface to-canvas/25",
-          compact ? "px-3 py-2" : "px-4 pb-2 pt-3"
+          compact ? "px-3 py-2" : "px-4 pb-2 pt-3 max-lg:hidden"
         )}>
           <Select
             value={sessionId ?? ""}
@@ -358,7 +375,13 @@ export function AssistantChatSurface({
         compact ? "p-3" : "p-4"
       )} ref={messagesRef}>
         {msgs.length === 0 ? (
-          <div className="m-auto w-full max-w-3xl px-4 text-center text-slate-400">
+          <>
+          {!compact && (
+            <div className="max-w-[86%] self-start rounded-[18px] rounded-tl-md bg-surface px-3.5 py-2.5 text-[15px] leading-5 lg:hidden">
+              {activePreset?.emptyText ?? t("ai.mobile.welcome")}
+            </div>
+          )}
+          <div className={cn("m-auto w-full max-w-3xl px-4 text-center text-slate-400", !compact && "max-lg:hidden")}>
             {compact ? (
               <MessageSquare className="w-9 h-9 mx-auto mb-3 opacity-60" />
             ) : (
@@ -366,6 +389,7 @@ export function AssistantChatSurface({
             )}
             <p className="text-sm font-medium">{panelEmptyText}</p>
           </div>
+          </>
         ) : msgs.map((m, i) => (
           <div key={`${m.role}-${i}`} className={cn("flex flex-col gap-2", m.role === "user" ? "items-end" : "items-start")}>
             <div className={cn(
@@ -406,10 +430,10 @@ export function AssistantChatSurface({
 
       <div className={cn(
         "shrink-0 bg-gradient-to-t from-surface via-surface/95 to-surface/60",
-        compact ? "px-3 pb-3 pt-2" : "px-4 pb-4 pt-2"
+        compact ? "px-3 pb-3 pt-2" : "px-4 pb-4 pt-2 max-lg:border-t max-lg:border-ios-stroke/40 max-lg:bg-none max-lg:bg-surface/90 max-lg:px-3 max-lg:pb-2 max-lg:pt-2.5 max-lg:backdrop-blur-xl"
       )}>
         {surface === "web" && actionPresets.length > 0 && (
-          <div className="mb-2">
+          <div className={cn("mb-2", !compact && "max-lg:hidden")}>
             <ActionPresetButtons
               presets={actionPresets}
               activePreset={activePreset}
@@ -430,7 +454,7 @@ export function AssistantChatSurface({
           </div>
         )}
 
-        <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
+        <div className={cn("grid gap-2", !compact && "sm:grid-cols-2 max-lg:hidden")}>
           {suggestionGroups.map((group) => (
             <div key={group.id} className="min-w-0">
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">{group.title}</div>
@@ -457,7 +481,7 @@ export function AssistantChatSurface({
           onSubmit={(e) => { e.preventDefault(); submitComposer(); }}
           className={cn(
             "mt-2 rounded-[28px] border border-border-soft bg-canvas/80 shadow-[0_12px_30px_rgba(15,23,42,0.05)]",
-            compact ? "p-2.5" : "p-2"
+            compact ? "p-2.5" : "p-2 max-lg:mt-0 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none"
           )}
         >
           {attachments.length > 0 && (
@@ -494,7 +518,10 @@ export function AssistantChatSurface({
               onClick={() => fileRef.current?.click()}
               variant="outline"
               size="iconSm"
-              className="h-11 w-11 shrink-0 rounded-full bg-surface text-slate-600 hover:bg-surface-2 lg:h-9 lg:w-9"
+              className={cn(
+                "h-11 w-11 shrink-0 rounded-full bg-surface text-slate-600 hover:bg-surface-2 lg:h-9 lg:w-9",
+                !compact && "max-lg:size-[42px] max-lg:rounded-[13px] max-lg:border-0 max-lg:bg-ios-accent/11 max-lg:text-ios-accent",
+              )}
               title={t("ai.composer.attachFile")}
               aria-label={t("ai.composer.attachFile")}
             >
@@ -537,13 +564,15 @@ export function AssistantChatSurface({
               disabled={sendDisabled}
               type="submit"
               size="iconSm"
-              className="h-11 w-11 shrink-0 rounded-full bg-primary-600 text-white lg:h-9 lg:w-9"
+              className={cn("h-11 w-11 shrink-0 rounded-full bg-primary-600 text-white lg:h-9 lg:w-9", !compact && "max-lg:rounded-[13px] max-lg:bg-ios-accent")}
               title={hasUploadingAttachment ? t("ai.composer.uploadingTitle") : hasComposerPayload ? t("ai.composer.sendTitle") : t("ai.composer.enterBeforeSend")}
               aria-label={t("ai.composer.sendTitle")}
             >
-              <Send className="w-4 h-4" />
+              <Send className={cn("w-4 h-4", !compact && "max-lg:hidden")} />
+              {!compact && <ArrowUp className="size-5 lg:hidden" strokeWidth={2.8} />}
             </Button>
           </div>
+          {!compact && <p className="mt-2 text-[11px] text-ios-label-tertiary lg:hidden">{t("ai.mobile.privacyHint")}</p>}
         </form>
       </div>
     </div>
