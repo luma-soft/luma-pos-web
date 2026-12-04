@@ -46,6 +46,12 @@ function lineDiscountPercent(item: PrintLine) {
   return `${formatNumber((Number(item.discount ?? 0) / gross) * 100)}%`;
 }
 
+/** "Tạm tính" chỉ có nghĩa khi có khoản điều chỉnh (giảm giá, VAT, phí…) đi kèm. */
+function withoutRedundantSubtotal(row: PrintTotalRow, _index: number, rows: PrintTotalRow[]) {
+  if (row.kind !== "subtotal") return true;
+  return rows.some((item) => item.kind !== "subtotal" && Number(item.value) !== 0);
+}
+
 function printTotalLabel(row: PrintTotalRow, totals: PrintTotalRow[], taxLabel = "") {
   if (row.kind !== "tax") return row.label;
   const label = taxLabel.trim() || row.label;
@@ -125,7 +131,7 @@ export function PrintDoc(p: PrintDocProps) {
     if (row.kind === "discount") return t.options.showDiscount;
     if (row.kind === "tax") return shouldShowPrintTax(t.options, row.value);
     return true;
-  });
+  }).filter(withoutRedundantSubtotal);
   const qrTitle = t.options.paymentQrTitle?.trim() || (t.docType !== "order" ? p.paymentQr?.title : "");
   const footerHtml = sanitizePrintRichText(t.footerNote);
   return (
@@ -277,7 +283,7 @@ function K80Doc(p: PrintDocProps) {
     if (row.kind === "discount") return t.options.showDiscount;
     if (row.kind === "tax") return shouldShowPrintTax(t.options, row.value);
     return true;
-  });
+  }).filter(withoutRedundantSubtotal);
   const qrTitle = t.options.paymentQrTitle?.trim() || (t.docType !== "order" ? p.paymentQr?.title : "");
   const footerHtml = sanitizePrintRichText(t.footerNote);
   return (

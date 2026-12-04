@@ -36,3 +36,9 @@ for (const size of ["a4", "a5", "k80"]) {
     expect(render(size)).toContain("Ống Nhựa PVC Tiền Phong · 140 / C2");
   });
 }
+
+for (const size of ["a4", "a5", "k80"]) {
+  test(`${size} print hides the subtotal row when there are no adjustments`, () => {
+    expect(render(size)).not.toContain("Tạm tính");
+  });
+}
