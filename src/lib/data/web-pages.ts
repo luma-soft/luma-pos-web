@@ -20,3 +20,7 @@ export async function getIssuedEInvoiceOrderIds(...args: Parameters<typeof backe
 export async function getReturnedOrderItemIds(...args: Parameters<typeof backend.getReturnedOrderItemIds>): Promise<Awaited<ReturnType<typeof backend.getReturnedOrderItemIds>>> {
   return callBackend("lib/data/web-pages.ts#getReturnedOrderItemIds", args);
 }
+
+export async function getOrderReturnAdjustments(...args: Parameters<typeof backend.getOrderReturnAdjustments>): Promise<Awaited<ReturnType<typeof backend.getOrderReturnAdjustments>>> {
+  return callBackend("lib/data/web-pages.ts#getOrderReturnAdjustments", args);
+}

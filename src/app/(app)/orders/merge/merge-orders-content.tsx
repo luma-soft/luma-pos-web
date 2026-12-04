@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { getIssuedEInvoiceOrderIds, getReturnedOrderItemIds } from "@/lib/data/web-pages";
+import { getIssuedEInvoiceOrderIds, getOrderReturnAdjustments, getReturnedOrderItemIds } from "@/lib/data/web-pages";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getOrder } from "@/lib/data/orders";
 import { getStoreSettings } from "@/lib/data/settings";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { MergeOrderDetailPreview } from "./merge-order-detail-preview";
 
 export interface MergeOrdersPageProps {
-  searchParams: Promise<{ ids?: string | string[] }>;
+  searchParams: Promise<{ ids?: string | string[]; includeReturns?: string }>;
 }
 
 type Presentation = "page" | "modal";
@@ -50,9 +50,24 @@ export async function MergeOrdersContent({
     && ids.length === selectedOrders.length
     && !hasReturns
     && !hasEInvoice;
+  // Orders with returns cannot be merged, but a draft with the returned items
+  // taken off can still be printed for the customer.
+  const canDraftWithReturns = hasReturns
+    && eligibleOrders.length >= 2
+    && sameCustomer
+    && eligibleOrders.length === selectedOrders.length
+    && ids.length === selectedOrders.length
+    && !hasEInvoice;
+  const draftReturns = canDraftWithReturns && params.includeReturns === "1"
+    ? await getOrderReturnAdjustments(context.storeId, ids)
+    : null;
 
   const previewParams = new URLSearchParams();
   ids.forEach((id) => previewParams.append("ids", id));
+  const toggleParams = new URLSearchParams(previewParams);
+  if (!draftReturns) toggleParams.set("includeReturns", "1");
+  const toggleReturnsHref = "/orders/merge?" + toggleParams.toString();
+  if (draftReturns) previewParams.set("includeReturns", "1");
   const printHref = "/orders/merge/preview?" + previewParams.toString();
 
   return (
@@ -75,6 +90,9 @@ export async function MergeOrdersContent({
           canMerge={canMerge}
           sameCustomer={sameCustomer}
           hasReturns={hasReturns}
+          canDraftWithReturns={canDraftWithReturns}
+          draftReturns={draftReturns}
+          toggleReturnsHref={toggleReturnsHref}
           hasEInvoice={hasEInvoice}
           priceIncludesTax={storeSettings.prefs.tax.priceIncludesTax}
           protectedItemIds={protectedItemIds}

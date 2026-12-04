@@ -6324,7 +6324,11 @@
       "hasEInvoice": "An order already has an e-invoice — can't merge."
     },
     "combinedLines": "{count} lines combined",
-    "productsSummary": "{lines} lines → {products} products"
+    "productsSummary": "{lines} lines → {products} products",
+    "draftWithReturns": "Draft merge without returned items",
+    "draftWithReturnsOn": "Draft with returned items taken off. For printing to send the customer only — orders with returns cannot actually be merged.",
+    "draftWithoutReturns": "Keep returned items",
+    "returnedGoods": "Returned items"
   },
   "projectMedia": {
     "photos": "Photos",

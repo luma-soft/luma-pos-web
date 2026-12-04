@@ -6324,7 +6324,11 @@
       "hasEInvoice": "Có đơn đã phát hành HĐĐT — không gộp được."
     },
     "combinedLines": "Gộp {count} dòng",
-    "productsSummary": "{lines} dòng → {products} sản phẩm"
+    "productsSummary": "{lines} dòng → {products} sản phẩm",
+    "draftWithReturns": "Gộp nháp, trừ hàng đã trả",
+    "draftWithReturnsOn": "Bản nháp đã trừ hàng khách trả. Chỉ dùng để in gửi khách — không gộp thật được khi có đơn đã trả hàng.",
+    "draftWithoutReturns": "Bỏ trừ hàng trả",
+    "returnedGoods": "Hàng đã trả"
   },
   "projectMedia": {
     "photos": "Ảnh",

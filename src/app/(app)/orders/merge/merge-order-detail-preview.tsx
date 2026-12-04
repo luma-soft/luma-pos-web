@@ -7,6 +7,9 @@ import { mergeEquivalentOrderItems } from "@/lib/orders/merge-order-items";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { PrintTemplateMenu } from "@/components/print/print-template-menu";
 import type { getPrintTemplatesForDoc } from "@/lib/print/template";
+import Link from "next/link";
+import type { OrderReturnAdjustments } from "@/lib/orders/merge-draft-returns";
+import { draftMergeMoney, keptOrderLine } from "@/lib/orders/merge-draft-returns-shared";
 import { MergeConfirm } from "./merge-confirm";
 
 type PrintTemplates = Awaited<ReturnType<typeof getPrintTemplatesForDoc>>;
@@ -20,6 +23,9 @@ export async function MergeOrderDetailPreview({
   canMerge,
   sameCustomer,
   hasReturns,
+  canDraftWithReturns,
+  draftReturns,
+  toggleReturnsHref,
   hasEInvoice,
   priceIncludesTax,
   protectedItemIds,
@@ -32,6 +38,9 @@ export async function MergeOrderDetailPreview({
   canMerge: boolean;
   sameCustomer: boolean;
   hasReturns: boolean;
+  canDraftWithReturns: boolean;
+  draftReturns: OrderReturnAdjustments | null;
+  toggleReturnsHref: string;
   hasEInvoice: boolean;
   priceIncludesTax: boolean;
   protectedItemIds: ReadonlySet<string>;
@@ -39,9 +48,19 @@ export async function MergeOrderDetailPreview({
   const t = await getTranslations();
   const sourceOrders = eligibleOrders;
   const firstOrder = sourceOrders[0] ?? selectedOrders[0];
-  const total = sourceOrders.reduce((sum, order) => sum + Number(order.total), 0);
-  const paid = sourceOrders.reduce((sum, order) => sum + Number(order.amountPaid), 0);
-  const subtotal = sourceOrders.reduce((sum, order) => sum + Number(order.subtotal), 0);
+  const allSourceLines = sourceOrders.flatMap((order) => [...order.items]
+    .sort((left, right) => Number(left.lineOrder) - Number(right.lineOrder) || left.id.localeCompare(right.id)));
+  // Draft with returns: lines as the customer kept them.
+  const sourceLines = draftReturns
+    ? allSourceLines.flatMap((item) => keptOrderLine(item, draftReturns.lines[item.id]) ?? [])
+    : allSourceLines;
+  const returnedLinesTotal = draftReturns
+    ? allSourceLines.reduce((sum, item) => sum + (draftReturns.lines[item.id]?.total ?? 0), 0)
+    : 0;
+  const draftMoney = draftReturns ? draftMergeMoney(sourceOrders, draftReturns, returnedLinesTotal) : null;
+  const total = draftMoney?.total ?? sourceOrders.reduce((sum, order) => sum + Number(order.total), 0);
+  const paid = draftMoney?.paid ?? sourceOrders.reduce((sum, order) => sum + Number(order.amountPaid), 0);
+  const subtotal = sourceOrders.reduce((sum, order) => sum + Number(order.subtotal), 0) - returnedLinesTotal;
   const discount = sourceOrders.reduce((sum, order) => sum + Number(order.discount), 0);
   const tax = sourceOrders.reduce((sum, order) => sum + Number(order.tax), 0);
   const discountedSubtotal = Math.max(0, subtotal - discount);
@@ -53,11 +72,12 @@ export async function MergeOrderDetailPreview({
     ? t("pos.tax")
     : `${t("pos.tax")} (${formatNumber(effectiveTaxRate)}%)`;
   const shippingFee = sourceOrders.reduce((sum, order) => sum + Number(order.shippingFee), 0);
-  const remaining = Math.max(0, total - paid);
+  const remaining = draftMoney?.remaining ?? Math.max(0, total - paid);
+  const unlinkedReturns = draftMoney ? draftMoney.returnedTotal - returnedLinesTotal : 0;
+  const canPrint = canMerge || Boolean(draftReturns);
   // Same order as the merge action: selected invoice order, then line order.
-  const sourceLines = sourceOrders.flatMap((order) => [...order.items]
-    .sort((left, right) => Number(left.lineOrder) - Number(right.lineOrder) || left.id.localeCompare(right.id)));
-  const items = mergeEquivalentOrderItems(sourceLines, protectedItemIds)
+  // A draft never writes, so lines a return points at may be combined too.
+  const items = mergeEquivalentOrderItems(sourceLines, draftReturns ? new Set<string>() : protectedItemIds)
     .map(({ item, sourceItemIds }) => ({ ...item, combinedCount: sourceItemIds.length }));
   const payments = sourceOrders.flatMap((order) => order.payments.map((payment) => ({
     ...payment,
@@ -80,7 +100,7 @@ export async function MergeOrderDetailPreview({
         </div>
       </div>
 
-      {canMerge && (
+      {canPrint && (
         <div className="fixed right-2 top-[calc(env(safe-area-inset-top)+0.375rem)] z-20 lg:hidden">
           <PrintTemplateMenu baseHref={printHref} templates={printTemplates} label={t("merge.printSample")} iconOnly className="grid size-11 place-items-center text-ios-accent" />
         </div>
@@ -265,6 +285,7 @@ export async function MergeOrderDetailPreview({
                 <PreviewInfoRow label={t("pos.discount")} value={formatCurrency(discount)} />
                 <PreviewInfoRow label={taxLabel} value={formatCurrency(tax)} />
                 <PreviewInfoRow label={t("pos.shipping")} value={formatCurrency(shippingFee)} />
+                {unlinkedReturns > 0 && <PreviewInfoRow label={t("merge.returnedGoods")} value={`-${formatCurrency(unlinkedReturns)}`} />}
                 <PreviewInfoRow label={t("pos.total")} value={formatCurrency(total)} strong valueClassName="text-primary-600" />
                 <PreviewInfoRow label={t("orders.detail.paid")} value={formatCurrency(paid)} strong valueClassName={paid > 0 ? "text-ok" : undefined} />
                 <PreviewInfoRow label={t("orders.detail.remaining")} value={formatCurrency(remaining)} strong valueClassName={remaining > 0 ? "text-er" : "text-ok"} />
@@ -272,10 +293,23 @@ export async function MergeOrderDetailPreview({
             </aside>
           </div>
 
-          {(!sameCustomer && selectedOrders.length > 1 || hasReturns || hasEInvoice || eligibleOrders.length !== selectedOrders.length) && (
+          {draftReturns && (
+            <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+              <p>{t("merge.draftWithReturnsOn")}</p>
+              <Link href={toggleReturnsHref} replace scroll={false} className="shrink-0 font-semibold underline underline-offset-2">{t("merge.draftWithoutReturns")}</Link>
+            </div>
+          )}
+          {(!sameCustomer && selectedOrders.length > 1 || (hasReturns && !draftReturns) || hasEInvoice || eligibleOrders.length !== selectedOrders.length) && (
             <div className="space-y-1 rounded-lg border border-er/20 bg-er-soft p-3 text-sm text-er">
               {!sameCustomer && selectedOrders.length > 1 && <p>{t("merge.errors.sameCustomer")}</p>}
-              {hasReturns && <p>{t("merge.errors.hasReturns")}</p>}
+              {hasReturns && !draftReturns && (
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{t("merge.errors.hasReturns")}</span>
+                  {canDraftWithReturns && (
+                    <Link href={toggleReturnsHref} replace scroll={false} className="font-semibold text-primary-700 underline underline-offset-2 dark:text-primary-300">{t("merge.draftWithReturns")}</Link>
+                  )}
+                </p>
+              )}
               {hasEInvoice && <p>{t("merge.errors.hasEInvoice")}</p>}
               {eligibleOrders.length !== selectedOrders.length && <p>{t("merge.errStatus")}</p>}
             </div>
@@ -286,7 +320,7 @@ export async function MergeOrderDetailPreview({
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
               {/* Phones print from the header (iOS toolbar printer). */}
               <div className="contents max-lg:hidden">
-              {canMerge ? (
+              {canPrint ? (
                 <PrintTemplateMenu
                   baseHref={printHref}
                   templates={printTemplates}
