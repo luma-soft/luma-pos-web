@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { orderDebtEffect } from "@/lib/orders/debt-effect";
 import { getTranslations } from "next-intl/server";
 import { Routes } from "@/lib/routes";
 import { getOrder } from "@/lib/data/orders";
@@ -110,7 +111,7 @@ export default async function PrintBatchPage({ searchParams }: Props) {
             ...(template.options.showDebt ? [{ label: t("print.paid"), value: paid }] : []),
             ...(template.options.showDebt && remaining > 0 ? [{ label: t("print.remaining"), value: remaining, bold: true }] : []),
             ...(template.options.showCustomerDebtBalance && order.customerId ? [
-              { label: t("print.customerDebtBefore"), value: Number(order.customerDebt ?? 0) - remaining },
+              { label: t("print.customerDebtBefore"), value: Number(order.customerDebt ?? 0) - orderDebtEffect(order) },
               { label: t("print.customerDebtAfter"), value: Number(order.customerDebt ?? 0), bold: true },
             ] : []),
           ]}

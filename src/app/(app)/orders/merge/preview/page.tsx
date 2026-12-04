@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { orderDebtEffect } from "@/lib/orders/debt-effect";
 import { getTranslations } from "next-intl/server";
 import { getIssuedEInvoiceOrderIds, getOrderReturnAdjustments, getReturnedOrderItemIds } from "@/lib/data/web-pages";
 import { draftMergeMoney, keptOrderLine } from "@/lib/orders/merge-draft-returns-shared";
@@ -135,7 +136,7 @@ export default async function MergePrintPreviewPage({ searchParams }: Props) {
             ...(template.options.showDebt ? [{ label: t("print.paid"), value: paid }] : []),
             ...(template.options.showDebt && remaining > 0 ? [{ label: t("print.remaining"), value: remaining, bold: true }] : []),
             ...(template.options.showCustomerDebtBalance && primaryOrder.customerId ? [
-              { label: t("print.customerDebtBefore"), value: Number(primaryOrder.customerDebt ?? 0) - remaining },
+              { label: t("print.customerDebtBefore"), value: Number(primaryOrder.customerDebt ?? 0) - sourceOrders.reduce((sum, order) => sum + orderDebtEffect(order), 0) },
               { label: t("print.customerDebtAfter"), value: Number(primaryOrder.customerDebt ?? 0), bold: true },
             ] : []),
           ]}

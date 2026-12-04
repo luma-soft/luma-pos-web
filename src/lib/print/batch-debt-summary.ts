@@ -93,7 +93,8 @@ export function buildBatchDebtSummaries(
       createdAt: input.createdAt,
       total: input.total,
       paid: input.paid,
-      remaining: Math.max(0, input.total - input.paid),
+      // Signed: an overpaid invoice is credit and must offset the others.
+      remaining: input.total - input.paid,
     }));
     const invoiceTotal = sum(invoices.map((invoice) => invoice.total));
     const invoicePaid = sum(invoices.map((invoice) => invoice.paid));

@@ -93,3 +93,12 @@ test("keeps separate customers and supports credit balances", () => {
   expect(result[0].openingDebt).toBe(-50_000);
   expect(result[1].customerName).toBe("Khách B");
 });
+
+test("an overpaid invoice offsets what the other invoices still owe", () => {
+  const [summary] = buildBatchDebtSummaries([
+    invoice({ id: "a", code: "HD-A", total: 1_380_000, paid: 1_610_000 }),
+    invoice({ id: "b", code: "HD-B", total: 7_282_000, paid: 0, createdAt: "2026-09-11T08:00:00.000Z" }),
+  ]);
+  expect(summary.invoiceRemaining).toBe(7_052_000);
+  expect(summary.invoiceTotal - summary.invoicePaid).toBe(summary.invoiceRemaining);
+});
