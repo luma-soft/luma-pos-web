@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlTab } from "@/lib/use-url-tab";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -18,13 +19,14 @@ type Accounting = {
   bankAccounts: unknown[];
 };
 type Tab = "revenue" | "books" | "tax";
+const ACCOUNTING_TABS: readonly Tab[] = ["revenue", "books", "tax"];
 
 /** NativeAccountingView on phones: year, Doanh thu | Sổ chi tiết | Kê khai, plain sections. */
 export function AccountingMobile() {
   const t = useTranslations("mobile.accounting");
   const tc = useTranslations();
   const phone = usePhoneLayout();
-  const [tab, setTab] = useState<Tab>("revenue");
+  const [tab, setTab] = useUrlTab<Tab>("tab", ACCOUNTING_TABS, "revenue");
   const [data, setData] = useState<Accounting | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);

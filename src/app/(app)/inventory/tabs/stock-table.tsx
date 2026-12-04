@@ -1,9 +1,9 @@
 "use client";
 
+import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { FitText } from "@/components/fit-text";
 import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load-more";
 import { productDisplayName } from "@/lib/products/variant-presentation";
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -113,7 +113,7 @@ export function StockTable({ rows: serverRows, loadMore, stock }: {
 
 function ExpandedStock({ row }: { row: StockRow }) {
   const t = useTranslations();
-  const [tab, setTab] = useState<StockExpandTab>("info");
+  const [tab, setTab] = useUrlTab<StockExpandTab>(DETAIL_TAB_PARAM, STOCK_EXPAND_TABS, "info");
   const stock = Number(row.totalStock);
   const min = Number(row.minLevel);
   const sev = stockSev(stock, min);

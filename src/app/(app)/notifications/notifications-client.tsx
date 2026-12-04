@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlTab } from "@/lib/use-url-tab";
 import { DesktopPagination } from "@/components/mobile-load-more";
 import {
   useCallback,
@@ -58,6 +59,8 @@ async function fetchActivityRows(page: number, pageSize: number): Promise<AuditR
   return payload.data.rows;
 }
 
+const NOTIFICATION_TABS: readonly NotificationTab[] = ["all", "action", "activity"];
+
 export function NotificationsClient({
   activities: initialActivities,
 }: {
@@ -66,7 +69,7 @@ export function NotificationsClient({
   const t = useTranslations("notifications.inbox");
   const activityT = useTranslations("notifications.activity");
   const router = useRouter();
-  const [tab, setTab] = useState<NotificationTab>("all");
+  const [tab, setTab] = useUrlTab<NotificationTab>("tab", NOTIFICATION_TABS, "all");
   const [rows, setRows] = useState<NotificationRow[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);

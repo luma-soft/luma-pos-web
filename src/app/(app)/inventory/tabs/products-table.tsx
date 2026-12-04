@@ -1,5 +1,6 @@
 "use client";
 
+import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { FitText } from "@/components/fit-text";
 import {
   matchesInventoryProductSearch,
@@ -982,9 +983,8 @@ export function ProductDetailView({
   const t = useTranslations();
   const router = useRouter();
   const params = useSearchParams();
-  const initialTab = params.get("detailTab") as ProductExpandTab;
   const variantPickerId = useId();
-  const [tab, setTab] = useState<ProductExpandTab>(PRODUCT_EXPAND_TABS.includes(initialTab) ? initialTab : "info");
+  const [tab, setTab] = useUrlTab<ProductExpandTab>(DETAIL_TAB_PARAM, PRODUCT_EXPAND_TABS, "info");
   const group = product.variantGroup;
   const needsVariant = Boolean(group && product.isVariantParent);
   const specs = specEntries(product.specs);

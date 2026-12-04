@@ -1,5 +1,6 @@
 "use client";
 
+import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load-more";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobileBottomSearchBar } from "@/components/mobile-bottom-bar";
@@ -39,6 +40,7 @@ import { useModalLayer } from "@/components/ui/use-modal-layer";
 type SupplierRow = Awaited<ReturnType<typeof getSuppliers>>["rows"][number];
 type SupplierSelectionRow = Pick<SupplierRow, "id" | "name" | "code" | "currentDebt">;
 type SupplierDetailTab = "info" | "history" | "debt";
+const SUPPLIER_DETAIL_TABS: readonly SupplierDetailTab[] = ["info", "history", "debt"];
 type SupplierPreview = {
   supplier: {
     id: string;
@@ -164,7 +166,7 @@ export function SuppliersTable({
   const [draftDebtFilter, setDraftDebtFilter] = useState<SupplierDebtFilter>(owing);
   const selectedSupplierId = searchParams.get("detailSupplierId");
   // A voucher link (from the debt tab) reopens the profile on that tab.
-  const [detailTab, setDetailTab] = useState<SupplierDetailTab>(() => searchParams.get("detailVoucherId") ? "debt" : "info");
+  const [detailTab, setDetailTab] = useUrlTab<SupplierDetailTab>(DETAIL_TAB_PARAM, SUPPLIER_DETAIL_TABS, searchParams.get("detailVoucherId") ? "debt" : "info");
   const phone = usePhoneLayout();
   const [createOpen, setCreateOpen] = useState(false);
   const [createdSupplier, setCreatedSupplier] = useState<SupplierCreateResult | null>(null);
@@ -197,9 +199,9 @@ export function SuppliersTable({
     setFilterOpen(false);
   }
   function openSupplier(row: SupplierRow) {
-    setDetailTab("info");
     updateModalUrlQuery({
       tab: "suppliers",
+      [DETAIL_TAB_PARAM]: null,
       detailSupplierId: row.id,
       detailCustomerId: null,
     }, "push");
@@ -249,7 +251,7 @@ export function SuppliersTable({
     const back = detailReturnAction(searchParams.get(RETURN_TO_PARAM));
     if (back.kind === "back") router.back();
     else if (back.kind === "replace") router.replace(back.href, { scroll: false });
-    else updateModalUrlQuery({ detailSupplierId: null });
+    else updateModalUrlQuery({ detailSupplierId: null, [DETAIL_TAB_PARAM]: null });
     setDraft(null);
     setEditing(false);
     setSaving(false);
@@ -385,7 +387,7 @@ export function SuppliersTable({
           setCreateOpen(false);
           setCreatedSupplier(created);
           // SuppliersView pushes the new supplier's profile.
-          updateModalUrlQuery({ tab: "suppliers", detailSupplierId: created.id, detailCustomerId: null }, "push");
+          updateModalUrlQuery({ tab: "suppliers", [DETAIL_TAB_PARAM]: null, detailSupplierId: created.id, detailCustomerId: null }, "push");
           router.refresh();
         }}
       />

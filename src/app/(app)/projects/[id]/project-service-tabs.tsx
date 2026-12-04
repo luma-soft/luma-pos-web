@@ -1,14 +1,16 @@
 "use client";
 
-import { Children, createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useUrlTab } from "@/lib/use-url-tab";
 
 type TabContextValue = { active: string; setActive: (id: string) => void };
 const TabContext = createContext<TabContextValue | null>(null);
 
 export function ProjectServiceTabs({ children, initialActive }: { children: ReactNode; initialActive?: string }) {
   const items = useMemo(() => Children.toArray(children).filter((child): child is React.ReactElement<ProjectServiceTabProps> => Boolean(child && typeof child === "object" && "props" in child)), [children]);
-  const [active, setActive] = useState(initialActive ?? items[0]?.props.id ?? "");
+  const ids = useMemo(() => items.map((item) => item.props.id), [items]);
+  const [active, setActive] = useUrlTab<string>("tab", ids, initialActive ?? ids[0] ?? "");
 
   return (
     <TabContext.Provider value={{ active, setActive }}>

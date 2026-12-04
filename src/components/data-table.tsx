@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, Columns3, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
+import { DETAIL_TAB_PARAM } from "@/lib/use-url-tab";
 import { DATA_TABLE_FILL_ATTRIBUTE, dataTableFillHeight } from "@/lib/data-table-fill";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 
@@ -397,16 +398,17 @@ export function DataTableShell<T>({
     if (!nextId) {
       // Close immediately, including server-provided default detail content.
       setDismissedInitialId(initialExpandedId ?? null);
-      updateModalUrlQuery({ [expandedParam]: null });
+      updateModalUrlQuery({ [expandedParam]: null, [DETAIL_TAB_PARAM]: null });
       return;
     }
     if (clientSideDetailNavigation) {
       // Existing row data (or a client-side detail fetch) does not require RSC navigation.
-      updateModalUrlQuery({ [expandedParam]: nextId });
+      updateModalUrlQuery({ [expandedParam]: nextId, [DETAIL_TAB_PARAM]: null });
       return;
     }
     const sp = new URLSearchParams(params.toString());
     sp.set(expandedParam, nextId);
+    sp.delete(DETAIL_TAB_PARAM);
     // Some panels fetch their detail on the server (e.g. returns); keep that load.
     router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
   }

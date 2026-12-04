@@ -1,5 +1,7 @@
 "use client";
 
+import { useUrlTab } from "@/lib/use-url-tab";
+import { updateModalUrlQuery } from "@/lib/modal-url-query";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
@@ -76,6 +78,8 @@ import {
 import { applyDirectTaxPreset, DIRECT_TAX_PRESETS, DIRECT_TAX_REDUCTION_PERCENT } from "@/lib/tax/direct-tax";
 import { VIETQR_BANKS, type VietQrBank } from "@/lib/payments/vietqr-banks";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+
+const PAYMENT_SETTINGS_TABS = ["methods", "accounts", "notifications"] as const;
 
 const DEVICES = [
   { ico: "🖨️", name: "XPrinter XP-N260L", labelKey: "thermalPrinter", status: "connected", detail: "USB · COM3" },
@@ -324,6 +328,7 @@ export function SettingsClient({
     setActive(id);
     setMobileSectionSelected(true);
     localStorage.setItem("lp-settings-active", id);
+    updateModalUrlQuery({ tab: id, paymentTab: null });
   };
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -1731,7 +1736,7 @@ function PaymentsSection({
   accountsError?: string;
 }) {
   const [pm, setPm] = useState(prefs);
-  const [tab, setTab] = useState<"methods" | "accounts" | "notifications">("methods");
+  const [tab, setTab] = useUrlTab("paymentTab", PAYMENT_SETTINGS_TABS, "methods");
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
