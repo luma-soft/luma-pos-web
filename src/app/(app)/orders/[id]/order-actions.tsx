@@ -48,22 +48,59 @@ export function CreateInvoiceFromDraftButton({ orderId }: { orderId: string }) {
   );
 }
 
-export function OrderActions({ orderId }: { orderId: string }) {
+export function OrderActions({ orderId, hasCustomer = false, amountPaid = 0, settlement = null }: {
+  orderId: string;
+  hasCustomer?: boolean;
+  amountPaid?: number;
+  /** From getOrder: what the cashbook holds for this invoice, and the rest of what was paid. */
+  settlement?: { refundable: number; keptAsCredit: number } | null;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const dialog = useConfirmDialog();
   const [busy, setBusy] = useState(false);
 
+  /** KiotViet-style: refund the money or keep it as customer credit. */
+  async function askSettlement(): Promise<"refund" | "credit" | null> {
+    const refundable = settlement?.refundable ?? 0;
+    const kept = settlement?.keptAsCredit ?? 0;
+    const common = { confirmLabel: t("orders.detail.cancel"), variant: "destructive" as const };
+    if (hasCustomer && amountPaid > 0) {
+      const value = await dialog.choose({
+        ...common,
+        description: t("orders.detail.cancelConfirm"),
+        choices: [
+          {
+            value: "refund",
+            label: t("orders.detail.cancelRefund"),
+            description: kept > 0
+              ? t("orders.detail.cancelRefundPartialHint", { refund: formatCurrency(refundable), kept: formatCurrency(kept) })
+              : t("orders.detail.cancelRefundHint", { refund: formatCurrency(refundable) }),
+          },
+          {
+            value: "credit",
+            label: t("orders.detail.cancelKeepCredit"),
+            description: t("orders.detail.cancelKeepCreditHint", { amount: formatCurrency(amountPaid) }),
+          },
+        ],
+      });
+      return value === "credit" ? "credit" : value === "refund" ? "refund" : null;
+    }
+    const ok = await dialog.confirm({
+      ...common,
+      description: refundable > 0
+        ? `${t("orders.detail.cancelConfirm")}\n${t("orders.detail.cancelRefundHint", { refund: formatCurrency(refundable) })}`
+        : t("orders.detail.cancelConfirm"),
+    });
+    return ok ? "refund" : null;
+  }
+
   async function onCancel() {
     if (busy) return;
-    const ok = await dialog.confirm({
-      description: t("orders.detail.cancelConfirm"),
-      confirmLabel: t("orders.detail.cancel"),
-      variant: "destructive",
-    });
-    if (!ok) return;
+    const choice = await askSettlement();
+    if (!choice) return;
     setBusy(true);
-    const res = await cancelOrder(orderId);
+    const res = await cancelOrder(orderId, choice);
     setBusy(false);
     if (res.ok) router.refresh();
     else await dialog.alert({ description: t(res.error as never), variant: "destructive" });

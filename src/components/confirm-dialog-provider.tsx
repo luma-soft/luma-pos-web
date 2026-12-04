@@ -17,13 +17,18 @@ type DialogOptions = {
   variant?: ConfirmVariant;
 };
 
+export type DialogChoice = { value: string; label: string; description?: string };
+
 type DialogState = DialogOptions & {
   mode: "confirm" | "alert";
+  choices?: DialogChoice[];
 };
 
 type ConfirmDialogContextValue = {
   confirm: (options: DialogOptions | string) => Promise<boolean>;
   alert: (options: Omit<DialogOptions, "cancelLabel"> | string) => Promise<void>;
+  /** Confirm with one of several options; resolves to its value, or null when dismissed. */
+  choose: (options: DialogOptions & { choices: DialogChoice[]; defaultChoice?: string }) => Promise<string | null>;
 };
 
 const ConfirmDialogContext = createContext<ConfirmDialogContextValue | null>(null);
@@ -36,6 +41,12 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const [state, setState] = useState<DialogState | null>(null);
   const resolveRef = useRef<((confirmed: boolean) => void) | null>(null);
+  const [choice, setChoice] = useState<string | null>(null);
+  const choiceRef = useRef<string | null>(null);
+  const selectChoice = useCallback((value: string | null) => {
+    choiceRef.current = value;
+    setChoice(value);
+  }, []);
 
   const close = useCallback((confirmed: boolean) => {
     resolveRef.current?.(confirmed);
@@ -43,7 +54,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
     setState(null);
   }, []);
 
-  const open = useCallback((mode: DialogState["mode"], options: DialogOptions) => {
+  const open = useCallback((mode: DialogState["mode"], options: DialogOptions & { choices?: DialogChoice[] }) => {
     resolveRef.current?.(false);
 
     return new Promise<boolean>((resolve) => {
@@ -64,6 +75,15 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
     [open],
   );
 
+  const choose = useCallback<ConfirmDialogContextValue["choose"]>(
+    async ({ defaultChoice, ...options }) => {
+      selectChoice(defaultChoice ?? options.choices[0]?.value ?? null);
+      const confirmed = await open("confirm", options);
+      return confirmed ? choiceRef.current : null;
+    },
+    [open, selectChoice],
+  );
+
   const dialogRef = useRef<HTMLDivElement>(null);
   useModalLayer({ open: state !== null, onEscape: () => close(false), elementRef: dialogRef });
 
@@ -73,7 +93,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const Icon = destructive || warning ? AlertTriangle : Info;
 
   return (
-    <ConfirmDialogContext.Provider value={{ confirm, alert }}>
+    <ConfirmDialogContext.Provider value={{ confirm, alert, choose }}>
       {children}
       {state && (
         <div
@@ -107,6 +127,42 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                 <p id="app-confirm-desc" className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {state.description}
                 </p>
+                {state.choices && (
+                  <div role="radiogroup" aria-labelledby="app-confirm-title" className="mt-3 space-y-2">
+                    {state.choices.map((option) => {
+                      const selected = option.value === choice;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => selectChoice(option.value)}
+                          className={cn(
+                            "flex min-h-11 w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition",
+                            selected ? "border-primary-600 bg-primary-50 dark:bg-primary-950/40" : "border-border hover:bg-surface-2",
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border-2",
+                              selected ? "border-primary-600" : "border-slate-300 dark:border-slate-600",
+                            )}
+                          >
+                            {selected && <span className="h-1.5 w-1.5 rounded-full bg-primary-600" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{option.label}</span>
+                            {option.description && (
+                              <span className="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{option.description}</span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               <button
                 type="button"

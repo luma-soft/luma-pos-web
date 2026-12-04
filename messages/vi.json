@@ -4171,12 +4171,18 @@
       "viewSource": "Xem hóa đơn gốc",
       "viewReplacement": "Xem hóa đơn thay thế",
       "cancel": "Hủy đơn",
-      "cancelConfirm": "Hủy đơn này? Kho sẽ được hoàn lại và công nợ được điều chỉnh."
+      "cancelConfirm": "Hủy đơn này? Kho sẽ được hoàn lại và công nợ được điều chỉnh.",
+      "cancelRefund": "Hoàn tiền cho khách",
+      "cancelRefundHint": "Hủy các phiếu thu của đơn, chi trả lại khách {refund}.",
+      "cancelRefundPartialHint": "Chi trả lại khách {refund}. {kept} thu qua phiếu thu nợ được giữ làm tiền khách gửi.",
+      "cancelKeepCredit": "Giữ làm tiền khách gửi",
+      "cancelKeepCreditHint": "Giữ lại {amount} khách đã trả, trừ vào công nợ của khách."
     },
     "errors": {
       "nothingToPay": "Đơn này không còn gì để thu.",
       "amountExceedsRemaining": "Số tiền vượt quá phần còn phải thu. Hãy tải lại đơn.",
       "alreadyCancelled": "Đơn đã hủy trước đó.",
+      "hasReturns": "Đơn đã có phiếu trả hàng. Hãy hủy phiếu trả hàng trước khi hủy đơn.",
       "sourceNotFound": "Không tìm thấy hóa đơn gốc.",
       "sourceNotCopyable": "Hóa đơn này không thể sao chép.",
       "notConvertible": "Phiếu này không thể tạo đơn hàng."

@@ -99,7 +99,7 @@ export async function OrderDetailPanel({
 
   const secondaryActions = (
     <OrderDetailActionGroup label={t("common.actions")}>
-      {isQuote && !cancelled ? <QuoteDeleteButton quoteId={order.id} /> : !cancelled && <OrderActions orderId={order.id} />}
+      {isQuote && !cancelled ? <QuoteDeleteButton quoteId={order.id} /> : !cancelled && <OrderActions orderId={order.id} hasCustomer={Boolean(order.customerId)} amountPaid={Number(order.amountPaid)} settlement={order.cancelSettlement} />}
       {!isQuote && canSendZalo && <SendOrderZaloButton orderId={order.id} />}
     </OrderDetailActionGroup>
   );

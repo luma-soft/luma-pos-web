@@ -4171,12 +4171,18 @@
       "viewSource": "View original",
       "viewReplacement": "View replacement",
       "cancel": "Cancel order",
-      "cancelConfirm": "Cancel this order? Stock will be restored and debt adjusted."
+      "cancelConfirm": "Cancel this order? Stock will be restored and debt adjusted.",
+      "cancelRefund": "Refund the customer",
+      "cancelRefundHint": "Cancel the order's receipts and pay {refund} back to the customer.",
+      "cancelRefundPartialHint": "Pay {refund} back. {kept} collected by debt receipts stays as customer credit.",
+      "cancelKeepCredit": "Keep as customer credit",
+      "cancelKeepCreditHint": "Keep the {amount} paid and deduct it from the customer's debt."
     },
     "errors": {
       "nothingToPay": "Nothing left to collect.",
       "amountExceedsRemaining": "The amount exceeds the order balance. Reload the order.",
       "alreadyCancelled": "Order already cancelled.",
+      "hasReturns": "This order has returns. Cancel the returns before cancelling the order.",
       "sourceNotFound": "Original invoice not found.",
       "sourceNotCopyable": "This invoice cannot be copied.",
       "notConvertible": "This document cannot be converted into an order."
