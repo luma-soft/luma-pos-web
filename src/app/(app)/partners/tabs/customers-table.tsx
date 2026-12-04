@@ -1,5 +1,6 @@
 "use client";
 
+import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobileBottomSearchBar } from "@/components/mobile-bottom-bar";
 import { MobilePushedScreen } from "@/components/mobile-pushed-screen";
@@ -235,7 +236,7 @@ function CustomerRows({
   const [walkInSelected, setWalkInSelected] = useState(false);
   const selectedCustomerId = searchParams.get("detailCustomerId")
     ?? (walkInSelected ? WALK_IN_ROW_ID : null);
-  const [detailTab, setDetailTab] = useState<CustomerExpandTab>("info");
+  const [detailTab, setDetailTab] = useUrlTab<CustomerExpandTab>(DETAIL_TAB_PARAM, CUSTOMER_EXPAND_TABS, "info");
   const selectedCustomer =
     loadedRows.find((customer) => customer.id === selectedCustomerId) ??
     (initialDetailCustomer?.id === selectedCustomerId
@@ -259,7 +260,7 @@ function CustomerRows({
     const back = detailReturnAction(searchParams.get(RETURN_TO_PARAM));
     if (back.kind === "back") router.back();
     else if (back.kind === "replace") router.replace(back.href, { scroll: false });
-    else updateModalUrlQuery({ detailCustomerId: null });
+    else updateModalUrlQuery({ detailCustomerId: null, [DETAIL_TAB_PARAM]: null });
   }
   function openCustomer(customer: CustomerRow) {
     if (customer.id === WALK_IN_ROW_ID) {
@@ -267,9 +268,9 @@ function CustomerRows({
       return;
     }
     setWalkInSelected(false);
-    setDetailTab("info");
     updateModalUrlQuery({
       tab: "customers",
+      [DETAIL_TAB_PARAM]: null,
       detailCustomerId: customer.id,
       detailSupplierId: null,
     }, "push");
@@ -838,7 +839,7 @@ function useSalesPaymentMethodLabel() {
 function salesPaymentAmounts(row: CustomerRow["salesHistory"][number]) {
   const total = Number(row.total);
   const paid = Number(row.amountPaid);
-  const remaining = row.kind === "order" && row.status !== "cancelled" ? Math.max(total - paid, 0) : 0;
+  const remaining = row.kind === "order" && row.status !== "cancelled" ? Math.max(total - paid - Number(row.debtDeductRefund ?? 0), 0) : 0;
   return { total, paid, remaining };
 }
 

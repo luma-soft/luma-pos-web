@@ -54,7 +54,7 @@ export default async function PrintBatchPage({ searchParams }: Props) {
   const invoicePages = orders.map((order) => {
     const total = Number(order.total);
     const paid = Number(order.amountPaid);
-    const remaining = Math.max(0, total - paid);
+    const remaining = Number(order.outstanding);
     const paymentQr = buildPrintPaymentQr({
       enabled: template.options.showPaymentQr,
       alwaysShow: template.options.alwaysShowPaymentQr,

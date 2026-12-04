@@ -39,7 +39,7 @@ export default async function PrintOrderPage({ params, searchParams }: Props) {
 
   const total = Number(order.total);
   const paid = Number(order.amountPaid);
-  const remaining = Math.max(0, total - paid);
+  const remaining = Number(order.outstanding);
 
   const totals = [
     { label: t("pos.subtotal"), value: Number(order.subtotal), kind: "subtotal" as const },

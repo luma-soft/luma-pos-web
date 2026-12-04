@@ -452,13 +452,13 @@ export function OrdersTable({
       align: "right",
       width: "150px",
       cellClassName: (order) => {
-        const remaining = Number(order.total) - Number(order.amountPaid);
+        const remaining = Number(order.total) - Number(order.amountPaid) - Number(order.debtDeductRefund ?? 0);
         return remaining > 0 && order.status !== "cancelled" && order.status !== "merged"
           ? "font-semibold text-er"
           : "text-slate-400";
       },
       render: (order) => {
-        const remaining = Number(order.total) - Number(order.amountPaid);
+        const remaining = Number(order.total) - Number(order.amountPaid) - Number(order.debtDeductRefund ?? 0);
         return remaining > 0 && order.status !== "cancelled" && order.status !== "merged"
           ? formatCurrency(remaining)
           : "—";

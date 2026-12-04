@@ -689,7 +689,7 @@ function RelatedOrders({ orders, t }: Pick<ProjectOverviewDetailsProps, "orders"
     <>
       <div data-mobile-record="order" className="space-y-3 p-3 lg:hidden">
         {orders.map((order) => {
-          const remaining = Number(order.total) - Number(order.amountPaid);
+          const remaining = Number(order.total) - Number(order.amountPaid) - Number(order.debtDeductRefund ?? 0);
           return (
             <MobileRecordCard
               key={order.id}
@@ -725,7 +725,7 @@ function RelatedOrders({ orders, t }: Pick<ProjectOverviewDetailsProps, "orders"
           </thead>
           <tbody className="divide-y divide-border-soft">
             {orders.map((order) => {
-              const remaining = Number(order.total) - Number(order.amountPaid);
+              const remaining = Number(order.total) - Number(order.amountPaid) - Number(order.debtDeductRefund ?? 0);
               return (
                 <tr key={order.id}>
                   <td className="px-4 py-3"><OrderDetailLink orderId={order.id} className="font-semibold text-primary-600 hover:underline">{order.code}</OrderDetailLink></td>

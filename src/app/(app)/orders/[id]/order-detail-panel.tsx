@@ -41,7 +41,8 @@ export async function OrderDetailPanel({
   const store = await getStoreSettings(context.storeId);
   const total = Number(order.total);
   const paid = Number(order.amountPaid);
-  const remaining = Math.max(0, total - paid);
+  // Returns deducted from the customer's debt lower what is still owed.
+  const remaining = Number(order.outstanding);
   const taxAmount = Number(order.tax);
   const subtotalAfterDiscount = Math.max(0, Number(order.subtotal) - Number(order.discount));
   const taxableBase = Math.max(0, subtotalAfterDiscount - (store.prefs.tax.priceIncludesTax ? taxAmount : 0));
