@@ -1,5 +1,6 @@
 "use client";
 
+import { actionErrorKey } from "@/lib/action-error";
 import { DocumentTimeField, documentTimePayload } from "@/components/document-time-field";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
@@ -213,8 +214,8 @@ export function StocktakeForm({
       } else {
         setError(t(res.error as never));
       }
-    } catch {
-      if (!savedSuccessfully) setError(t("common.error"));
+    } catch (caught) {
+      if (!savedSuccessfully) setError(t(actionErrorKey(caught)));
     } finally {
       if (!savedSuccessfully) submitInFlightRef.current = false;
       setBusy(null);
