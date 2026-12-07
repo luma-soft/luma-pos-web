@@ -13,6 +13,7 @@ export function ProductRecordLink({
   className,
   linkClassName,
   newTab = false,
+  unitName,
   children,
 }: {
   productId: string | null | undefined;
@@ -22,6 +23,8 @@ export function ProductRecordLink({
   /** Link-only styling (accent color, hover, pressed state). */
   linkClassName?: string;
   newTab?: boolean;
+  /** Opens the detail projected to this unit (e.g. the unit sold on the line). */
+  unitName?: string | null;
   children: ReactNode;
 }) {
   if (!productId || deleted) {
@@ -29,7 +32,7 @@ export function ProductRecordLink({
   }
   return (
     <Link
-      href={Routes.productDetail(productId)}
+      href={unitName ? `${Routes.productDetail(productId)}?unit=${encodeURIComponent(unitName)}` : Routes.productDetail(productId)}
       className={cn(className, linkClassName)}
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >

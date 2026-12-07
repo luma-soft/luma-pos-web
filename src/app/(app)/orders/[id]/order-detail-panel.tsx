@@ -222,7 +222,7 @@ export async function OrderDetailPanel({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] leading-5 [&_a]:!min-h-0 [&_a]:!text-ios-label">
-                      <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} />
+                      <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} unitName={item.unitName} />
                     </div>
                     <div className="mt-1 text-[13px] text-ios-label-secondary">{formatNumber(Number(item.quantity))} {item.unitName} · {formatCurrency(pricing.unitPrice)}</div>
                     {pricing.discount > 0 && (
@@ -357,7 +357,7 @@ export async function OrderDetailPanel({
                 <div key={item.id} className="p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 font-medium">
-                      <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} />
+                      <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} unitName={item.unitName} />
                       {item.priceBookName && <div className="mt-1 text-xs font-normal text-slate-500">{item.priceBookName}</div>}
                       {item.note && <div className="mt-1 max-w-[420px] whitespace-pre-wrap break-words text-xs font-normal italic text-slate-500">{t("orders.lineNote", { note: item.note })}</div>}
                       {(order.returnedByItem[item.id] ?? 0) > 0 && (
@@ -397,7 +397,7 @@ export async function OrderDetailPanel({
                     return (
                     <tr key={item.id}>
                       <td className="px-3 py-3 font-medium">
-                        <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} />
+                        <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} unitName={item.unitName} />
                         {item.priceBookName && <div className="mt-1 text-xs font-normal text-slate-500">{item.priceBookName}</div>}
                         {item.note && <div className="mt-1 max-w-[420px] whitespace-pre-wrap break-words text-xs font-normal italic text-slate-500">{t("orders.lineNote", { note: item.note })}</div>}
                         {(order.returnedByItem[item.id] ?? 0) > 0 && (

@@ -1045,6 +1045,35 @@ export function ProductDetailView({
   const effectiveActive = product.isVariantParent
     ? product.children.some((child) => child.isActive)
     : product.isActive;
+  // Opened from a document line (?unit=Cây): show prices/stock in that unit; switchable.
+  const unitOptions = buildProductUnitOptions(product.baseUnit, product.unitDefinitions);
+  const requestedUnit = params.get("unit");
+  const [unitName, setUnitName] = useState(() =>
+    requestedUnit && unitOptions.some((option) => option.value === requestedUnit) ? requestedUnit : product.baseUnit,
+  );
+  const activeUnitName = unitOptions.some((option) => option.value === unitName) ? unitName : product.baseUnit;
+  const projectedUnit = unitProjection(product, activeUnitName);
+  const displayProduct: ProductRow = activeUnitName === product.baseUnit ? product : {
+    ...product,
+    baseUnit: projectedUnit.unitName,
+    costPrice: String(projectedUnit.costPrice),
+    retailPrice: String(projectedUnit.retailPrice),
+    totalStock: String(projectedUnit.totalStock),
+    reservedStock: String(projectedUnit.reservedStock),
+    minLevel: String(projectedUnit.minLevel),
+  } as ProductRow;
+  const unitPicker = (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="text-slate-500">{t("products.list.colUnits")}:</span>
+      <ProductUnitSelector
+        productName={product.name}
+        baseUnit={product.baseUnit}
+        units={product.unitDefinitions}
+        value={activeUnitName}
+        onChange={setUnitName}
+      />
+    </div>
+  );
 
   if (cameraMaterials) {
     return (
@@ -1103,7 +1132,8 @@ export function ProductDetailView({
       <div className={cn("pt-3 sm:pt-4 max-lg:pt-0", surface === "modal" && "min-h-0 flex-1 overflow-y-auto")}>
         {/* Phones: compact summary and variant chips scroll with the tab content, like iOS. */}
         <div className="lg:hidden">
-          <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={product} /></div>
+          <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={displayProduct} /></div>
+          <div className="bg-surface px-ios-inset pb-3">{unitPicker}</div>
           {group && <div className="bg-surface px-ios-inset pb-3.5">
             <p id={group.count <= VARIANT_CHIP_LIMIT ? undefined : `${variantPickerId}-hint`} className="mb-2 text-[12px] text-ios-label-secondary">{t("mobile.products.chooseVariantHint")}</p>
             {variantPicker}
@@ -1114,7 +1144,8 @@ export function ProductDetailView({
         {tab === "info" && (
           <ProductInfoPanel
             key={product.id}
-            product={product}
+            product={displayProduct}
+            unitPicker={<div className="max-lg:hidden">{unitPicker}</div>}
             imageUrls={product.imageUrls ?? []}
             specs={specs}
             effectiveActive={effectiveActive}
@@ -1145,11 +1176,13 @@ function ProductInfoPanel({
   imageUrls,
   specs,
   effectiveActive,
+  unitPicker,
 }: {
   product: ProductRow;
   imageUrls: string[];
   specs: Array<readonly [string, string]>;
   effectiveActive: boolean;
+  unitPicker?: ReactNode;
 }) {
   const t = useTranslations();
   const [activeImage, setActiveImage] = useState(0);
@@ -1252,6 +1285,7 @@ function ProductInfoPanel({
                 tone={effectiveActive ? "ok" : "muted"}
               />
             </div>
+            <div className="mt-3">{unitPicker}</div>
           </div>
         </div>
 
