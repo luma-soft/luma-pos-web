@@ -205,7 +205,7 @@ export function buildProductUnitColumns({
   return [
     {
       key: "units",
-      width: "86px",
+      width: "112px",
       label: labels.units,
       defaultVisible: true,
       render: (product) => grouped && product.variantGroup ? (
@@ -415,7 +415,14 @@ export function ProductsTable({
     beginPendingPush(t("mobile.products.title"), () => {
       if (window.location.pathname.startsWith("/products/")) router.back();
     });
-    router.push(Routes.productDetail(product.id), { scroll: false });
+    router.push(productDetailHref(product), { scroll: false });
+  }
+
+  function productDetailHref(product: ProductRow) {
+    const unitName = selectedUnits[product.id];
+    return unitName && unitName !== product.baseUnit
+      ? `${Routes.productDetail(product.id)}?unit=${encodeURIComponent(unitName)}`
+      : Routes.productDetail(product.id);
   }
 
   const columns: DataTableColumn<ProductRow>[] = [
@@ -550,8 +557,8 @@ export function ProductsTable({
               const child: ProductRow = { ...member, variantGroup: undefined };
               return <tr key={`${product.id}:${child.id}`} className={cn("border-t border-border-soft bg-surface hover:bg-surface-2 [&>td:first-child]:border-l [&>td:first-child]:border-primary-600 [&>td:last-child]:border-r [&>td:last-child]:border-primary-600", selectedIds.has(child.id) && "bg-primary-50 dark:bg-primary-950/40")}>
                 {visibleColumns.map((column) => <td key={column.key} className={cn("px-3 py-3 align-middle", column.align === "right" && "text-right tabular-nums", column.align === "center" && "text-center", typeof column.cellClassName === "function" ? column.cellClassName(child) : column.cellClassName)}>
-                  {column.key === "sku" ? <Link href={Routes.productDetail(child.id)} scroll={false} onClick={stopRowToggle} className="flex min-h-14 items-center gap-2.5 text-sm font-medium hover:text-primary-600"><ProductThumbnail product={child} /><span className="min-w-0 break-words">{child.sku}</span></Link>
-                    : column.key === "product" ? <Link href={Routes.productDetail(child.id)} scroll={false} onClick={stopRowToggle} className="block whitespace-normal font-medium hover:text-primary-600">
+                  {column.key === "sku" ? <Link href={productDetailHref(child)} scroll={false} onClick={stopRowToggle} className="flex min-h-14 items-center gap-2.5 text-sm font-medium hover:text-primary-600"><ProductThumbnail product={child} /><span className="min-w-0 break-words">{child.sku}</span></Link>
+                    : column.key === "product" ? <Link href={productDetailHref(child)} scroll={false} onClick={stopRowToggle} className="block whitespace-normal font-medium hover:text-primary-600">
                       <span className="block break-words">{productDisplayName(child, " - ")}</span>
                       <span className="mt-1 block"><ProductKindBadge kind={child.productKind} /></span>
                     </Link>
