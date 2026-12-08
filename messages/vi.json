@@ -4852,7 +4852,9 @@
         "customers": "Khách hàng",
         "newCustomers": "Khách mới",
         "returning": "Quay lại",
-        "costHint": "Giá vốn lưu tại thời điểm bán."
+        "costHint": "Giá vốn lưu tại thời điểm bán.",
+        "salesPart": "Bán {value}",
+        "returnsPart": "Trả {value}"
       },
       "trend": {
         "day": "Doanh thu & lãi gộp theo ngày",
@@ -4898,8 +4900,11 @@
           "momo": "MoMo",
           "zalopay": "ZaloPay",
           "credit": "Ghi nợ",
-          "exchange_credit": "Cấn trừ đổi hàng"
-        }
+          "exchange_credit": "Cấn trừ đổi hàng",
+          "debt_deduct": "Trừ công nợ"
+        },
+        "breakdown": "Thu {collected} · Hoàn {refunded}",
+        "netNote": "Đã trừ tiền hoàn trả trong kỳ (tính theo ngày trả)."
       },
       "staff": {
         "title": "Doanh số theo nhân viên",

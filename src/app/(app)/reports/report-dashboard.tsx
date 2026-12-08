@@ -36,12 +36,17 @@ const COLORS = {
 export function OverviewReport({ data }: { data: ReportsData }) {
   const f = useReportFormat();
   const { t } = f;
+  const { summary } = data;
+  // Sales minus returns, shown only when the period has returns.
+  const breakdown = (sales: number, returned: number) => summary.returnCount > 0
+    ? [t("kpi.salesPart", { value: f.money(sales) }), t("kpi.returnsPart", { value: f.money(-returned) })]
+    : undefined;
   return (
     <div className="space-y-4">
       <KpiGrid>
-        <KpiCard label={t("kpi.grossProfit")} value={f.money(data.summary.grossProfit)} delta={data.comparison.grossProfit} featured hint={t("kpi.costHint")} />
-        <KpiCard label={t("kpi.netRevenue")} value={f.money(data.summary.revenue)} delta={data.comparison.revenue} />
-        <KpiCard label={t("kpi.cost")} value={f.money(data.summary.costOfGoods)} delta={data.comparison.costOfGoods} hint={t("kpi.costHint")} />
+        <KpiCard label={t("kpi.grossProfit")} value={f.money(summary.grossProfit)} delta={data.comparison.grossProfit} featured hint={t("kpi.costHint")} breakdown={breakdown(summary.salesProfit, summary.returnedProfit)} />
+        <KpiCard label={t("kpi.netRevenue")} value={f.money(summary.revenue)} delta={data.comparison.revenue} breakdown={breakdown(summary.grossRevenue, summary.refundTotal)} />
+        <KpiCard label={t("kpi.cost")} value={f.money(summary.costOfGoods)} delta={data.comparison.costOfGoods} hint={t("kpi.costHint")} breakdown={breakdown(summary.salesCost, summary.returnedCost)} />
         <KpiCard label={t("kpi.margin")} value={f.percent(data.summary.grossMargin)} delta={data.comparison.grossMargin} point />
         <KpiCard label={t("kpi.refunds")} value={f.money(data.summary.refundTotal)} delta={data.comparison.refundTotal} inverse hint={t("kpi.refundsHint")} />
       </KpiGrid>
@@ -244,6 +249,7 @@ function PaymentMethodCard({ data }: { data: ReportsData }) {
   const { t } = f;
   const rows = data.byPaymentMethod;
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const hasRefunds = rows.some((row) => row.refunded > 0);
   return (
     <ReportSurface title={t("payment.title")}>
       {rows.length === 0 ? <EmptyNote text={t("payment.empty")} /> : (
@@ -254,8 +260,13 @@ function PaymentMethodCard({ data }: { data: ReportsData }) {
               <li key={row.method}>
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><Banknote className="h-4 w-4 text-primary-600" aria-hidden="true" />{t(`payment.methods.${row.method}`)}</span>
-                  <span className="font-black tabular-nums">{f.money(row.amount)}</span>
+                  <span className={cn("font-black tabular-nums", row.net < 0 && "text-red-600")}>{f.money(row.net)}</span>
                 </div>
+                {row.refunded > 0 && (
+                  <div data-payment-breakdown className="mt-0.5 text-right text-[11px] font-semibold tabular-nums text-slate-500">
+                    {t("payment.breakdown", { collected: f.money(row.amount), refunded: f.money(-row.refunded) })}
+                  </div>
+                )}
                 <div className="mt-1 flex items-center gap-3">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-primary-600" style={{ width: `${share}%` }} /></div>
                   <span className="w-28 text-right text-[11px] text-slate-500">{f.percent(share)} · {t("payment.transactions", { count: row.count })}</span>
@@ -265,6 +276,7 @@ function PaymentMethodCard({ data }: { data: ReportsData }) {
           })}
         </ul>
       )}
+      {hasRefunds && <p className="mt-3 text-[11px] text-slate-400">{t("payment.netNote")}</p>}
     </ReportSurface>
   );
 }
@@ -394,12 +406,17 @@ function CardLabel({ label, hint }: { label: string; hint?: string }) {
   );
 }
 
-function KpiCard({ label, value, suffix, delta, featured, wideMobile, thirdMobile, point, inverse, hint }: { label: string; value: string; suffix?: string; delta: number | null; featured?: boolean; wideMobile?: boolean; thirdMobile?: boolean; point?: boolean; inverse?: boolean; hint?: string }) {
+function KpiCard({ label, value, suffix, delta, featured, wideMobile, thirdMobile, point, inverse, hint, breakdown }: { label: string; value: string; suffix?: string; delta: number | null; featured?: boolean; wideMobile?: boolean; thirdMobile?: boolean; point?: boolean; inverse?: boolean; hint?: string; breakdown?: string[] }) {
   // Phones: NativeReportMetricCard — equal tiles, secondary label, accent value.
   return (
     <div className={cardClassName({ featured, wideMobile, thirdMobile })}>
       <CardLabel label={label} hint={hint} />
       <FitText className={cn("mt-2 block truncate font-black tabular-nums tracking-tight max-lg:font-bold max-lg:text-ios-accent", featured ? "text-3xl text-primary-700 max-lg:text-[24px]" : "text-[clamp(1.3rem,2vw,1.8rem)] max-lg:text-[24px]", thirdMobile && "text-lg lg:text-[clamp(1.3rem,2vw,1.8rem)]")} minScale={0.6}>{value}<span className="text-base">{suffix}</span></FitText>
+      {breakdown && (
+        <div data-breakdown className="mt-1.5 grid text-[11px] font-semibold tabular-nums leading-4 text-slate-500">
+          {breakdown.map((part) => <span key={part} className="truncate" title={part}>{part}</span>)}
+        </div>
+      )}
       <Delta value={delta} point={point} inverse={inverse} />
     </div>
   );

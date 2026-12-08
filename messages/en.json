@@ -4852,7 +4852,9 @@
         "customers": "Customers",
         "newCustomers": "New",
         "returning": "Returning",
-        "costHint": "Cost is saved at the time of sale."
+        "costHint": "Cost is saved at the time of sale.",
+        "salesPart": "Sales {value}",
+        "returnsPart": "Returns {value}"
       },
       "trend": {
         "day": "Revenue & gross profit by day",
@@ -4898,8 +4900,11 @@
           "momo": "MoMo",
           "zalopay": "ZaloPay",
           "credit": "On credit",
-          "exchange_credit": "Exchange credit"
-        }
+          "exchange_credit": "Exchange credit",
+          "debt_deduct": "Debt deduction"
+        },
+        "breakdown": "Collected {collected} · Refunded {refunded}",
+        "netNote": "Net of refunds issued in the period (by return date)."
       },
       "staff": {
         "title": "Sales by staff",
