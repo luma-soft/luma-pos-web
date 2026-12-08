@@ -31,23 +31,33 @@ export function PosPrintPreviewScreen({
   useHideMobileTabBar();
   const viewportRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [fit, setFit] = useState<{ scale: number; width: number; height: number } | null>(null);
   const layerSurfaceRef = useRef<HTMLDivElement>(null);
   useModalLayer({ onEscape: onClose, elementRef: layerSurfaceRef });
 
-  // A4/A5/K80 documents are sized in mm; shrink them to the phone width.
+  // A4/A5/K80 documents are sized in px/mm; shrink them to the phone width.
+  // transform (not CSS zoom): iOS Safari applies zoom inconsistently, leaving
+  // padding and text at full size so the table overflows the page.
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     const doc = documentRef.current;
     if (!viewport || !doc) return;
-    const fit = () => {
-      const natural = doc.scrollWidth;
-      const available = viewport.clientWidth - 24;
-      setScale(natural > 0 ? Math.min(1, available / natural) : 1);
+    const measure = () => {
+      const width = doc.offsetWidth;
+      const height = doc.offsetHeight;
+      const style = window.getComputedStyle(viewport);
+      const available = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const scale = width > 0 ? Math.min(1, available / width) : 1;
+      setFit((current) =>
+        current && current.scale === scale && current.width === width && current.height === height
+          ? current
+          : { scale, width, height },
+      );
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(viewport);
+    observer.observe(doc);
     return () => observer.disconnect();
   }, []);
 
@@ -85,8 +95,17 @@ export function PosPrintPreviewScreen({
         </div>
       </header>
       <div ref={viewportRef} className="flex-1 overflow-auto overscroll-contain px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2">
-        <div className="mx-auto w-fit bg-white shadow-md" style={{ zoom: scale }}>
-          <div ref={documentRef} className="w-fit">{children}</div>
+        <div
+          className="mx-auto overflow-hidden bg-white shadow-md"
+          style={fit ? { width: fit.width * fit.scale, height: fit.height * fit.scale } : { visibility: "hidden" }}
+        >
+          <div
+            ref={documentRef}
+            className="w-max origin-top-left"
+            style={fit ? { transform: `scale(${fit.scale})` } : undefined}
+          >
+            {children}
+          </div>
         </div>
       </div>
     </div>,

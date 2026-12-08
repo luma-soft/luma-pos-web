@@ -33,6 +33,9 @@ export function OrderDetailDialog({
     const dialog = dialogRef.current;
     if (!isOpen || !dialog) {
       enteredRef.current = false;
+      // The URL left this order without closing it (e.g. a product link):
+      // release the underlay, or the list stays slid aside under nothing.
+      popUnderlay(ownerRef.current);
       return;
     }
     if (enteredRef.current) return;

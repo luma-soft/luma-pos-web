@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { positionFloatingMenu } from "@/lib/floating-menu-position";
 import { keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
+import { useKeyboardFrame } from "@/components/use-keyboard-inset";
 
 export interface ComboOption {
   value: string;
@@ -84,6 +85,7 @@ export function SearchableSelect({
   const selected = options.find((o) => o.value === value);
   const searchable = showSearch ?? options.length > 8;
   const remoteSearch = Boolean(onSearchChange);
+  const keyboard = useKeyboardFrame();
 
   useLayoutEffect(() => {
     onSearchChangeRef.current = onSearchChange;
@@ -208,10 +210,16 @@ export function SearchableSelect({
   const menuSurface = (
     <div
       ref={menuRef}
-      style={isDesktop ? (menuStyle ?? { position: "fixed", left: 0, top: 0, visibility: "hidden" }) : undefined}
+      style={isDesktop
+        ? (menuStyle ?? { position: "fixed", left: 0, top: 0, visibility: "hidden" })
+        // Phone sheet keeps a fixed height (not sized by the result count) and
+        // rides on the software keyboard so a short result list never hides under it.
+        : keyboard.inset > 0
+          ? { bottom: keyboard.inset, height: `min(80dvh, 640px, ${Math.max(0, keyboard.visibleHeight - 16)}px)`, paddingBottom: 0 }
+          : undefined}
       className={isDesktop
         ? "z-[1000] min-w-0 rounded-xl border border-border bg-surface shadow-e2 overflow-hidden flex flex-col"
-        : "fixed inset-x-0 bottom-0 z-[1000] max-h-[min(80dvh,640px)] rounded-t-2xl bg-surface border border-border shadow-e2 overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)] animate-[slideUp_180ms_ease]"}
+        : "fixed inset-x-0 bottom-0 z-[1000] h-[min(80dvh,640px)] rounded-t-2xl bg-surface border border-border shadow-e2 overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)] animate-[slideUp_180ms_ease]"}
     >
       {/* mobile header: tay nắm + tiêu đề + đóng */}
       <div className="lg:hidden">
@@ -241,7 +249,7 @@ export function SearchableSelect({
       <div
         ref={listRef}
         {...keyboardManagedListProps}
-        className="min-h-0 flex-1 overflow-auto py-1 max-h-[60dvh] lg:max-h-64"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain py-1 lg:max-h-64"
         onKeyDown={onKeyDown}
         aria-busy={loading}
         onScroll={(event) => {
