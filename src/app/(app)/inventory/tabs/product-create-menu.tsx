@@ -75,6 +75,12 @@ export function ProductCreateMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const phone = usePhoneLayout();
   const kindSheet = nativeMobile && phone;
+  // One kind and nothing else to offer: the button creates it directly.
+  const directItem = items.length === 1 && additionalActions.length === 0 ? items[0] : null;
+  const runItem = (item: ProductCreateMenuItem) => {
+    if (onSelect) onSelect(item.kind);
+    else if (item.href) router.push(item.href, { scroll: false });
+  };
 
   useEffect(() => {
     if (!open || kindSheet) return;
@@ -102,11 +108,15 @@ export function ProductCreateMenu({
       <Button
         ref={triggerRef}
         type="button"
-        onClick={() => { if (!open) onOpen?.(); setOpen((value) => !value); }}
+        onClick={() => {
+          if (directItem) { onOpen?.(); runItem(directItem); return; }
+          if (!open) onOpen?.();
+          setOpen((value) => !value);
+        }}
         title={label}
         aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        aria-haspopup={directItem ? undefined : "menu"}
+        aria-expanded={directItem ? undefined : open}
         aria-controls={open ? "product-create-menu" : undefined}
         className={cn(
           "rounded-lg shadow-e2 active:scale-[0.98] lg:shadow-[0_1px_2px_rgba(0,0,0,0.06)]",

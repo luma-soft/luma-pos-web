@@ -733,9 +733,8 @@ export function PurchaseForm({
                 showLabel={false}
                 onSelect={openProductCreator}
                 items={[
+                  // Only stock-managed products are received; services and combos are never purchased.
                   { kind: "product", label: t("products.kind.labels.product"), hint: t("products.kind.hints.product") },
-                  { kind: "service", label: t("products.kind.labels.service"), hint: t("products.kind.hints.service") },
-                  { kind: "combo", label: t("products.kind.labels.combo"), hint: t("products.kind.hints.combo") },
                 ]}
               />}
               {mode === "create" && (
