@@ -624,6 +624,7 @@ export function PrintSettingsForm({ templates, storeDefaults }: { templates: Pri
           ref={layerSurfaceRef}
           role={isPreviewFullscreen ? "dialog" : undefined}
           aria-modal={isPreviewFullscreen ? true : undefined}
+          data-scroll-lock={isPreviewFullscreen ? "" : undefined}
           aria-label={isPreviewFullscreen ? t("printSettings.preview") : undefined}
           className={cn(
             "min-w-0",

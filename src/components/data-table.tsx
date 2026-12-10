@@ -932,6 +932,7 @@ export function RowPreviewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        data-scroll-lock
         className={cn(
           "flex w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-card",
           size === "md" && "max-h-[calc(100dvh-env(safe-area-inset-top))] sm:max-h-[92dvh] sm:max-w-lg",

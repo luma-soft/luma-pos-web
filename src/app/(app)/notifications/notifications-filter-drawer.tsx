@@ -129,6 +129,7 @@ export function NotificationsFilterDrawer({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        data-scroll-lock
         aria-labelledby="notifications-filter-title"
         className="ml-auto flex h-full w-full max-w-[460px] flex-col bg-surface shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}

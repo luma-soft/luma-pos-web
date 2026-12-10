@@ -160,6 +160,7 @@ export function ProductModalFrame({
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
+          data-scroll-lock
           aria-labelledby={labelledBy}
           tabIndex={-1}
           className={cn(

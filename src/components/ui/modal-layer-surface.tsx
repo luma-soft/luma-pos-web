@@ -26,5 +26,5 @@ export function ModalLayerSurface({
     lockScroll,
     elementRef: surfaceRef,
   });
-  return <Tag ref={surfaceRef as never} {...props} />;
+  return <Tag ref={surfaceRef as never} data-scroll-lock={lockScroll ? "" : undefined} {...props} />;
 }

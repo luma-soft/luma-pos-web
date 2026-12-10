@@ -90,6 +90,7 @@ export function InventoryDrawer({
       <aside ref={layerSurfaceRef}
         role="dialog"
         aria-modal="true"
+        data-scroll-lock
         aria-label={ariaLabel}
         className="ml-auto flex h-full w-full max-w-[1040px] flex-col bg-surface shadow-2xl transition-[transform] duration-300 ease-out motion-reduce:transition-none"
         style={{ transform: isVisible ? "translateX(0)" : "translateX(100%)" }}

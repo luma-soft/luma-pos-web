@@ -31,7 +31,7 @@ export function ProjectDetailDialog({
     else router.back();
   }, [closeHref, router]);
 
-  useModalLayer({ onEscape: close, elementRef: dialogRef });
+  useModalLayer({ onEscape: close, lockScroll: true, elementRef: dialogRef });
 
   return (
     <div
@@ -43,6 +43,7 @@ export function ProjectDetailDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="project-detail-title"
+        data-scroll-lock
         className="flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface shadow-2xl sm:h-[min(92dvh,920px)] sm:rounded-2xl max-lg:h-dvh max-lg:rounded-none max-lg:bg-canvas max-lg:shadow-none"
         onMouseDown={(event) => event.stopPropagation()}
       >

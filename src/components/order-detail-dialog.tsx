@@ -75,7 +75,7 @@ export function OrderDetailDialog({
     window.setTimeout(removeFromUrl, 300);
   }, [removeFromUrl]);
 
-  useModalLayer({ open: isOpen, onEscape: close, elementRef: dialogRef });
+  useModalLayer({ open: isOpen, onEscape: close, lockScroll: true, elementRef: dialogRef });
 
   // The server-rendered parallel route can remain mounted after a shallow URL update.
   if (!isOpen) return null;
@@ -90,6 +90,7 @@ export function OrderDetailDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="order-detail-title"
+        data-scroll-lock
         className="flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface shadow-2xl max-lg:bg-canvas sm:h-[min(92dvh,920px)] sm:rounded-2xl"
         onMouseDown={(event) => event.stopPropagation()}
       >

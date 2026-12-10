@@ -276,6 +276,14 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Scroll lock that holds from the server-rendered HTML: a modal opened from the
+   URL (e.g. the purchase detail after saving) must not paint with the page
+   scrollbar and then widen when the JS lock runs after hydration. The JS lock
+   in lib/modal-layer stays for counting nested layers. */
+body:has([data-scroll-lock]) {
+  overflow: hidden;
+}
+
 /* Keyboard focus stays visible for non-form controls. Form controls communicate
    focus with their own border, avoiding the duplicate outer outline. */
 :where(a, button, summary):focus-visible {
