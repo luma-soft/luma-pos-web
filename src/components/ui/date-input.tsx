@@ -12,6 +12,11 @@ type DateInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> 
   type: "date" | "datetime-local";
   /** Leaves room for a caller-rendered action (e.g. clear) beside the calendar icon. */
   wideTrailingInset?: boolean;
+  /** Renders only an icon button (no text field) that opens the calendar; for inline quick edits. */
+  triggerOnly?: boolean;
+  triggerIcon?: React.ReactNode;
+  triggerLabel?: string;
+  triggerClassName?: string;
 };
 
 /** Popup style before the first measurement: fixed and hidden, so it never adds page height. */
@@ -35,7 +40,7 @@ export function isDateInputValueValid(value: string, type: DateInputProps["type"
 
 /** Shared calendar and local date/time entry; never opens an OS date picker. */
 export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
-  ({ type, wideTrailingInset = false, value, defaultValue, name, className, min, max, disabled, readOnly, required, onInvalid, onChange, onKeyDown, onClick, placeholder, ...props }, forwardedRef) => {
+  ({ type, wideTrailingInset = false, triggerOnly = false, triggerIcon, triggerLabel, triggerClassName, value, defaultValue, name, className, min, max, disabled, readOnly, required, onInvalid, onChange, onKeyDown, onClick, placeholder, ...props }, forwardedRef) => {
     const locale = useLocale();
     const vi = locale.startsWith("vi");
     // Phones open the calendar as a full-screen sheet (iOS parity).
@@ -175,8 +180,28 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
       ? "grid aspect-square min-h-11 w-full place-items-center rounded-full text-[17px] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-30"
       : "grid min-h-8 min-w-8 place-items-center rounded-lg text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-30";
 
+    const trigger = (
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={triggerOnly ? triggerLabel ?? chooseLabel : chooseLabel}
+        title={triggerOnly ? triggerLabel ?? chooseLabel : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? popupId : undefined}
+        disabled={disabled || readOnly}
+        onClick={openCalendar}
+        className={triggerOnly
+          ? cn("inline-grid place-items-center rounded-md text-slate-400 hover:bg-surface-2 hover:text-primary-600 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50", triggerClassName)
+          : "absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-slate-500 hover:text-primary-600 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50"}
+      >
+        {triggerOnly ? triggerIcon ?? <CalendarDays className="size-4" /> : <CalendarDays className="size-4" />}
+      </button>
+    );
+
     return (
-      <div ref={rootRef} className="relative min-w-0">
+      <div ref={rootRef} className={triggerOnly ? "relative inline-flex shrink-0" : "relative min-w-0"}>
+        {triggerOnly ? trigger : <>
         <input
           {...props}
           ref={inputRef}
@@ -194,9 +219,8 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           }}
         />
         <input ref={validationRef} type="text" name={name} value={committedValue} onChange={() => {}} required={required && !readOnly} disabled={disabled} form={props.form} tabIndex={-1} aria-hidden="true" className="pointer-events-none absolute size-px opacity-0" onInvalid={(event) => { onInvalid?.(event); event.preventDefault(); openCalendar(); }} />
-        <button ref={triggerRef} type="button" aria-label={chooseLabel} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popupId : undefined} disabled={disabled || readOnly} onClick={openCalendar} className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-slate-500 hover:text-primary-600 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50">
-          <CalendarDays className="size-4" />
-        </button>
+        {trigger}
+        </>}
         {open && !disabled && !readOnly && createPortal(
           <div ref={popupRef} id={popupId} role="dialog" aria-label={chooseLabel} style={position} className={cn(
             "flex flex-col overflow-hidden text-slate-900 dark:text-slate-100",
