@@ -26,6 +26,8 @@ import { requireStoreContext } from "@/lib/auth/store-context";
 import { MobileDetailNav } from "@/components/mobile-detail-nav";
 import { mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
 import { Package } from "lucide-react";
+import { MANAGER_ROLES, SALES_ACCESS_ROLES } from "@/lib/auth/roles";
+import { QuickEditDate, QuickEditDateButton, QuickEditNoteButton, QuickEditNoteCard } from "@/components/document-quick-edit";
 
 export async function OrderDetailPanel({
   order,
@@ -60,6 +62,9 @@ export async function OrderDetailPanel({
     && order.payments.length === 0
     && order.returns.length === 0;
   const canCreateInvoiceFromDraft = editableDraft && order.items.length > 0;
+  // Quick edits from the detail modal: date (managers) and user note (sales staff).
+  const canQuickEditDate = !cancelled && (MANAGER_ROLES as readonly string[]).includes(context.role);
+  const canQuickEditNote = !cancelled && (SALES_ACCESS_ROLES as readonly string[]).includes(context.role);
   const sourceKind = isQuote ? "quote" : isBooking ? "booking" : "invoice";
   const shareDocType: ShareablePrintDocType | null = cancelled
     ? null
@@ -183,7 +188,10 @@ export async function OrderDetailPanel({
           <div className="mt-1.5 text-[17px]">
             <PartnerDetailLink kind="customer" partnerId={order.customerId} name={order.customerName ?? t("orders.walkIn")} openInCurrentTab className="!min-h-0 text-ios-accent" />
           </div>
-          <div className="mt-1.5 text-[13px] text-ios-label-secondary">{mobileDocumentTimestamp(order.createdAt, locale)}</div>
+          <div className="mt-1.5 flex items-center gap-1 text-[13px] text-ios-label-secondary">
+            <span>{mobileDocumentTimestamp(order.createdAt, locale)}</span>
+            {canQuickEditDate && <QuickEditDateButton kind="order" id={order.id} value={order.createdAt} className="-my-3" />}
+          </div>
           <div className="mt-3 flex items-center gap-1.5">
             {/* iOS status capsules: full labels, 15pt semibold, tinted. */}
             <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", order.status === "completed" ? "bg-ios-green/12 text-ios-green" : order.status === "cancelled" ? "bg-ios-red/12 text-ios-red" : order.status === "returned" ? "bg-ios-orange/12 text-ios-orange" : "bg-ios-accent/12 text-ios-accent")}>
@@ -301,7 +309,10 @@ export async function OrderDetailPanel({
             </div>
           )}
           <div className="mt-3 border-t border-border pt-3">
-            <h2 className="text-[17px] font-bold">{t("mobile.orderDetail.note")}</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[17px] font-bold">{t("mobile.orderDetail.note")}</h2>
+              {canQuickEditNote && <QuickEditNoteButton kind="order" id={order.id} note={order.note} className="-my-2 -mr-2" />}
+            </div>
             <p className={cn("mt-2 whitespace-pre-wrap text-[15px]", !order.note && "text-ios-label-secondary")}>{order.note || t("mobile.orderDetail.noNote")}</p>
             {order.systemNote && <p className="mt-2 whitespace-pre-wrap text-[13px] text-ios-label-secondary">{order.systemNote}</p>}
           </div>
@@ -336,7 +347,9 @@ export async function OrderDetailPanel({
           </div>
           <div className="mt-3 grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-3">
             <InfoLine label={t("orders.detail.seller")} value={order.sellerName ?? "—"} />
-            <InfoLine label={t("orders.cols.date")} value={formatDate(order.createdAt)} />
+            <InfoLine label={t("orders.cols.date")}>
+              <QuickEditDate kind="order" id={order.id} value={order.createdAt} editable={canQuickEditDate} className="-my-1.5" />
+            </InfoLine>
             <InfoLine label={t("orders.cols.project")} value={order.projectName ?? "—"} />
             <InfoLine label="Bảng giá" value="Bảng giá chung" />
             <InfoLine label={t("customers.cols.phone")} value={order.customerPhone ?? "—"} />
@@ -420,12 +433,7 @@ export async function OrderDetailPanel({
             </div>
           </div>
 
-          <div className="rounded-lg border border-border px-4 py-3 text-sm">
-            <div className="mb-1 font-semibold text-slate-700 dark:text-slate-200">Ghi chú người dùng</div>
-            <div className={order.note ? "whitespace-pre-wrap text-slate-700 dark:text-slate-200" : "text-slate-400"}>
-              {order.note || "Không có ghi chú"}
-            </div>
-          </div>
+          <QuickEditNoteCard kind="order" id={order.id} note={order.note} title="Ghi chú người dùng" editable={canQuickEditNote} />
           {order.systemNote && (
             <div className="rounded-lg border border-border px-4 py-3 text-sm">
               <div className="mb-1 font-semibold text-slate-700 dark:text-slate-200">Thông tin hệ thống</div>

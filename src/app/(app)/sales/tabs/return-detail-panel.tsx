@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
-import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { buttonVariants, modalActionSizeClassName } from "@/components/ui/button-variants";
 import { OrderDetailLink } from "@/components/order-detail-link";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
@@ -8,6 +8,7 @@ import { getPrintTemplatesForDoc } from "@/lib/print/template";
 import { PrintTemplateMenu } from "@/components/print/print-template-menu";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { ReturnActions } from "./return-actions";
+import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-edit";
 import { ReturnMobileScreen } from "./return-mobile-screen";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { ReturnDetailMobileContent, returnLinePricing, type ReturnDetail } from "./return-detail-mobile-content";
@@ -34,7 +35,9 @@ export async function ReturnDetailPanel({ ret, compact = false }: { ret: ReturnD
             )}
           </div>
           <div className="mt-3 grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-3">
-            <InfoLine label={t("orders.cols.date")} value={formatDate(ret.createdAt)} />
+            <InfoLine label={t("orders.cols.date")}>
+              <QuickEditDate kind="return" id={ret.id} value={ret.createdAt} editable={ret.status !== "cancelled"} className="-my-1.5" />
+            </InfoLine>
             <InfoLine label={t("returns.reason")} value={ret.reason ? t(`returns.reasons.${ret.reason}` as never) : "—"} />
             <InfoLine label={t("returns.refundVia")} value={t(`returns.refundMethods.${ret.refundMethod}`)} />
             <InfoLine label={t("returns.cols.createdBy")} value={ret.createdByName ?? "—"} />
@@ -106,8 +109,13 @@ export async function ReturnDetailPanel({ ret, compact = false }: { ret: ReturnD
             </div>
           </div>
 
-          <div className="min-h-[120px] rounded-lg border border-border px-4 py-3 text-sm text-slate-400">
-            {ret.note || t("orders.detail.notePlaceholder")}
+          <div className="min-h-[120px] rounded-lg border border-border px-4 py-3 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <div className={cn("min-w-0 whitespace-pre-wrap break-words", ret.note ? "text-slate-700 dark:text-slate-200" : "text-slate-400")}>
+                {ret.note || t("orders.detail.notePlaceholder")}
+              </div>
+              {ret.status !== "cancelled" && <QuickEditNoteButton kind="return" id={ret.id} note={ret.note} className="-my-1 -mr-2" />}
+            </div>
           </div>
         </div>
 

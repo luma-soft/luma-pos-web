@@ -8261,5 +8261,19 @@
     "failed": "The camera could not be opened on this device.",
     "torchOn": "Turn on flashlight",
     "torchOff": "Turn off flashlight"
+  },
+  "documentQuickEdit": {
+    "editDate": "Edit date",
+    "editNote": "Edit note",
+    "dateTitle": "Edit document time",
+    "noteTitle": "Edit note",
+    "dateLabel": "Time",
+    "noteLabel": "Note",
+    "notePlaceholder": "Enter a note…",
+    "noNote": "No note",
+    "dateHint": "Changes the date on the document and in reports. Stock cards and cash entries keep their real posting time.",
+    "errors": {
+      "cancelled": "This document is cancelled and can't be edited."
+    }
   }
 }

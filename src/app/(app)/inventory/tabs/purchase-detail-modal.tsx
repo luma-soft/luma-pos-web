@@ -17,6 +17,7 @@ import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { DisabledEditTooltip } from "@/components/disabled-edit-tooltip";
 import { PrintTemplateMenu } from "@/components/print/print-template-menu";
+import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-edit";
 import { modalActionSizeClassName } from "@/components/ui/button-variants";
 import { Routes } from "@/lib/routes";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
@@ -228,10 +229,13 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
             </tbody>
           </table>
         </div>
-        {purchase.note && (
+        {(purchase.note || purchase.status !== "cancelled") && (
           <div className="shrink-0 rounded-lg bg-canvas px-3 py-2.5 text-sm">
-            <div className="mb-1 text-xs font-medium text-slate-500">{t("purchases.detail.note")}</div>
-            <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-200">{purchase.note}</p>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="text-xs font-medium text-slate-500">{t("purchases.detail.note")}</div>
+              {purchase.status !== "cancelled" && <QuickEditNoteButton kind="purchase" id={purchase.id} note={purchase.note} className="-my-1.5 -mr-1.5" />}
+            </div>
+            <p className={cn("whitespace-pre-wrap break-words", purchase.note ? "text-slate-700 dark:text-slate-200" : "text-slate-400")}>{purchase.note || t("documentQuickEdit.noNote")}</p>
           </div>
         )}
       </div>
@@ -243,7 +247,9 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
             <PartnerDetailLink kind="supplier" partnerId={purchase.supplierId} name={purchase.supplierName} className="text-right font-medium" />
           </InfoLine>
           {purchase.supplierPhone && <InfoLine label={t("customers.cols.phone")} value={purchase.supplierPhone} />}
-          <InfoLine label={t("orders.cols.date")} value={formatDate(purchase.createdAt)} />
+          <InfoLine label={t("orders.cols.date")}>
+            <QuickEditDate kind="purchase" id={purchase.id} value={purchase.createdAt} editable={purchase.status !== "cancelled"} className="-my-1.5" />
+          </InfoLine>
           {purchase.createdByName && <InfoLine label={t("purchases.detail.receiver")} value={purchase.createdByName} />}
           {purchase.invoiceNumber && <InfoLine label={t("purchases.invoiceNumber")} value={purchase.invoiceNumber} />}
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-edit";
 
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
 
@@ -107,11 +108,19 @@ function ExpandedIssue({ row }: { row: InternalUseRow }) {
         <Info label={catalogText(locale, "inventory.internalUse.table.createdBy")} value={row.createdByName ?? "—"} />
         <Info label={catalogText(locale, "inventory.internalUse.table.reason")} value={internalUseReasonLabel(row.reason, locale)} />
         <Info label={catalogText(locale, "inventory.internalUse.table.recipient")} value={row.department ?? "—"} />
-        <Info label={catalogText(locale, "inventory.internalUse.table.date")} value={formatDate(row.createdAt)} />
+        <Info label={catalogText(locale, "inventory.internalUse.table.date")} value={<QuickEditDate kind="internal_use" id={row.id} value={row.createdAt} className="-my-1.5" />} />
         <Info label={catalogText(locale, "inventory.internalUse.table.status")} value={<StatusBadge status={row.status} />} />
         <Info label={catalogText(locale, "inventory.internalUse.table.totalQuantity")} value={formatNumber(totalQty)} />
         <Info label={catalogText(locale, "inventory.internalUse.table.totalValue")} value={formatCurrency(row.totalCost)} />
-        <Info label={t("internalUse.note")} value={row.note ?? catalogText(locale, "inventory.internalUse.table.noNote")} />
+        <Info
+          label={t("internalUse.note")}
+          value={(
+            <span className="flex items-start gap-1">
+              <span className="min-w-0 whitespace-pre-wrap">{row.note ?? catalogText(locale, "inventory.internalUse.table.noNote")}</span>
+              <QuickEditNoteButton kind="internal_use" id={row.id} note={row.note} className="-my-1.5" />
+            </span>
+          )}
+        />
       </div>
 
       <div className="overflow-hidden rounded-card border border-border">

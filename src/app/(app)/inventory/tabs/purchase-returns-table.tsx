@@ -8,6 +8,7 @@ import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { useState, type ReactNode } from "react";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobilePurchaseReturnDetail, PurchaseReturnMobileRow } from "./purchase-return-mobile";
+import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-edit";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { useTranslations } from "next-intl";
 import { DataTableShell, type DataTableColumn } from "@/components/data-table";
@@ -112,7 +113,16 @@ function ExpandedPurchaseReturn({ row }: { row: PurchaseReturnRow }) {
           <Info label={t("purchaseReturns.debtAmount")} value={formatCurrency(Number(row.debtAmount))} />
           <Info label={t("purchaseReturns.settlementLabel")} value={t(`purchaseReturns.settlement.${row.settlementStatus}` as never)} />
           {row.createdByName && <Info label={t("purchases.detail.receiver")} value={row.createdByName} />}
-          {row.note && <Info label={t("purchases.detail.note")} value={row.note} />}
+          <Info label={t("purchaseReturns.cols.time")} value={<QuickEditDate kind="purchase_return" id={row.id} value={row.createdAt} className="-my-1.5" />} />
+          <Info
+            label={t("purchases.detail.note")}
+            value={(
+              <span className="flex items-start gap-1">
+                <span className={cn("min-w-0 whitespace-pre-wrap", !row.note && "font-normal text-slate-400")}>{row.note || t("documentQuickEdit.noNote")}</span>
+                <QuickEditNoteButton kind="purchase_return" id={row.id} note={row.note} className="-my-1.5" />
+              </span>
+            )}
+          />
         </div>
         <div className="divide-y divide-border-soft overflow-hidden rounded-lg border border-border lg:hidden" data-mobile-audit="inventory-purchase-return-items">
           {row.items.map((item) => {

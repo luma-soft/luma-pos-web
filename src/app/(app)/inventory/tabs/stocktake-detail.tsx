@@ -1,4 +1,5 @@
 "use client";
+import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-edit";
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -42,6 +43,7 @@ export function StocktakeDetail({ stocktakeId, status }: { stocktakeId: string; 
   const [data, setData] = useState<StocktakeDetailData | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "error" | "loaded">("loading");
   const [attempt, setAttempt] = useState(0);
+  const reload = () => setAttempt((value) => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -125,15 +127,20 @@ export function StocktakeDetail({ stocktakeId, status }: { stocktakeId: string; 
         </Meta>
         {SHOW_WAREHOUSE && <Meta label={t("inventory.warehouseLabel")} value={data.warehouseName} />}
         <Meta label={t("internalUse.cols.by")} value={data.byName ?? "—"} />
-        <Meta label={t("orders.cols.date")} value={formatDate(data.createdAt)} />
+        <Meta label={t("orders.cols.date")}>
+          <QuickEditDate kind="stocktake" id={stocktakeId} value={data.createdAt} editable={status !== "cancelled"} onSaved={reload} className="-my-1.5" />
+        </Meta>
         <Meta label={t("stocktakes.cols.balancedAt")} value={data.balancedAt ? formatDate(data.balancedAt) : "—"} />
         <Meta label={t("stocktakes.cols.items")} value={formatNumber(data.items.length)} />
       </section>
 
-      {data.note && (
+      {(data.note || status !== "cancelled") && (
         <section className="rounded-lg border border-border-soft bg-canvas/45 px-4 py-3">
-          <div className="text-xs font-semibold text-slate-500">{t("customers.fields.note")}</div>
-          <p className="mt-1 whitespace-pre-wrap text-sm">{data.note}</p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-slate-500">{t("customers.fields.note")}</div>
+            {status !== "cancelled" && <QuickEditNoteButton kind="stocktake" id={stocktakeId} note={data.note} onSaved={reload} className="-my-1.5 -mr-1.5" />}
+          </div>
+          <p className={cn("mt-1 whitespace-pre-wrap break-words text-sm", !data.note && "text-slate-400")}>{data.note || t("documentQuickEdit.noNote")}</p>
         </section>
       )}
 

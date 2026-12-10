@@ -8261,5 +8261,19 @@
     "failed": "Không mở được camera trên thiết bị này.",
     "torchOn": "Bật đèn pin",
     "torchOff": "Tắt đèn pin"
+  },
+  "documentQuickEdit": {
+    "editDate": "Sửa ngày",
+    "editNote": "Sửa ghi chú",
+    "dateTitle": "Sửa thời gian chứng từ",
+    "noteTitle": "Sửa ghi chú",
+    "dateLabel": "Thời gian",
+    "noteLabel": "Ghi chú",
+    "notePlaceholder": "Nhập ghi chú…",
+    "noNote": "Không có ghi chú",
+    "dateHint": "Đổi ngày trên chứng từ và báo cáo. Thẻ kho và các phiếu thu/chi giữ giờ ghi sổ thực tế.",
+    "errors": {
+      "cancelled": "Chứng từ đã hủy, không thể sửa."
+    }
   }
 }
