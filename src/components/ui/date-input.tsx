@@ -14,6 +14,9 @@ type DateInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> 
   wideTrailingInset?: boolean;
 };
 
+/** Popup style before the first measurement: fixed and hidden, so it never adds page height. */
+const UNPLACED_POPUP: React.CSSProperties = { position: "fixed", top: 0, left: 0, visibility: "hidden" };
+
 function isoDay(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -48,7 +51,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
     }
     const [open, setOpen] = React.useState(false);
     const [month, setMonth] = React.useState(() => new Date());
-    const [position, setPosition] = React.useState<React.CSSProperties>({});
+    const [position, setPosition] = React.useState<React.CSSProperties>(UNPLACED_POPUP);
     const rootRef = React.useRef<HTMLDivElement>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
     const validationRef = React.useRef<HTMLInputElement>(null);
@@ -65,7 +68,9 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
       validationRef.current?.setCustomValidity(readOnly || isDateInputValueValid(committedValue, type, min, max) ? "" : legacyTextByFlag(vi, "84eec5799fdb"));
     }, [committedValue, type, min, max, readOnly, vi]);
 
-    React.useEffect(() => {
+    // Layout effect: the popup is placed before the browser paints it, and
+    // repositionRef is ready for the month/height layout effect below.
+    React.useLayoutEffect(() => {
       if (!open) return;
       const outside = (event: Event) => {
         const target = event.target as Node;
@@ -114,6 +119,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
         document.removeEventListener("focusin", outside);
         window.removeEventListener("resize", reposition);
         window.removeEventListener("scroll", reposition, true);
+        setPosition(UNPLACED_POPUP);
       };
     }, [open, phone]);
 
