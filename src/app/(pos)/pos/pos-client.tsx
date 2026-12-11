@@ -3200,7 +3200,7 @@ export function PosClient({
               <span className={cn(
                 "min-w-[20px] text-center rounded-full px-1.5 text-xs font-bold",
                 isActive ? "bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300" : "bg-slate-200 dark:bg-slate-700"
-              )}>{count}</span>
+              )}>{formatNumber(count)}</span>
             )}
             <div onClick={(event) => event.stopPropagation()}>
               <LumaActionMenu
@@ -3516,8 +3516,12 @@ export function PosClient({
                     value={l.note ?? ""}
                     onChange={(e) => setLineNote(l.key, e.target.value)}
                     onInput={(e) => {
-                      e.currentTarget.style.height = "auto";
-                      e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 64)}px`;
+                      const el = e.currentTarget;
+                      el.style.height = "auto";
+                      // scrollHeight excludes the border; border-box height must include it
+                      // or the field shrinks by 2px on the first keystroke.
+                      const border = el.offsetHeight - el.clientHeight;
+                      el.style.height = `${Math.min(el.scrollHeight + border, 64)}px`;
                     }}
                     placeholder={t("pos.lineNotePlaceholder")}
                     className="block min-h-4 max-h-16 min-w-0 max-w-xl flex-1 resize-none overflow-y-auto rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-left text-xs leading-4 text-slate-400 outline-none [scrollbar-width:none] focus:border-primary-600 focus:bg-primary-50/30 [&::-webkit-scrollbar]:hidden dark:focus:bg-primary-950/20 placeholder:text-slate-300 dark:placeholder:text-slate-600"
