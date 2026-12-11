@@ -126,7 +126,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         <div className="bg-surface rounded-card border border-border">
           <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
             <Text as="h2" weight="bold" text={t("dashboard.lowStockTitle")} />
-            <Link href={`${Routes.Inventory}?low=1`} className="text-xs font-medium text-primary-600 hover:underline">{t("dashboard.viewAll")}</Link>
+            <Link href={`${Routes.Inventory}?tab=stock`} className="text-xs font-medium text-primary-600 hover:underline">{t("dashboard.viewAll")}</Link>
           </div>
           <div className="p-4">
             {data.lowStock.length === 0 ? (
@@ -173,17 +173,19 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
       {/* recent orders + debtors — theo design */}
       <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-4">
-        <div className="bg-surface rounded-card border border-border overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+        {/* xl: the card takes the row height set by the debt column and scrolls inside. */}
+        <div className="xl:relative xl:min-h-[28rem]">
+        <div className="bg-surface rounded-card border border-border overflow-hidden flex flex-col xl:absolute xl:inset-0">
+          <div className="shrink-0 px-5 py-3.5 border-b border-border flex items-center justify-between">
             <Text as="h2" weight="bold" text={t("dashboard.recentOrders")} />
             <Link href={Routes.Orders} className="text-xs font-medium text-primary-600 hover:underline">{t("dashboard.allOrders")}</Link>
           </div>
           {data.recentOrders.length === 0 ? (
             <Text as="p" variant="muted" className="py-10 text-center" text={t("orders.empty")} />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[760px] text-sm">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-canvas">
                 <tr className="bg-canvas text-left text-[11px] uppercase tracking-wide text-slate-400">
                   <th className="px-4 py-2.5 font-bold">{t("orders.cols.code")}</th>
                   <th className="px-4 py-2.5 font-bold">{t("orders.cols.customer")}</th>
@@ -217,6 +219,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             </table>
             </div>
           )}
+        </div>
         </div>
 
         <div className="space-y-4">

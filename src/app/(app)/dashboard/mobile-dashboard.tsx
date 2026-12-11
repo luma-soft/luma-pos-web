@@ -106,7 +106,7 @@ export function MobileDashboardView({ data, range, storeName, subtitle }: {
           />
 
           <section className="rounded-2xl bg-surface p-3.5">
-            <MobileCardHeader title={t("mobile.dashboard.lowStockTitle")} href={`${Routes.Inventory}?low=1`} linkLabel={t("mobile.dashboard.seeAll")} />
+            <MobileCardHeader title={t("mobile.dashboard.lowStockTitle")} href={`${Routes.Inventory}?tab=stock`} linkLabel={t("mobile.dashboard.seeAll")} />
             {data.lowStock.length === 0 ? (
               <p className="flex min-h-14 items-center justify-center text-[15px] text-ios-label-secondary">
                 {data.lowStockCount === 0
