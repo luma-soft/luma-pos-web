@@ -17,6 +17,7 @@ export function catalogItemToPurchaseProduct(
     baseUnit: product.baseUnit,
     costPrice: product.costPrice ?? "0",
     lastPurchasePrice: product.lastPurchasePrice ?? null,
+    retailPrice: product.retailPrice,
     totalStock: String(product.warehouseStock.reduce(
       (total, stock) => total + Number(stock.quantity),
       0,
@@ -26,6 +27,7 @@ export function catalogItemToPurchaseProduct(
       multiplier: unit.multiplier,
       sku: unit.sku ?? null,
       barcode: unit.barcode,
+      priceOverride: unit.priceOverride ?? null,
     })),
   };
 }

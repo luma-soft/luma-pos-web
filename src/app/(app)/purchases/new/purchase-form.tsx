@@ -50,10 +50,11 @@ import { SupplierCreateDialog } from "@/components/partners/supplier-create-dial
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { unitResultScanFields } from "@/lib/scan-match";
 
-type PUnit = { unitName: string; multiplier: number };
+type PUnit = { unitName: string; multiplier: number; priceOverride?: number | null };
 type Line = {
   productId: string; name: string; sku: string;
   baseUnit: string; baseCost: number; units: PUnit[];
+  retailPrice: number; // giá bán đơn vị cơ bản
   unitName: string; multiplier: number; // đơn vị đang chọn
   quantity: number; unitCost: number;   // theo đơn vị đang chọn
   discInput: number; discMode: "vnd" | "pct"; // giảm giá dòng
@@ -194,7 +195,11 @@ function productToLine(
 ): Line {
   // Start from the latest receipt gross price; average cost is only a fallback.
   const baseCost = Number(p.lastPurchasePrice ?? p.costPrice) || 0;
-  const units: PUnit[] = (p.units ?? []).map((u) => ({ unitName: u.unitName, multiplier: Number(u.multiplier) || 1 }));
+  const units: PUnit[] = (p.units ?? []).map((u) => ({
+    unitName: u.unitName,
+    multiplier: Number(u.multiplier) || 1,
+    priceOverride: u.priceOverride == null ? null : Number(u.priceOverride),
+  }));
   const multiplier = Number(seed?.unitMultiplier) > 0 ? Number(seed?.unitMultiplier) : 1;
   const unitName = seed?.unitName || p.baseUnit;
   return {
@@ -204,6 +209,7 @@ function productToLine(
     baseUnit: p.baseUnit,
     baseCost,
     units,
+    retailPrice: Number(p.retailPrice) || 0,
     unitName,
     multiplier,
     quantity: seed?.quantity ?? 1,
@@ -211,6 +217,19 @@ function productToLine(
     discInput: seed?.discountInput ?? seed?.discount ?? 0,
     discMode: seed?.discountMode ?? "vnd",
   };
+}
+
+/** Selling price of the selected unit: its own price, else base retail × multiplier. */
+function purchaseLineSellPrice(line: Line) {
+  const unit = line.unitName === line.baseUnit ? undefined : line.units.find((u) => u.unitName === line.unitName);
+  if (unit?.priceOverride != null) return unit.priceOverride;
+  return Math.round(line.retailPrice * (line.multiplier || 1));
+}
+
+/** KiotViet flags a purchase price above the selling price ("Cao hơn giá bán"). */
+function purchaseCostAboveSellPrice(line: Line) {
+  const sellPrice = purchaseLineSellPrice(line);
+  return sellPrice > 0 && line.unitCost > sellPrice;
 }
 
 function withPurchaseLineUnit(line: Line, unitName: string): Line {
@@ -269,6 +288,14 @@ export function PurchaseForm({
     });
   });
   const [search, setSearch] = useState("");
+  const [costWarningToast, setCostWarningToast] = useState("");
+  const costWarningTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function showCostWarning(line: Line) {
+    if (!purchaseCostAboveSellPrice(line)) return;
+    if (costWarningTimer.current) clearTimeout(costWarningTimer.current);
+    setCostWarningToast(t("purchases.costAboveSellPriceDetail", { price: formatCurrency(purchaseLineSellPrice(line)) }));
+    costWarningTimer.current = setTimeout(() => setCostWarningToast(""), 3000);
+  }
   const [discount, setDiscount] = useState(initialValues?.discount ?? 0);
   const [vatRate, setVatRate] = useState(initialValues?.vatRate ?? 0);
   const [shippingFee, setShippingFee] = useState(initialValues?.shippingFee ?? 0);
@@ -583,6 +610,7 @@ export function PurchaseForm({
   }
 
   const numCls = "no-spinner min-h-11 w-full px-2 py-1.5 text-right text-sm rounded-md border border-slate-200 dark:border-slate-700 bg-surface tabular-nums lg:min-h-0";
+  const costAboveCls = "text-red-600 dark:text-red-400";
   const title = mode === "edit"
     ? t("purchases.editTitle", { code: purchaseCode ?? "" })
     : mode === "copy"
@@ -853,9 +881,16 @@ export function PurchaseForm({
                             className="min-h-11"
                           />
                         </div>
-                        <div className="space-y-1 text-xs font-semibold text-slate-500">
+                        <div className="space-y-1 text-xs font-semibold text-slate-500" onClick={() => showCostWarning(l)}>
                           <span>{t("purchases.cols.unitCost")}</span>
-                          <MoneyInput aria-label={t("purchases.cols.unitCost")} value={l.unitCost} onChange={(value) => patch(l.productId, { unitCost: value ?? 0 })} className={cn(numCls, "h-11")} />
+                          <MoneyInput
+                            aria-label={t("purchases.cols.unitCost")}
+                            aria-invalid={purchaseCostAboveSellPrice(l) || undefined}
+                            aria-description={purchaseCostAboveSellPrice(l) ? t("purchases.costAboveSellPrice") : undefined}
+                            value={l.unitCost}
+                            onChange={(value) => patch(l.productId, { unitCost: value ?? 0 })}
+                            className={cn(numCls, "h-11", purchaseCostAboveSellPrice(l) && costAboveCls)}
+                          />
                         </div>
                         <div className="order-4 col-span-2 space-y-1 text-xs font-semibold text-slate-500">
                           <span>{t("orders.cols.discount")}</span>
@@ -917,7 +952,27 @@ export function PurchaseForm({
                         />
                       </td>
                       <td className="px-2 py-2"><QuantityInput min={0} value={l.quantity} onChange={(quantity) => patch(l.productId, { quantity })} size="sm" className="w-28" /></td>
-                      <td className="px-2 py-2"><MoneyInput value={l.unitCost} onChange={(v) => patch(l.productId, { unitCost: v ?? 0 })} className={numCls} /></td>
+                      <td className="px-2 py-2">
+                        {/* One input in both states so it keeps focus when the warning toggles mid-typing. */}
+                        <div className="group relative">
+                          <MoneyInput
+                            aria-label={t("purchases.cols.unitCost")}
+                            aria-invalid={purchaseCostAboveSellPrice(l) || undefined}
+                            aria-description={purchaseCostAboveSellPrice(l) ? t("purchases.costAboveSellPrice") : undefined}
+                            value={l.unitCost}
+                            onChange={(v) => patch(l.productId, { unitCost: v ?? 0 })}
+                            className={cn(numCls, purchaseCostAboveSellPrice(l) && costAboveCls)}
+                          />
+                          {purchaseCostAboveSellPrice(l) && (
+                            <span
+                              role="tooltip"
+                              className="pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 w-max -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 dark:bg-slate-700"
+                            >
+                              {t("purchases.costAboveSellPrice")} · {formatCurrency(purchaseLineSellPrice(l))}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-2 py-2">
                         <div className="flex items-center gap-1">
                           {l.discMode === "vnd" ? <MoneyInput min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(l.productId, { discInput: discInput ?? 0 })} className={numCls} /> : <NumberInput max={100} decimals={2} thousandSeparator={false} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(l.productId, { discInput: discInput ?? 0 })} className={numCls} />}
@@ -1118,6 +1173,14 @@ export function PurchaseForm({
           onClose={() => setAiQuickOpen(false)}
           onApply={applyAiPreview}
         />
+      )}
+      {costWarningToast && (
+        <div
+          role="status"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-e2 lg:hidden dark:bg-slate-700"
+        >
+          {costWarningToast}
+        </div>
       )}
     </div>
   );

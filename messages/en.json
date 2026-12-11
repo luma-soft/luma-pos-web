@@ -4541,7 +4541,9 @@
         "return": "Purchase return",
         "adjustment": "Debt adjustment"
       }
-    }
+    },
+    "costAboveSellPrice": "Above selling price",
+    "costAboveSellPriceDetail": "Purchase price is above the selling price ({price})"
   },
   "purchaseReturns": {
     "title": "Purchase returns",

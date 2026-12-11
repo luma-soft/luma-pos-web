@@ -4541,7 +4541,9 @@
         "return": "Trả hàng",
         "adjustment": "Điều chỉnh công nợ"
       }
-    }
+    },
+    "costAboveSellPrice": "Cao hơn giá bán",
+    "costAboveSellPriceDetail": "Giá nhập cao hơn giá bán ({price})"
   },
   "purchaseReturns": {
     "title": "Trả hàng nhập",
