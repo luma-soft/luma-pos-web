@@ -751,6 +751,13 @@ export function PosClient({
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   // Phones keep the order note behind the bottom bar's "More" button, as on iOS.
   const [mobileNoteOpen, setMobileNoteOpen] = useState(false);
+  const orderNoteInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!mobileNoteOpen) return;
+    const input = orderNoteInputRef.current;
+    input?.scrollIntoView({ block: "center", behavior: "smooth" });
+    input?.focus({ preventScroll: true });
+  }, [mobileNoteOpen]);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   // Phones edit a cart line on a full-screen editor (iOS POSLineEditor); desktop keeps the popover.
   const [editScreen, setEditScreen] = useState(false);
@@ -3566,14 +3573,28 @@ export function PosClient({
             </div>
           );
         })}
+        {/* Phones: the order note scrolls after the last line instead of covering the list. */}
+        {(mobileNoteOpen || orderNote) && (
+          <div className="px-ios-inset pb-3 pt-2 lg:hidden">
+            <input
+              ref={orderNoteInputRef}
+              type="text"
+              value={orderNote ?? ""}
+              onChange={(e) => setOrderNote(e.target.value)}
+              placeholder={t("pos.orderNotePlaceholder")}
+              aria-label={t("pos.orderNotePlaceholder")}
+              className="min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-base outline-none placeholder:text-slate-400"
+            />
+          </div>
+        )}
       </div>
-      <div className={cn("border-t border-border p-2", !mobileNoteOpen && !orderNote && "max-lg:hidden", "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(var(--mobile-tabbar-space)+78px)] max-lg:z-40 max-lg:bg-surface max-lg:px-4")}>
+      <div className="border-t border-border p-2 max-lg:hidden">
         <input
           type="text"
           value={orderNote ?? ""}
           onChange={(e) => setOrderNote(e.target.value)}
           placeholder={t("pos.orderNotePlaceholder")}
-          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-base outline-none placeholder:text-slate-400 lg:min-h-0 lg:px-2 lg:py-1.5 lg:text-sm"
+          className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none placeholder:text-slate-400"
         />
       </div>
     </div>
@@ -3768,17 +3789,18 @@ export function PosClient({
           )}
           {showSourceInvoiceBanner && sourceInvoice && (
             <div className={cn(
-              "grid gap-2 rounded-xl border p-3",
+              "grid min-w-0 gap-2 rounded-xl border p-3 max-lg:px-3 max-lg:py-2",
               isEditMode
                 ? "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"
                 : "border-sky-200 bg-sky-50/70 dark:border-sky-900 dark:bg-sky-950/20"
             )}>
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-sm">
-                <div className="min-w-0">
+              <div className="flex min-w-0 flex-row items-center justify-between gap-2 text-sm">
+                <div className="min-w-0 flex-1">
                   <Text
                     as="div"
                     weight="bold"
                     size="sm"
+                    className="max-lg:truncate"
                     tx={sourceTitleTx}
                     txOptions={{ code: sourceInvoice.code }}
                   />
@@ -3786,7 +3808,7 @@ export function PosClient({
                     as="div"
                     variant="muted"
                     size="xs"
-                    className="mt-0.5"
+                    className="mt-0.5 max-lg:truncate"
                     tx={sourceDescriptionTx}
                     txOptions={{ dateTime: sourceInvoice.saleTime ?? "—" }}
                   />
@@ -3795,7 +3817,7 @@ export function PosClient({
                   <Link
                     href={sourceInvoice.id ? Routes.salesOrder(sourceInvoice.id, sourceInvoice.kind === "quote" ? "quote" : sourceInvoice.kind === "booking" ? "confirmed" : "completed") : Routes.Sales}
                     target="_blank"
-                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9 px-3 text-xs font-semibold text-slate-600")}
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9 px-3 text-xs font-semibold text-slate-600 max-lg:h-8 max-lg:px-2.5")}
                   >
                     {t("pos.invoiceEdit.viewOriginal")}
                   </Link>
