@@ -6416,7 +6416,9 @@
       "deviceCount": "{count} thiết bị đã được tạo",
       "photoCount": "{count} ảnh thiết bị",
       "addPhotos": "Thêm ảnh sau lắp đặt"
-    }
+    },
+    "choosePhotos": "Ảnh / Chụp",
+    "chooseFiles": "Chọn tệp"
   },
   "projects": {
     "title": "Công trình",

@@ -159,6 +159,8 @@ const PROJECT_MEDIA_ACCEPT = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ].join(",");
+
+const PROJECT_MEDIA_PHOTO_ACCEPT = "image/*";
 const PROJECT_MEDIA_FOCUSABLE = [
   "a[href]",
   "button:not([disabled])",
@@ -949,6 +951,7 @@ function ProjectMediaPanelBody({
   const titleId = `project-media-title-${useId().replaceAll(":", "")}`;
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const uploaderFocusRootRef = useRef<HTMLDivElement>(null);
   const imageFocusRootRef = useRef<HTMLDivElement>(null);
   const [localRequestCoordinator] = useState<ProjectMediaRequestCoordinator>(() => ({
@@ -1444,27 +1447,55 @@ function ProjectMediaPanelBody({
               event.target.value = "";
             }}
           />
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
+          {/* iOS Safari opens only the Files browser when `accept` mixes
+              images with documents, so photos get their own input: an
+              image-only accept list offers Photo Library and Camera. */}
+          <input
+            ref={photoInputRef}
+            type="file"
+            multiple
+            accept={PROJECT_MEDIA_PHOTO_ACCEPT}
+            className="hidden"
+            disabled={uploading}
+            onChange={(event) => {
+              if (event.target.files) addFiles(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <div
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
               if (!uploading) addFiles(event.dataTransfer.files);
             }}
             className={cn(
-              "flex min-h-36 w-full cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary-300 bg-primary-50/40 px-4 py-6 text-center transition-colors hover:border-primary-500 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2",
-              uploading && "cursor-not-allowed opacity-60",
+              "flex min-h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed border-primary-300 bg-primary-50/40 px-4 py-5 text-center",
+              uploading && "opacity-60",
             )}
-            disabled={uploading}
           >
-            <span className="flex items-center gap-2 text-primary-700">
-              <Camera aria-hidden="true" className="h-6 w-6" />
-              <Upload aria-hidden="true" className="h-6 w-6" />
-            </span>
-            <span className="mt-3 text-sm font-semibold text-slate-900">{t("dropTitle")}</span>
+            <span className="text-sm font-semibold text-slate-900">{t("dropTitle")}</span>
             <span className="mt-1 text-xs text-slate-500">{t("dropHint")}</span>
-          </button>
+            <div className="mt-4 grid w-full max-w-sm grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={uploading}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <Camera aria-hidden="true" className="h-4 w-4" />
+                {t("choosePhotos")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={uploading}
+                onClick={() => inputRef.current?.click()}
+              >
+                <Upload aria-hidden="true" className="h-4 w-4" />
+                {t("chooseFiles")}
+              </Button>
+            </div>
+          </div>
           {queue.length > 0 && (
             <div className="space-y-2" aria-label={t("queueLabel")}>
               {queue.map((item) => (

@@ -6416,7 +6416,9 @@
       "deviceCount": "{count, plural, one {# device created} other {# devices created}}",
       "photoCount": "{count, plural, one {# device photo} other {# device photos}}",
       "addPhotos": "Add post-installation photos"
-    }
+    },
+    "choosePhotos": "Photos / Camera",
+    "chooseFiles": "Choose files"
   },
   "projects": {
     "title": "Projects",

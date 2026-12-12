@@ -528,8 +528,8 @@ export function InstalledAssetBatchCreate({
             </div>
           </section>
 
-          <div className="grid gap-5 md:grid-cols-[1.15fr_0.85fr]">
-            <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <div className="min-w-0 space-y-3">
               {source === "catalog" ? (
                 <section aria-labelledby="asset-product-title">
                 <h3 id="asset-product-title" className="mb-2 text-sm font-semibold text-slate-900">2. Tìm & chọn sản phẩm</h3>
