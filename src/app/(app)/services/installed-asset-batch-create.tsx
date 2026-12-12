@@ -2,7 +2,7 @@
 
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
   Check,
@@ -10,8 +10,10 @@ import {
   ChevronUp,
   FolderSearch,
   Info,
+  LoaderCircle,
   PackageSearch,
   Plus,
+  Search,
   SquarePen,
   Trash2,
   X,
@@ -93,13 +95,16 @@ export function InstalledAssetBatchCreate({
   const t = useTranslations();
   const router = useRouter();
   const dialog = useConfirmDialog();
-  const { products, status: catalogStatus } = useProductCatalog();
+  const { products, status: catalogStatus, refresh: refreshCatalog } = useProductCatalog();
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<AssetSource>("catalog");
   const [catalogDrafts, setCatalogDrafts] = useState<AssetDraft[]>([]);
   const [manualDraft, setManualDraft] = useState<AssetDraft>(() => makeManualDraft(serviceType));
   const [query, setQuery] = useState("");
+  const [mobileQuery, setMobileQuery] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(true);
   const [commonExpanded, setCommonExpanded] = useState(true);
+  const pickerRef = useRef<HTMLDivElement>(null);
   const [expandedDraftId, setExpandedDraftId] = useState<string | null>(null);
   const [jobId, setJobId] = useState("");
   const [locationLabel, setLocationLabel] = useState("");
@@ -118,12 +123,26 @@ export function InstalledAssetBatchCreate({
     [catalogDrafts],
   );
   const selectedProductCount = selectedIds.size;
+  const visibleProducts = useMemo(() => {
+    const normalized = normalizeSearch(query);
+    return products.filter((product) => {
+      if (product.productKind !== "product" || product.isVariantParent) return false;
+      if (!normalized) return true;
+      return matchesSearchTokens([
+        product.name,
+        product.sku,
+        product.barcode ?? "",
+        product.brandName ?? "",
+        product.categoryName ?? "",
+        product.model ?? "",
+      ].join(" "), normalized);
+    }).slice(0, 40);
+  }, [products, query]);
   const assetProducts = useMemo(
     () => products.filter((product) => product.productKind === "product" && !product.isVariantParent),
     [products],
   );
-  const browseProducts = assetProducts;
-  function searchProducts(text: string) {
+  function searchAssetProducts(text: string) {
     const normalized = normalizeSearch(text);
     if (!normalized) return assetProducts;
     return assetProducts.filter((product) => matchesSearchTokens([
@@ -138,6 +157,17 @@ export function InstalledAssetBatchCreate({
   const catalogFeedback = installedAssetCatalogFeedback(catalogStatus, products.length);
 
   const canSubmit = drafts.length > 0;
+
+  useEffect(() => {
+    if (!open || !pickerOpen) return;
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, [open, pickerOpen]);
 
   function chooseSource(next: AssetSource) {
     if (busy) return;
@@ -402,6 +432,8 @@ export function InstalledAssetBatchCreate({
     setWarrantyEndsOn("");
     setNote("");
     setQuery("");
+    setMobileQuery("");
+    setPickerOpen(true);
     setCommonExpanded(true);
     setError("");
     setCompletedAssets(null);
@@ -522,55 +554,143 @@ export function InstalledAssetBatchCreate({
               {source === "catalog" ? (
                 <section aria-labelledby="asset-product-title">
                 <h3 id="asset-product-title" className="mb-2 text-sm font-semibold text-slate-900">2. Tìm & chọn sản phẩm</h3>
-                {/* iOS ServiceProjectAssetBatchView opens a full-screen product
-                    picker; phones get the same through the shared picker. */}
-                <ProductSearchPicker
-                  query={query}
-                  onQueryChange={setQuery}
-                  browseItems={browseProducts}
-                  loadItems={searchProducts}
-                  itemKey={(product) => product.id}
-                  onSelect={(product) => void toggleProduct(product)}
-                  isItemSelected={(product) => selectedIds.has(product.id)}
-                  keepOpenOnSelect
-                  placeholder="Tìm sản phẩm theo tên, SKU hoặc model"
-                  emptyMessage="Không tìm thấy sản phẩm phù hợp."
-                  loadingMessage={catalogFeedback.state === "loading" ? catalogFeedback.message : "Đang tìm sản phẩm…"}
-                  unavailableMessage={catalogFeedback.state === "error" ? catalogFeedback.message : "Chưa thể tải danh mục sản phẩm."}
-                  closeLabel="Đóng tìm kiếm sản phẩm"
-                  catalogStatus={catalogFeedback.state === "loading" ? "loading" : catalogFeedback.state === "error" ? "unavailable" : "ready"}
-                  mobileFullScreen={{
-                    title: "Chọn sản phẩm",
-                    subtitle: "Chọn thiết bị đã lắp cho công trình",
-                    backLabel: t("common.back"),
-                    doneLabel: "Xong",
-                    selectedCount: selectedProductCount,
-                  }}
-                  renderItem={(product, { selected }) => (
-                    <ProductSearchResultLayout
-                      selected={selected}
-                      leading={<ProductSearchThumbnail product={product} />}
-                      summary={(
-                        <>
-                          <div className={productSearchNameClass}>{productDisplayName(product)}</div>
-                          <div className={productSearchMetaClass}>
-                            SKU: {product.sku}
-                            {product.brandName ? ` · ${product.brandName}` : ""}
-                            {product.model ? ` · Model: ${product.model}` : ""}
-                          </div>
-                        </>
-                      )}
-                      controls={selected ? (
-                        <span className="grid size-7 place-items-center rounded-full bg-primary-600 text-white max-lg:size-11 max-lg:rounded-[12px] max-lg:bg-ios-accent">
-                          <Check aria-hidden="true" className="h-4 w-4 max-lg:size-[22px]" strokeWidth={3} />
-                        </span>
-                      ) : undefined}
-                    />
+                {/* Phones: iOS ServiceProjectAssetBatchView presents a full-screen
+                    product picker; the shared picker does the same here. Desktop
+                    keeps the inline list below. */}
+                <div className="lg:hidden">
+                  <ProductSearchPicker
+                    query={mobileQuery}
+                    onQueryChange={setMobileQuery}
+                    browseItems={assetProducts}
+                    loadItems={searchAssetProducts}
+                    itemKey={(product) => product.id}
+                    onSelect={(product) => void toggleProduct(product)}
+                    isItemSelected={(product) => selectedIds.has(product.id)}
+                    keepOpenOnSelect
+                    placeholder="Tìm sản phẩm theo tên, SKU hoặc model"
+                    emptyMessage="Không tìm thấy sản phẩm phù hợp."
+                    loadingMessage={catalogFeedback.state === "loading" ? catalogFeedback.message : "Đang tìm sản phẩm…"}
+                    unavailableMessage={catalogFeedback.state === "error" ? catalogFeedback.message : "Chưa thể tải danh mục sản phẩm."}
+                    closeLabel="Đóng tìm kiếm sản phẩm"
+                    catalogStatus={catalogFeedback.state === "loading" ? "loading" : catalogFeedback.state === "error" ? "unavailable" : "ready"}
+                    mobileFullScreen={{
+                      title: "Chọn sản phẩm",
+                      subtitle: "Chọn thiết bị đã lắp cho công trình",
+                      backLabel: t("common.back"),
+                      doneLabel: "Xong",
+                      selectedCount: selectedProductCount,
+                    }}
+                    renderItem={(product, { selected }) => (
+                      <ProductSearchResultLayout
+                        selected={selected}
+                        leading={<ProductSearchThumbnail product={product} />}
+                        summary={(
+                          <>
+                            <div className={productSearchNameClass}>{productDisplayName(product)}</div>
+                            <div className={productSearchMetaClass}>
+                              SKU: {product.sku}
+                              {product.brandName ? ` · ${product.brandName}` : ""}
+                              {product.model ? ` · Model: ${product.model}` : ""}
+                            </div>
+                          </>
+                        )}
+                        controls={selected ? (
+                          <span className="grid size-11 place-items-center rounded-[12px] bg-ios-accent text-white">
+                            <Check aria-hidden="true" className="size-[22px]" strokeWidth={3} />
+                          </span>
+                        ) : undefined}
+                      />
+                    )}
+                  />
+                  {selectedProductCount > 0 && (
+                    <p className="mt-2 text-xs text-slate-600">Đã chọn {selectedProductCount} sản phẩm</p>
                   )}
-                />
-                {selectedProductCount > 0 && (
-                  <p className="mt-2 text-xs text-slate-600">Đã chọn {selectedProductCount} sản phẩm</p>
-                )}
+                </div>
+                <div
+                  ref={pickerRef}
+                  className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm max-lg:hidden"
+                  onKeyDownCapture={(event) => {
+                    if (event.key !== "Escape" || !pickerOpen) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setPickerOpen(false);
+                  }}
+                >
+                  <div className="relative border-b border-border-soft p-3">
+                    <Search aria-hidden="true" className="absolute left-6 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      onFocus={() => setPickerOpen(true)}
+                      onClick={() => setPickerOpen(true)}
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          setPickerOpen(true);
+                          requestAnimationFrame(() => {
+                            pickerRef.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus();
+                          });
+                        }
+                      }}
+                      placeholder="Tìm sản phẩm theo tên, SKU hoặc model"
+                      aria-label="Tìm sản phẩm theo tên, SKU hoặc model"
+                      aria-expanded={pickerOpen}
+                      aria-controls="installed-asset-product-listbox"
+                      className="pl-9"
+                    />
+                  </div>
+                  {pickerOpen && (
+                    <>
+                      <div
+                        id="installed-asset-product-listbox"
+                        role="listbox"
+                        aria-label="Chọn nhiều sản phẩm"
+                        aria-multiselectable="true"
+                        className="max-h-72 divide-y divide-border-soft overflow-y-auto"
+                      >
+                        {catalogFeedback.state === "loading" ? (
+                          <div role="status" className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-slate-500">
+                            <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
+                            {catalogFeedback.message}
+                          </div>
+                        ) : catalogFeedback.state === "error" ? (
+                          <div role="alert" className="flex flex-col items-center gap-3 px-4 py-10 text-center text-sm text-slate-500">
+                            <span>{catalogFeedback.message}</span>
+                            <Button type="button" size="sm" variant="outline" onClick={() => void refreshCatalog()}>
+                              Thử lại
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            {visibleProducts.map((product) => (
+                              <ProductOption
+                                key={product.id}
+                                product={product}
+                                selected={selectedIds.has(product.id)}
+                                onToggle={() => void toggleProduct(product)}
+                              />
+                            ))}
+                            {visibleProducts.length === 0 && (
+                              <div className="px-4 py-10 text-center text-sm text-slate-500">Không tìm thấy sản phẩm phù hợp.</div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-3 border-t border-border-soft bg-surface-2 px-3 py-2">
+                        <span className="text-xs text-slate-600">Đã chọn {selectedProductCount} sản phẩm</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={selectedProductCount === 0}
+                          onClick={() => setPickerOpen(false)}
+                        >
+                          Thêm {selectedProductCount} sản phẩm
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
                 </section>
               ) : (
                 <section aria-labelledby="asset-manual-title">
@@ -771,6 +891,66 @@ function SourceCard({
   );
 }
 
+function ProductOption({
+  product,
+  selected,
+  onToggle,
+}: {
+  product: ProductCatalogItem;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      onClick={onToggle}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onToggle();
+          return;
+        }
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const options = Array.from(
+          event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [],
+        );
+        const currentIndex = options.indexOf(event.currentTarget);
+        const nextIndex = event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? options.length - 1
+            : event.key === "ArrowDown"
+              ? Math.min(options.length - 1, currentIndex + 1)
+              : Math.max(0, currentIndex - 1);
+        options[nextIndex]?.focus();
+      }}
+      className={cn(
+        "flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2",
+        selected && "bg-primary-50/70",
+      )}
+    >
+      <span className={cn(
+        "grid h-5 w-5 shrink-0 place-items-center rounded border",
+        selected ? "border-primary-600 bg-primary-600 text-white" : "border-slate-300 bg-white",
+      )}>
+        {selected && <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={3} />}
+      </span>
+      <CatalogThumb product={product} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-slate-900">{productDisplayName(product)}</span>
+        <span className="mt-0.5 block truncate text-xs text-slate-500">
+          SKU: {product.sku}
+          {product.brandName ? ` · Thương hiệu: ${product.brandName}` : ""}
+          {product.model ? ` · Model: ${product.model}` : ""}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 function DraftCard({
   draft,
   index,
@@ -925,6 +1105,17 @@ function DraftCard({
       )}
     </div>
   );
+}
+
+function CatalogThumb({ product }: { product: ProductCatalogItem }) {
+  const imageUrl = product.imageUrls?.[0];
+  return imageUrl
+    ? <Image src={imageUrl} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-lg border border-border object-contain p-1" unoptimized />
+    : (
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-slate-400">
+        <PackageSearch aria-hidden="true" className="h-5 w-5" />
+      </span>
+    );
 }
 
 function makeCatalogDraft(product: ProductCatalogItem, serviceType?: string | null): AssetDraft {
