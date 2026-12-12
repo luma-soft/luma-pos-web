@@ -54,7 +54,7 @@ const TYPOGRAPHY_KEYS = [
 ] as const;
 
 const OPTION_GROUPS = [
-  { key: "content", options: ["showSeller", "showProject", "showPartyPhone", "showDeliveryAddress", "showInWords", "showSignatures", "showSignatureLeft", "showSignatureMiddle", "showSignatureRight", "showSku"] },
+  { key: "content", options: ["showSeller", "showProject", "showPartyPhone", "showDeliveryAddress", "showInWords", "showOrderNote", "showLineNote", "showSignatures", "showSignatureLeft", "showSignatureMiddle", "showSignatureRight", "showSku"] },
   { key: "pricing", options: ["showDebt", "showCustomerDebtBalance", "showDiscount", "showLineDiscount", "showLineDiscountPercent", "showLineDiscountAmount", "showTax", "autoShowTaxWhenPresent", "showPaymentQr", "alwaysShowPaymentQr"] },
   { key: "batch", options: ["showBatchDebtSummary"] },
 ] as const;

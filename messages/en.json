@@ -5276,6 +5276,8 @@
       "showPaymentQr": "Payment QR and bank info",
       "alwaysShowPaymentQr": "Always show QR after full payment",
       "showInWords": "Amount in words",
+      "showOrderNote": "Document note",
+      "showLineNote": "Note under each product",
       "showSignatures": "Signature area",
       "showSignatureLeft": "Left signature",
       "showSignatureMiddle": "Center signature",

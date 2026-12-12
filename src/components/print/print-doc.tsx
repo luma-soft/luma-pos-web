@@ -1,5 +1,5 @@
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
-import { moneyToWords, printOptionApplies, resolveLineDiscountColumns, resolveSignaturePositions, shouldShowPrintTax, typographyForPaper, type PaperSize, type PrintTemplate } from "@/lib/print/template-shared";
+import { moneyToWords, printNoteVisible, printOptionApplies, resolveLineDiscountColumns, resolveSignaturePositions, shouldShowPrintTax, typographyForPaper, type PaperSize, type PrintTemplate } from "@/lib/print/template-shared";
 import { isPrintRichTextEmpty, sanitizePrintRichText } from "@/lib/print/rich-text";
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
 
@@ -196,7 +196,7 @@ export function PrintDoc(p: PrintDocProps) {
               <td className="border border-slate-400 px-2 py-1.5">
                 <span style={{ fontSize: ty.productName }}>{printLineDisplayName(i)}</span>
                 {t.options.showSku && i.sku && <span className="text-slate-500" style={{ fontSize: ty.productMeta }}> ({i.sku})</span>}
-                {i.note && <div className="whitespace-pre-wrap break-words italic text-slate-600" style={{ fontSize: ty.productMeta }}>{i.note}</div>}
+                {printNoteVisible(t.docType, t.options, "line") && i.note && <div className="whitespace-pre-wrap break-words italic text-slate-600" style={{ fontSize: ty.productMeta }}>{i.note}</div>}
               </td>
               <td className="border border-slate-400 px-2 py-1.5 text-center">{i.unitName}</td>
               <td className="border border-slate-400 px-2 py-1.5 text-center">{formatNumber(i.quantity)}</td>
@@ -253,7 +253,7 @@ export function PrintDoc(p: PrintDocProps) {
         </div>
       )}
 
-      {p.note && <div className="mt-2 break-inside-avoid" style={{ fontSize: ty.inWords }}><b>{p.noteLabel ?? "Ghi chú"}:</b> {p.note}</div>}
+      {printNoteVisible(t.docType, t.options, "order") && p.note && <div className="mt-2 break-inside-avoid" style={{ fontSize: ty.inWords }}><b>{p.noteLabel ?? "Ghi chú"}:</b> {p.note}</div>}
 
       {signatures && signatures.length > 0 && (
         <div className={`flex justify-between text-center break-inside-avoid ${isA4 ? "mt-14" : "mt-8"}`} style={{ fontSize: ty.signatures }}>
@@ -333,7 +333,7 @@ function K80Doc(p: PrintDocProps) {
                 <td colSpan={2} className="pt-1.5 pb-0 align-top">
                   <div className="break-words font-bold leading-snug" style={{ fontSize: ty.productName }}>{printLineDisplayName(i)}</div>
                   {t.options.showSku && i.sku && <div className="mt-0.5 text-slate-600" style={{ fontSize: ty.productMeta }}>{i.sku}</div>}
-                  {i.note && <div className="mt-0.5 whitespace-pre-wrap break-words italic text-slate-700" style={{ fontSize: ty.productMeta }}>{i.note}</div>}
+                  {printNoteVisible(t.docType, t.options, "line") && i.note && <div className="mt-0.5 whitespace-pre-wrap break-words italic text-slate-700" style={{ fontSize: ty.productMeta }}>{i.note}</div>}
                   {(showLineDiscountPercent || showLineDiscountAmount) && Number(i.discount ?? 0) > 0 && (
                     <div className="mt-0.5 text-slate-700" style={{ fontSize: ty.productMeta }}>
                       {p.cols.discount ?? "Giảm giá"}: {[
@@ -375,7 +375,7 @@ function K80Doc(p: PrintDocProps) {
       {t.options.showInWords && (
         <div className="mt-2 italic leading-snug" style={{ fontSize: ty.inWords }}><span className="not-italic font-bold">{p.inWordsLabel}:</span> {moneyToWords(p.grandTotal)}.</div>
       )}
-      {p.note && <div className="mt-2 border-t border-dashed border-slate-400 pt-2" style={{ fontSize: ty.inWords }}><span className="font-bold">{p.noteLabel ?? "Ghi chú"}:</span> {p.note}</div>}
+      {printNoteVisible(t.docType, t.options, "order") && p.note && <div className="mt-2 border-t border-dashed border-slate-400 pt-2" style={{ fontSize: ty.inWords }}><span className="font-bold">{p.noteLabel ?? "Ghi chú"}:</span> {p.note}</div>}
       {printOptionApplies(t.docType, "showPaymentQr") && t.options.showPaymentQr && p.paymentQr && (
         <>
           <div className="mt-3 border-t-2 border-dashed border-black pt-2 text-center" style={{ fontSize: ty.qrInfo ?? ty.paymentInfo }}>
