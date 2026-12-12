@@ -6318,7 +6318,7 @@
     "noProducts": "The selected orders have no products.",
     "confirm": "Merge {count} orders",
     "confirmTitle": "Confirm invoice merge",
-    "confirmMessage": "You're about to merge {count} orders into one new order. Items and payments will move to the new order, and the original orders will be marked as 'Merged'. Stock and customer debt will not change.",
+    "confirmMessage": "You're about to merge {count} orders into one new order. Items and payments will move to the new order, and the original orders will be marked as 'Merged'. Stock and customer debt will not change. The merged order then opens in POS so you can edit it.",
     "hint": "Items and payments move to the merged order; originals become 'Merged' (stock & debt unchanged). Same customer only, no returns.",
     "errNoCustomer": "Walk-in — can't merge",
     "errStatus": "Invalid status",

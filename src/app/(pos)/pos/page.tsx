@@ -35,7 +35,7 @@ function csvUuids(value: string | string[] | undefined) {
   return raw.split(",").map((item) => item.trim()).filter((item) => UUID_RE.test(item));
 }
 
-type BlockedSourceEdit = { id: string; code: string; replacementId: string | null };
+type BlockedSourceEdit = { id: string; code: string; replacementId: string | null; reason?: "hasReturns" };
 
 /**
  * Mirrors the save-time guard in createOrderForUser: an edit opened from a
@@ -62,6 +62,11 @@ async function sourceInvoiceFromParams(
   if (!order) return none;
   if ((mode === "edit" || mode === "draft_edit") && !sourceEditable(mode, order)) {
     return { source: null, blocked: { id: order.id, code: order.code, replacementId: order.replacedByOrderId } };
+  }
+  // Mirrors SOURCE_HAS_RETURNS in createOrderForUser: an invoice with a
+  // completed return cannot be edited in place, so stop before the cart loads.
+  if (mode === "edit" && order.returns.some((row) => row.status === "completed")) {
+    return { source: null, blocked: { id: order.id, code: order.code, replacementId: null, reason: "hasReturns" } };
   }
   const sourceKind = mode === "return"
     ? "return_invoice"
@@ -138,11 +143,13 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
   const context = await requireStoreContext();
   const { source: sourceInvoice, blocked: blockedEdit } = await sourceInvoiceFromParams(context.storeId, params);
   if (blockedEdit) {
+    const t = await getTranslations();
     return (
       <EditBlockedNotice
         code={blockedEdit.code}
         documentHref={Routes.order(blockedEdit.id)}
         replacementHref={blockedEdit.replacementId ? Routes.order(blockedEdit.replacementId) : null}
+        message={blockedEdit.reason === "hasReturns" ? t("orderEdit.errors.hasReturns") : undefined}
       />
     );
   }

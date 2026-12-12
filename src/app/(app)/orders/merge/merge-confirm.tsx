@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, GitMerge } from "lucide-react";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
-import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
 import { mergeOrders } from "@/lib/actions/order-edit";
 
@@ -34,7 +33,17 @@ export function MergeConfirm({ ids, disabled }: { ids: string[]; disabled: boole
     setError("");
     const res = await mergeOrders(ids);
     setBusy(false);
-    if (res.ok) router.push(withListFilters(Routes.salesOrder(res.data.id, "completed")));
+    if (res.ok) {
+      // Open the merged invoice straight in POS edit mode so lines, notes and
+      // prices can be corrected before the customer gets the merged invoice.
+      const sp = new URLSearchParams({
+        sourceMode: "edit",
+        sourceKind: "invoice",
+        sourceOrderId: res.data.id,
+        sourceCode: res.data.code,
+      });
+      router.push(`${Routes.POS}?${sp.toString()}`);
+    }
     else setError(t(res.error as never));
   }
 
