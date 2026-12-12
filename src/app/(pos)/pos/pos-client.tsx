@@ -253,6 +253,9 @@ export type PosSourceInvoice = {
   tax?: number;
   subtotal?: number;
   amountPaid?: number;
+  /** Merge-on-save (mode "edit"): every invoice folded into this cart. */
+  mergeOrderIds?: string[];
+  mergeOrderCodes?: string[];
   priceBookId?: string | null;
   items?: Array<{
     productId: string;
@@ -2728,9 +2731,11 @@ export function PosClient({
       setError(t("pos.invoiceEdit.onlineRequired"));
       return;
     }
-    const orderSource = sourceInvoice?.id && (sourceInvoice.mode === "edit" || sourceInvoice.mode === "draft_edit" || sourceInvoice.mode === "copy")
-      ? { mode: sourceInvoice.mode, orderId: sourceInvoice.id }
-      : undefined;
+    const orderSource = sourceInvoice?.id && sourceInvoice.mode === "edit" && sourceInvoice.mergeOrderIds?.length
+      ? { mode: "merge" as const, orderId: sourceInvoice.id, orderIds: sourceInvoice.mergeOrderIds }
+      : sourceInvoice?.id && (sourceInvoice.mode === "edit" || sourceInvoice.mode === "draft_edit" || sourceInvoice.mode === "copy")
+        ? { mode: sourceInvoice.mode, orderId: sourceInvoice.id }
+        : undefined;
     const payload = {
       mode: submitMode,
       clientId: makeClientId(), // khử trùng khi đồng bộ offline
@@ -3079,21 +3084,28 @@ export function PosClient({
   const isCopyMode = sourceInvoice?.mode === "copy";
   const showSourceInvoiceBanner = Boolean(sourceInvoice && sourceInvoice.mode !== "return");
   const sourceKind = sourceInvoice?.kind ?? "invoice";
-  const sourceTitleTx = isDraftEditMode
+  const isMergeMode = Boolean(sourceInvoice?.mode === "edit" && sourceInvoice.mergeOrderIds?.length);
+  const sourceTitleTx = isMergeMode
+    ? "pos.invoiceEdit.mergingFrom"
+    : isDraftEditMode
     ? "pos.invoiceEdit.editingDraftFrom"
     : sourceKind === "quote"
     ? isEditMode ? "pos.invoiceEdit.editingQuoteFrom" : "pos.invoiceEdit.copyingQuoteFrom"
     : sourceKind === "booking"
       ? isEditMode ? "pos.invoiceEdit.editingBookingFrom" : "pos.invoiceEdit.copyingBookingFrom"
       : isEditMode ? "pos.invoiceEdit.editingFrom" : "pos.invoiceEdit.copyingFrom";
-  const sourceDescriptionTx = isDraftEditMode
+  const sourceDescriptionTx = isMergeMode
+    ? "pos.invoiceEdit.mergeDescription"
+    : isDraftEditMode
     ? "pos.invoiceEdit.editDraftDescription"
     : sourceKind === "quote"
     ? isEditMode ? "pos.invoiceEdit.editQuoteDescription" : "pos.invoiceEdit.copyQuoteDescription"
     : sourceKind === "booking"
       ? isEditMode ? "pos.invoiceEdit.editBookingDescription" : "pos.invoiceEdit.copyBookingDescription"
       : isEditMode ? "pos.invoiceEdit.editDescription" : "pos.invoiceEdit.copyDescription";
-  const sourcePrimaryLabel = isDraftEditMode
+  const sourcePrimaryLabel = isMergeMode
+    ? t("pos.invoiceEdit.saveMerged")
+    : isDraftEditMode
     ? t("pos.invoiceEdit.saveEditedDraft")
     : isEditMode
       ? sourceKind === "quote" ? t("pos.invoiceEdit.saveEditedQuote") : sourceKind === "booking" ? t("pos.invoiceEdit.saveEditedBooking") : t("pos.invoiceEdit.saveEdited")
@@ -3810,16 +3822,18 @@ export function PosClient({
                     size="xs"
                     className="mt-0.5 max-lg:truncate"
                     tx={sourceDescriptionTx}
-                    txOptions={{ dateTime: sourceInvoice.saleTime ?? "—" }}
+                    txOptions={{ dateTime: sourceInvoice.saleTime ?? "—", count: sourceInvoice.mergeOrderIds?.length ?? 0 }}
                   />
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <Link
-                    href={sourceInvoice.id ? Routes.salesOrder(sourceInvoice.id, sourceInvoice.kind === "quote" ? "quote" : sourceInvoice.kind === "booking" ? "confirmed" : "completed") : Routes.Sales}
+                    href={isMergeMode
+                      ? `/orders/merge?${new URLSearchParams((sourceInvoice.mergeOrderIds ?? []).map((id) => ["ids", id])).toString()}`
+                      : sourceInvoice.id ? Routes.salesOrder(sourceInvoice.id, sourceInvoice.kind === "quote" ? "quote" : sourceInvoice.kind === "booking" ? "confirmed" : "completed") : Routes.Sales}
                     target="_blank"
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9 px-3 text-xs font-semibold text-slate-600 max-lg:h-8 max-lg:px-2.5")}
                   >
-                    {t("pos.invoiceEdit.viewOriginal")}
+                    {t(isMergeMode ? "pos.invoiceEdit.viewMergeSources" : "pos.invoiceEdit.viewOriginal")}
                   </Link>
                 </div>
               </div>
@@ -4355,7 +4369,7 @@ export function PosClient({
             </button>
           </div>
           {isEditMode && (
-            <Text as="p" variant="muted" className="text-[11px] text-right" tx={isDraftEditMode ? "pos.invoiceEdit.editDraftFootnote" : "pos.invoiceEdit.editFootnote"} />
+            <Text as="p" variant="muted" className="text-[11px] text-right" tx={isMergeMode ? "pos.invoiceEdit.mergeFootnote" : isDraftEditMode ? "pos.invoiceEdit.editDraftFootnote" : "pos.invoiceEdit.editFootnote"} />
           )}
         </div>
       </PosCartScrollSurface>
@@ -4469,7 +4483,7 @@ export function PosClient({
               onManualConfirm: confirmSepayPaymentManually,
             } : null,
           }}
-          notice={isDraftEditMode ? t("pos.invoiceEdit.draftPaymentHint") : isEditMode ? t("pos.invoiceEdit.editFootnote") : undefined}
+          notice={isDraftEditMode ? t("pos.invoiceEdit.draftPaymentHint") : isMergeMode ? t("pos.invoiceEdit.mergeFootnote") : isEditMode ? t("pos.invoiceEdit.editFootnote") : undefined}
           timeField={saleTimeField}
           extras={(
             <>

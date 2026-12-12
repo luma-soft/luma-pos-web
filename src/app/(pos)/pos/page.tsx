@@ -6,6 +6,8 @@ import { CAMERA_QUOTE_UTILITY_SKUS } from "@/lib/data/camera-quote-constants";
 import { getStoreSettings } from "@/lib/data/settings";
 import { getOrder } from "@/lib/data/orders";
 import { readOrderLinePricing } from "@/lib/orders/line-pricing-snapshot";
+import { mergeEquivalentOrderItems } from "@/lib/orders/merge-order-items";
+import { getIssuedEInvoiceOrderIds } from "@/lib/data/web-pages";
 import { sourceInvoicePriceBookId } from "@/lib/pos/source-invoice-price-book";
 import { getPrintTemplatesForDoc } from "@/lib/print/template";
 import { Routes } from "@/lib/routes";
@@ -35,7 +37,13 @@ function csvUuids(value: string | string[] | undefined) {
   return raw.split(",").map((item) => item.trim()).filter((item) => UUID_RE.test(item));
 }
 
-type BlockedSourceEdit = { id: string; code: string; replacementId: string | null; reason?: "hasReturns" };
+type BlockedSourceEdit = {
+  id: string;
+  code: string;
+  replacementId: string | null;
+  /** i18n key for the specific reason; defaults to the generic stale message. */
+  reason?: string;
+};
 
 /**
  * Mirrors the save-time guard in createOrderForUser: an edit opened from a
@@ -55,6 +63,7 @@ async function sourceInvoiceFromParams(
 ): Promise<{ source: PosSourceInvoice | null; blocked: BlockedSourceEdit | null }> {
   const none = { source: null, blocked: null };
   const mode = one(params.sourceMode);
+  if (mode === "merge") return mergeSourceFromParams(storeId, params);
   const kind = one(params.sourceKind);
   const orderId = one(params.sourceOrderId);
   if ((mode !== "edit" && mode !== "draft_edit" && mode !== "copy" && mode !== "return") || !orderId || !UUID_RE.test(orderId)) return none;
@@ -66,7 +75,7 @@ async function sourceInvoiceFromParams(
   // Mirrors SOURCE_HAS_RETURNS in createOrderForUser: an invoice with a
   // completed return cannot be edited in place, so stop before the cart loads.
   if (mode === "edit" && order.returns.some((row) => row.status === "completed")) {
-    return { source: null, blocked: { id: order.id, code: order.code, replacementId: null, reason: "hasReturns" } };
+    return { source: null, blocked: { id: order.id, code: order.code, replacementId: null, reason: "orderEdit.errors.hasReturns" } };
   }
   const sourceKind = mode === "return"
     ? "return_invoice"
@@ -103,6 +112,72 @@ async function sourceInvoiceFromParams(
         lineDiscount: mode === "return" ? 0 : pricing.lineDiscount,
         lineDiscountMode: mode === "return" ? "vnd" : pricing.lineDiscountMode,
         lineDiscountValue: mode === "return" ? 0 : pricing.lineDiscountValue,
+        priceBookId: item.priceBookId,
+        note: item.note ?? "",
+      };
+    }),
+  }, blocked: null };
+}
+
+/**
+ * Merge-on-save: load the selected completed invoices as one editable cart.
+ * Nothing is written here; saving in POS sends source.mode "merge" and the
+ * server merges (cancel sources, carry payments/debt/stock) in one go.
+ */
+async function mergeSourceFromParams(
+  storeId: string,
+  params: PosSearchParams,
+): Promise<{ source: PosSourceInvoice | null; blocked: BlockedSourceEdit | null }> {
+  const ids = [...new Set(csvUuids(params.mergeOrderIds))].slice(0, 20);
+  if (ids.length < 2) return { source: null, blocked: null };
+  const loaded = await Promise.all(ids.map((id) => getOrder(storeId, id).catch(() => null)));
+  const orders = loaded.filter((order): order is NonNullable<typeof order> => order !== null);
+  const first = orders[0];
+  if (!first) return { source: null, blocked: null };
+  const blocked = (reason?: string) => ({
+    source: null,
+    blocked: { id: first.id, code: orders.map((order) => order.code).join(", "), replacementId: null, reason },
+  });
+  if (orders.length !== ids.length) return blocked();
+  const stale = orders.find((order) => order.replacedByOrderId);
+  if (stale) return { source: null, blocked: { id: stale.id, code: stale.code, replacementId: stale.replacedByOrderId, reason: undefined } };
+  if (orders.some((order) => order.status !== "completed")) return blocked("merge.errors.onlyCompleted");
+  if (!first.customerId || orders.some((order) => order.customerId !== first.customerId)) return blocked("merge.errors.sameCustomer");
+  if (orders.some((order) => order.returns.some((row) => row.status === "completed"))) return blocked("merge.errors.hasReturns");
+  if ((await getIssuedEInvoiceOrderIds(storeId, ids)).length > 0) return blocked("merge.errors.hasEInvoice");
+
+  const merged = mergeEquivalentOrderItems(orders.flatMap((order) => order.items));
+  const sum = (pick: (order: (typeof orders)[number]) => unknown) =>
+    orders.reduce((total, order) => total + Number(pick(order) ?? 0), 0);
+  const projectIds = new Set(orders.map((order) => order.projectId ?? ""));
+  const notes = [...new Set(orders.map((order) => order.note?.trim()).filter((note): note is string => Boolean(note)))];
+  return { source: {
+    mode: "edit",
+    kind: "invoice",
+    id: first.id,
+    code: orders.map((order) => order.code).join(", "),
+    mergeOrderIds: orders.map((order) => order.id),
+    mergeOrderCodes: orders.map((order) => order.code),
+    customerId: first.customerId,
+    projectId: projectIds.size === 1 ? first.projectId ?? "" : "",
+    projectName: projectIds.size === 1 ? first.projectName ?? "" : "",
+    note: notes.join("; "),
+    discount: sum((order) => order.discount),
+    shippingFee: sum((order) => order.shippingFee),
+    tax: sum((order) => order.tax),
+    subtotal: sum((order) => order.subtotal),
+    amountPaid: sum((order) => order.amountPaid),
+    priceBookId: sourceInvoicePriceBookId(orders.flatMap((order) => order.items)),
+    items: merged.map(({ item }) => {
+      const pricing = readOrderLinePricing(item);
+      return {
+        productId: item.productId,
+        unitName: item.unitName,
+        quantity: Number(item.quantity),
+        unitPrice: pricing.unitPrice,
+        lineDiscount: pricing.lineDiscount,
+        lineDiscountMode: pricing.lineDiscountMode,
+        lineDiscountValue: pricing.lineDiscountValue,
         priceBookId: item.priceBookId,
         note: item.note ?? "",
       };
@@ -149,7 +224,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
         code={blockedEdit.code}
         documentHref={Routes.order(blockedEdit.id)}
         replacementHref={blockedEdit.replacementId ? Routes.order(blockedEdit.replacementId) : null}
-        message={blockedEdit.reason === "hasReturns" ? t("orderEdit.errors.hasReturns") : undefined}
+        message={blockedEdit.reason ? t(blockedEdit.reason as never) : undefined}
       />
     );
   }
