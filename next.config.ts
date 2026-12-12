@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
   experimental: {
     // Uploads, exports and AI requests can take longer than the 30 s default.
     proxyTimeout: 10 * 60_000,
+    // src/proxy.ts matches /api/*, so Next buffers request bodies for it and
+    // by default cuts them at 10 MB: larger photo/video uploads reached the
+    // backend truncated and failed. Match the backend's largest media limit
+    // (library video, 512 MB) plus multipart overhead.
+    proxyClientMaxBodySize: "520mb",
     // Client Router Cache: giữ payload RSC của trang động 5 phút → chuyển tab
     // hiện ngay màn cũ như app iOS; AppDataSyncProvider làm mới ngầm màn đã
     // cũ hơn 30s (không hiện skeleton). Server action revalidate vẫn xoá cache.
