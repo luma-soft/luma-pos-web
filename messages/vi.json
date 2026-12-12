@@ -6325,7 +6325,7 @@
     "mergeAndEdit": "Sửa đơn gộp trong POS",
     "confirmTitle": "Xác nhận gộp hóa đơn",
     "confirmMessage": "Bạn sắp gộp {count} đơn thành một đơn mới. Hàng hóa và thanh toán sẽ chuyển sang đơn mới; đơn gốc chuyển sang trạng thái 'Đã gộp'. Tồn kho và công nợ không thay đổi.",
-    "hint": "Hàng hóa và thanh toán chuyển sang đơn gộp; đơn gốc chuyển trạng thái 'Đã gộp' (kho và công nợ không đổi). Chỉ gộp đơn cùng khách, chưa trả hàng.",
+    "hint": "Gộp N đơn: gộp ngay, giữ nguyên hàng và giá (kho, công nợ không đổi). Sửa trong POS: chưa gộp, sửa xong bấm lưu mới gộp; kho và công nợ theo đơn đã sửa. Chỉ gộp đơn cùng khách, chưa trả hàng.",
     "errNoCustomer": "Khách lẻ — không gộp được",
     "errStatus": "Trạng thái không hợp lệ",
     "errors": {

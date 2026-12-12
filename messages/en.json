@@ -6325,7 +6325,7 @@
     "mergeAndEdit": "Edit merged invoice in POS",
     "confirmTitle": "Confirm invoice merge",
     "confirmMessage": "You're about to merge {count} orders into one new order. Items and payments will move to the new order, and the original orders will be marked as 'Merged'. Stock and customer debt will not change.",
-    "hint": "Items and payments move to the merged order; originals become 'Merged' (stock & debt unchanged). Same customer only, no returns.",
+    "hint": "Merge N orders: merges now, items and prices unchanged (stock & debt unchanged). Edit in POS: nothing is merged until you save there; stock & debt follow the edited invoice. Same customer only, no returns.",
     "errNoCustomer": "Walk-in — can't merge",
     "errStatus": "Invalid status",
     "errors": {
