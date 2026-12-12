@@ -2907,6 +2907,7 @@
       "mergeFootnote": "Hủy các hóa đơn gốc + tạo hóa đơn gộp",
       "saveMerged": "Lưu hóa đơn gộp",
       "viewMergeSources": "Xem các đơn gộp",
+      "missingLines": "{count} dòng của hóa đơn gốc không tải được vì sản phẩm không còn trong danh mục — tổng tiền sẽ thấp hơn hóa đơn gốc.",
       "viewOriginal": "Xem hóa đơn gốc",
       "copyFromInvoice": "Sao chép từ hóa đơn này",
       "saveEdited": "Lưu hóa đơn sửa",

@@ -250,6 +250,11 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
   const [data, settings, t, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates] = await Promise.all([
     getPosData(context.storeId, {
       includeProductIds,
+      // Lines already sold on the invoice(s) being edited/merged stay loadable
+      // even if the product was discontinued since (mirrors the checkout rule).
+      retainedProductIds: sourceInvoice && sourceInvoice.mode !== "copy" && sourceInvoice.mode !== "return"
+        ? sourceInvoice.items?.map((item) => item.productId) ?? []
+        : [],
       includeProductSkus: CAMERA_QUOTE_UTILITY_SKUS,
       includeProductCategories: ["Camera giám sát"],
       role: context.role,
@@ -262,6 +267,13 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
     getPrintTemplatesForDoc(context.storeId, "booking"),
     getPrintTemplatesForDoc(context.storeId, "return"),
   ]);
+  // Lines whose product POS cannot load (e.g. deleted) would silently drop
+  // out of the cart and lower the total: tell the cashier instead.
+  const loadedProductIds = new Set(data.products.map((product) => product.id));
+  const missingSourceLines = sourceInvoice?.items?.filter((item) => !loadedProductIds.has(item.productId)).length ?? 0;
+  const sourceInvoiceForPos = sourceInvoice && missingSourceLines > 0
+    ? { ...sourceInvoice, missingLineCount: missingSourceLines }
+    : sourceInvoice;
   const bulkItems = bulkProductIds.flatMap((productId) => {
     const product = data.products.find((candidate) => candidate.id === productId);
     return product?.baseUnit
@@ -311,7 +323,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
           quotePrintTemplates={quotePrintTemplates}
           bookingPrintTemplates={bookingPrintTemplates}
           returnPrintTemplates={returnPrintTemplates}
-          initialSourceInvoice={sourceInvoice}
+          initialSourceInvoice={sourceInvoiceForPos}
           initialContext={initialContext}
           createdProductId={validCreatedProductId}
           posPrefs={settings.prefs.pos}

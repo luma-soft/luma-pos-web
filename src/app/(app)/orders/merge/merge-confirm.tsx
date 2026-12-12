@@ -43,7 +43,8 @@ export function MergeConfirm({ ids, disabled }: { ids: string[]; disabled: boole
   function editInPos() {
     if (disabled || busy || confirming) return;
     const sp = new URLSearchParams({ sourceMode: "merge", mergeOrderIds: ids.join(",") });
-    router.push(`${Routes.POS}?${sp.toString()}`);
+    // Same as "Sửa đơn" on an invoice: POS opens in its own tab.
+    window.open(`${Routes.POS}?${sp.toString()}`, "_blank", "noopener,noreferrer");
   }
 
   const locked = disabled || busy || confirming;

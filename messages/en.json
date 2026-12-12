@@ -2907,6 +2907,7 @@
       "mergeFootnote": "Cancel original invoices + create merged invoice",
       "saveMerged": "Save merged invoice",
       "viewMergeSources": "View merged invoices",
+      "missingLines": "{count} original line(s) could not be loaded because the product is no longer in the catalog — the total will be lower than the original.",
       "viewOriginal": "View original invoice",
       "copyFromInvoice": "Copy from this invoice",
       "saveEdited": "Save edited invoice",

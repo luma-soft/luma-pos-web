@@ -256,6 +256,8 @@ export type PosSourceInvoice = {
   /** Merge-on-save (mode "edit"): every invoice folded into this cart. */
   mergeOrderIds?: string[];
   mergeOrderCodes?: string[];
+  /** Source lines whose product could not be loaded (left out of the cart). */
+  missingLineCount?: number;
   priceBookId?: string | null;
   items?: Array<{
     productId: string;
@@ -3837,6 +3839,11 @@ export function PosClient({
                   </Link>
                 </div>
               </div>
+              {(sourceInvoice.missingLineCount ?? 0) > 0 && (
+                <p role="alert" className="text-xs font-medium text-er">
+                  {t("pos.invoiceEdit.missingLines", { count: sourceInvoice.missingLineCount ?? 0 })}
+                </p>
+              )}
             </div>
           )}
           {aiUnresolvedItems.length > 0 && (
