@@ -416,6 +416,10 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
   flex-shrink: 0;
   color: var(--color-ios-accent);
 }
+/* Destructive rows tint their icon red too (UIMenu destructive items). */
+.ios-menu-rows :is([data-menu-action], [role="group"] > button, [role="group"] > a, [role="group"] > div > button, [role="group"] > div > a):is(.text-ios-red, [class*="border-red"], [class*="text-red"], [class*="text-danger"]) > svg {
+  color: var(--color-ios-red);
+}
 /* A trailing chevron (submenu, e.g. print formats) sits at the row end. */
 .ios-menu-rows :is([data-menu-action], [role="group"] > button, [role="group"] > a, [role="group"] > div > button, [role="group"] > div > a) > svg:last-child:not(:first-child) {
   width: 15px !important;

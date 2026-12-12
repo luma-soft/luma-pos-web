@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FitText } from "@/components/fit-text";
 import type { ReactNode } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ExternalLink } from "lucide-react";
+import { Copy, ExternalLink, FilePlus2, Pencil, Undo2 } from "lucide-react";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import type { OrderDetail } from "@/lib/data/orders";
@@ -118,12 +118,14 @@ export async function OrderDetailPanel({
             rel="noopener noreferrer"
             className={cn(buttonVariants({ variant: "default", size: "sm" }), modalActionSizeClassName)}
           >
+            <FilePlus2 className="h-4 w-4 lg:hidden" aria-hidden="true" />
             {t("orders.createInvoiceFromDraft")}
           </Link>
         ) : <CreateInvoiceFromDraftButton orderId={order.id} />)}
         {!isQuote && !cancelled && remaining > 0 && <PaymentForm key={`${order.id}:${remaining}`} orderId={order.id} remaining={remaining} />}
         {isQuote && !order.hasCreatedOrder && (
           <Link href={posSourceHref("copy", "invoice")} className={cn(buttonVariants({ variant: "default", size: "sm" }), modalActionSizeClassName)}>
+            <FilePlus2 className="h-4 w-4 lg:hidden" aria-hidden="true" />
             {t("quotes.convert")}
           </Link>
         )}
@@ -141,10 +143,12 @@ export async function OrderDetailPanel({
               reason={t("orderEdit.errors.hasReturns")}
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName, "bg-white dark:bg-surface")}
             >
+              <Pencil className="h-4 w-4 lg:hidden" aria-hidden="true" />
               {isBooking ? t("bookings.edit") : t("orderEdit.action")}
             </DisabledEditTooltip>
           ) : (
             <Link href={posSourceHref(editableDraft ? "draft_edit" : "edit")} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName, "bg-white dark:bg-surface")}>
+              <Pencil className="h-4 w-4 lg:hidden" aria-hidden="true" />
               {isQuote
                 ? t("quotes.edit")
                 : isBooking
@@ -157,16 +161,19 @@ export async function OrderDetailPanel({
         )}
         {!cancelled && (
           <Link href={posSourceHref("copy")} className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName)}>
+            <Copy className="h-4 w-4 lg:hidden" aria-hidden="true" />
             {t("pos.modes.copyShort")}
           </Link>
         )}
         {order.status === "completed" && (
           <Link href={posSourceHref("return")} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName)}>
+            <Undo2 className="h-4 w-4 lg:hidden" aria-hidden="true" />
             {t("returns.action")}
           </Link>
         )}
         {showOpenAction && (
           <Link href={openInListHref} className={cn(buttonVariants({ variant: "default", size: "sm" }), modalActionSizeClassName)}>
+            <ExternalLink className="h-4 w-4 lg:hidden" aria-hidden="true" />
             Mở phiếu
           </Link>
         )}

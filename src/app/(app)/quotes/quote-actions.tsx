@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, Trash2 } from "lucide-react";
+import { FilePlus2, Loader2, Trash2 } from "lucide-react";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
@@ -48,7 +48,7 @@ export function QuoteCreateOrderButton({
         className,
       )}
     >
-      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4 lg:hidden" aria-hidden="true" />}
       {t("quotes.convert")}
     </button>
   );
@@ -91,7 +91,7 @@ export function BookingCreateOrderButton({
         className,
       )}
     >
-      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4 lg:hidden" aria-hidden="true" />}
       {t("bookings.convert")}
     </button>
   );
