@@ -948,7 +948,7 @@ export function RowPreviewModal({
         <div className={cn("flex shrink-0 items-start justify-between gap-4 border-b border-border-soft px-4 py-3 sm:px-5", mobileHeader && "max-lg:hidden")}>
           <div className="min-w-0">
             <div id={titleId} className="truncate text-lg font-bold">{title}</div>
-            {subtitle && <div className="mt-0.5 truncate text-sm text-slate-500">{subtitle}</div>}
+            {subtitle && <div className="mt-0.5 line-clamp-2 break-words text-sm text-slate-500">{subtitle}</div>}
           </div>
           <button type="button" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-surface-2 hover:text-slate-700 lg:h-9 lg:w-9" aria-label={closeLabel}>
             <X className="h-5 w-5" />

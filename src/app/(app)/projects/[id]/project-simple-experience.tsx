@@ -1,4 +1,5 @@
 import {
+  ChevronRight,
   ClipboardCheck,
   CheckCircle2,
   FileStack,
@@ -27,7 +28,7 @@ import {
   ProjectMediaUploadCoordinator,
 } from "./project-media-panel";
 import { ProjectCompletionButton } from "./project-completion-button";
-import { ProjectServiceTab, ProjectServiceTabs } from "./project-service-tabs";
+import { ProjectServiceTab, ProjectServiceTabButton, ProjectServiceTabs } from "./project-service-tabs";
 import { ProjectNotesClient } from "./notes/project-notes-client";
 import { BUSINESS_TIME_ZONE } from "@/lib/dates/business-date";
 import { FitText } from "@/components/fit-text";
@@ -99,8 +100,8 @@ export async function ProjectSimpleExperience({
 
               <div>
                 <div className="grid grid-cols-2 gap-3">
-                  <QuickStat icon={<Server />} label="Thiết bị đã lắp" value={assets.length} />
-                  <QuickStat icon={<FileStack />} label="Ảnh & tài liệu" value={detail.projectAttachments.length} />
+                  <QuickStat tab="devices" icon={<Server />} label="Thiết bị đã lắp" value={assets.length} />
+                  <QuickStat tab="media" icon={<FileStack />} label="Ảnh & tài liệu" value={detail.projectAttachments.length} />
                 </div>
               </div>
             </div>
@@ -249,13 +250,19 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function QuickStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function QuickStat({ tab, icon, label, value }: { tab: string; icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="rounded-xl bg-surface-2 p-3 max-lg:rounded-[22px] max-lg:bg-surface max-lg:p-ios-inset">
-      <span className="text-primary-700 max-lg:text-ios-accent [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
+    <ProjectServiceTabButton
+      tab={tab}
+      className="block w-full rounded-[12px] bg-surface-2 p-3 text-left transition-colors hover:bg-primary-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:opacity-70 max-lg:rounded-[22px] max-lg:bg-surface max-lg:p-ios-inset"
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-primary-700 max-lg:text-ios-accent [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
+        <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
+      </span>
       <strong className="mt-3 block font-mono text-xl tabular-nums">{value}</strong>
       <span className="mt-1 block text-xs text-slate-500">{label}</span>
-    </div>
+    </ProjectServiceTabButton>
   );
 }
 
