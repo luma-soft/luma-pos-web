@@ -4,6 +4,7 @@ import { Routes } from "@/lib/routes";
 import { ONLINE_SALES_ENABLED } from "@/lib/features";
 import { AUTH_SESSION_COOKIE } from "@/lib/auth/provider";
 import { requestBackend } from "@/lib/backend/rpc";
+import { forwardApiRequest } from "@/lib/backend/api-forward";
 
 const CACHE_MS = 30_000;
 const CACHE_LIMIT = 500;
@@ -50,7 +51,7 @@ export async function updateLumaSession(request: NextRequest) {
     path === Routes.HunonicPriceList ||
     path === Routes.RangDongSmartPriceList;
   // API requests go to the backend, which checks the session itself.
-  if (isApiPath) return NextResponse.next({ request });
+  if (isApiPath) return forwardApiRequest(request);
 
   const user = token ? await sessionUser(token, request) : null;
 

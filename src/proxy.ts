@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authProvider } from "@/lib/auth/provider";
+import { forwardApiRequest } from "@/lib/backend/api-forward";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (path === "/api/health/live" || path === "/api/health/ready") {
-    return NextResponse.next({ request });
+    return forwardApiRequest(request);
   }
 
   if (process.env.LUMAPOS_MAINTENANCE_MODE === "true") {
