@@ -872,6 +872,7 @@ export function PosClient({
   const [activeId, setActiveId] = useState(initialSourceInvoice || initialContext ? SOURCE_INV_ID : FIRST_INV_ID);
   const hydratedScopeRef = useRef<string | null>(null);
   const serverDraftIdsRef = useRef<Set<string>>(new Set());
+  const parkingRef = useRef(false);
   const pendingDraftDeleteIdsRef = useRef<Set<string>>(new Set());
   const draftApiRetryPendingRef = useRef(false);
   const [draftApiRetryVersion, setDraftApiRetryVersion] = useState(0);
@@ -929,6 +930,11 @@ export function PosClient({
         }
         const remoteDraft = sharedPosRecordToDraft(record);
         if (!remoteDraft) continue;
+        // "Lưu tạm" drafts are draft orders in the order list, not POS tabs.
+        if (remoteDraft.heldAt && !localDraft?.cart.some((line) => line.isQuickLine)) {
+          mergedByID.delete(record.id);
+          continue;
+        }
         const localUpdatedAt = Date.parse(localDraft?.syncUpdatedAt ?? snapshot?.updatedAt ?? "") || 0;
         const remoteUpdatedAt = Date.parse(record.updatedAt) || 0;
         if (localDraft?.cart.some((line) => line.isQuickLine)) {
@@ -1104,8 +1110,12 @@ export function PosClient({
               changed = true;
               return [];
             }
-            if (remoteTime <= localTime) return [draft];
             const remote = sharedPosRecordToDraft(record);
+            if (remote?.heldAt) {
+              changed = true;
+              return [];
+            }
+            if (remoteTime <= localTime) return [draft];
             if (!remote) return [draft];
             changed = true;
             return [normalizeInvoice(remote)];
@@ -1113,7 +1123,7 @@ export function PosClient({
           for (const record of records) {
             if (record.deleted || pendingDraftDeleteIdsRef.current.has(record.id) || current.some((draft) => draft.id === record.id)) continue;
             const remote = sharedPosRecordToDraft(record);
-            if (remote) {
+            if (remote && !remote.heldAt) {
               changed = true;
               next.push(normalizeInvoice(remote));
             }
@@ -1303,26 +1313,65 @@ export function PosClient({
     setError("");
   }
 
-  function parkActiveDraft() {
-    if (cart.length === 0 || initialSourceInvoice || initialContext) return;
+  /**
+   * "Lưu tạm": save the cart as a draft order (it appears in the order list),
+   * then give the cashier an empty cart. The draft no longer stays as a tab.
+   */
+  async function parkActiveDraft() {
+    if (cart.length === 0 || initialSourceInvoice || initialContext || parkingRef.current) return;
+    const index = invoices.findIndex((draft) => draft.id === activeId);
+    const draft = invoices[index];
+    if (!draft) return;
     const nextDraft = makeInvoice(undefined, defaultDraftTaxRate);
-    const snapshot = parkPosDraftSnapshot(
-      localStorage,
-      storageScope,
-      invoices,
-      activeId,
-      nextDraft,
-      { taxDefaultRate: defaultDraftTaxRate },
-    );
-    if (!snapshot) {
-      setError(t("pos.held.saveFailed"));
+    const parkedDone = () => {
+      setError("");
+      setHeldSaved(true);
+      window.setTimeout(() => setHeldSaved(false), 3500);
+    };
+
+    // Quick lines cannot become a server draft: keep them parked on this device.
+    if (draft.cart.some((line) => line.isQuickLine)) {
+      const snapshot = parkPosDraftSnapshot(localStorage, storageScope, invoices, activeId, nextDraft, {
+        taxDefaultRate: defaultDraftTaxRate,
+      });
+      if (!snapshot) {
+        setError(t("pos.held.saveFailed"));
+        return;
+      }
+      setInvoices(snapshot.drafts);
+      setActiveId(nextDraft.id);
+      parkedDone();
       return;
     }
-    setInvoices(snapshot.drafts);
-    setActiveId(nextDraft.id);
-    setError("");
-    setHeldSaved(true);
-    window.setTimeout(() => setHeldSaved(false), 3500);
+
+    parkingRef.current = true;
+    try {
+      const held = { ...draft, heldAt: new Date().toISOString() };
+      const payload = webDraftToSharedPayload(held, index, customerOptions as unknown as Record<string, unknown>[]);
+      const response = await fetch("/api/pos/order-drafts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save", draftId: draft.id, payload }),
+      });
+      if (!response.ok) {
+        setError(t("pos.held.saveFailed"));
+        return;
+      }
+      serverDraftIdsRef.current.delete(draft.id);
+      setInvoices((list) => {
+        const position = list.findIndex((item) => item.id === draft.id);
+        if (position < 0) return list;
+        const next = [...list];
+        next.splice(position, 1, nextDraft);
+        return ensureInvoiceFirst(next);
+      });
+      setActiveId(nextDraft.id);
+      parkedDone();
+    } catch {
+      setError(t("pos.held.saveFailed"));
+    } finally {
+      parkingRef.current = false;
+    }
   }
 
   function toggleAddMenu(anchor?: HTMLElement | null) {
@@ -1443,8 +1492,9 @@ export function PosClient({
   async function requestDeleteDraft(inv: PosDraft, index: number) {
     const label = draftDisplayLabel(inv, index);
     const itemCount = inv.cart.reduce((sum, line) => sum + line.quantity, 0);
+    const onServer = Boolean(inv.heldAt) || serverDraftIdsRef.current.has(inv.id);
     if (itemCount <= 0) {
-      if (invoices.length > 1) closeInvoice(inv.id);
+      if (invoices.length > 1 || onServer) closeInvoice(inv.id);
       else clearInvoice(inv.id);
       return;
     }
@@ -1456,7 +1506,8 @@ export function PosClient({
       variant: "destructive",
     });
     if (!approved) return;
-    if (invoices.length > 1) closeInvoice(inv.id);
+    // A server draft is cancelled too; closing the last tab opens a fresh one.
+    if (invoices.length > 1 || onServer) closeInvoice(inv.id);
     else clearInvoice(inv.id);
   }
 
@@ -4348,7 +4399,7 @@ export function PosClient({
               <button
                 type="button"
                 disabled={cart.length === 0 || submitting}
-                onClick={parkActiveDraft}
+                onClick={() => void parkActiveDraft()}
                 title={t("pos.held.holdHint")}
                 className="px-3 py-3 rounded-xl border border-border text-sm font-medium disabled:opacity-50 whitespace-nowrap"
               >
@@ -4496,7 +4547,7 @@ export function PosClient({
             <>
               {checkoutExtras}
               {!initialSourceInvoice && !initialContext && (
-                <button type="button" disabled={submitting} onClick={parkActiveDraft} className="flex min-h-11 w-full items-center text-left text-[17px] text-ios-accent disabled:opacity-50">
+                <button type="button" disabled={submitting} onClick={() => void parkActiveDraft()} className="flex min-h-11 w-full items-center text-left text-[17px] text-ios-accent disabled:opacity-50">
                   {t("pos.held.hold")}
                 </button>
               )}
