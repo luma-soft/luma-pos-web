@@ -7,6 +7,7 @@ import { isPriceBookReadOnly } from "@/lib/pricing/system-price-books";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { actionErrorKey } from "@/lib/action-error";
 import {
   useForm,
   useFormContext,
@@ -383,7 +384,8 @@ export function NewProductForm({
       // A dropped connection or server crash rejects the action call; say so
       // instead of leaving the form as if nothing happened.
       console.error("product save failed", error);
-      form.setError("root", { message: "errors.serverError" });
+      const key = actionErrorKey(error);
+      form.setError("root", { message: key === "common.error" ? "errors.serverError" : key });
     } finally {
       submitting.current = false;
     }

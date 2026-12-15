@@ -20,3 +20,8 @@ test("an existing grouped SKU can edit its value but keeps group structure locke
 test("variant status badges stay on one line inside the table column", () => {
   expect(variantChildrenField).toContain("inline-flex whitespace-nowrap rounded-full");
 });
+
+test("a save from a tab older than the deployed app asks for a reload", () => {
+  expect(productForm).toContain("actionErrorKey(error)");
+  expect(vi.common.staleVersion).toContain("Tải lại trang");
+});
