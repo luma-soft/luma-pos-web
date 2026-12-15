@@ -121,7 +121,7 @@ export function CustomerEdit({ customer, open: controlledOpen, onOpenChange, hid
               <div className="max-lg:order-7"><label className={lbl}>{t("customers.fields.debtLimit")}</label><MoneyInput className={`no-spinner text-right ${input}`} value={debtLimit} onChange={(v) => setDebtLimit(String(v ?? 0))} /></div>
               <div className="sm:col-span-2 max-lg:order-10"><label className={lbl}>{t("customers.fields.note")}</label><input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></div>
             </div>
-            <div className="flex justify-end gap-2 mt-5 max-lg:hidden">
+            <div className="sticky -bottom-5 z-10 flex justify-end gap-2 mt-5 -mx-5 -mb-5 px-5 py-4 border-t border-border bg-surface max-lg:hidden">
               <button onClick={() => setOpen(false)} className="min-h-11 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm min-w-11">{t("common.cancel")}</button>
               <button onClick={save} disabled={saving} className="inline-flex min-h-11 items-center gap-2 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white text-sm font-medium min-w-11">
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}{t("common.save")}
