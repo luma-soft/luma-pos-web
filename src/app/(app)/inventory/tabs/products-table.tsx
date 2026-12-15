@@ -690,6 +690,79 @@ export function ProductUnitSelector({
   );
 }
 
+/** Small conversion table: every unit expressed in the base unit and back. */
+export function ProductUnitConversionTable({
+  product,
+  activeUnitName,
+  onSelect,
+}: {
+  product: ProductRow;
+  activeUnitName: string;
+  onSelect?: (unitName: string) => void;
+}) {
+  const t = useTranslations();
+  const base = product.baseUnit;
+  const seen = new Set<string>([base]);
+  const units = product.unitDefinitions.filter((unit) => {
+    if (seen.has(unit.unitName)) return false;
+    seen.add(unit.unitName);
+    return true;
+  });
+  if (units.length === 0) return null;
+
+  const rows = [base, ...units.map((unit) => unit.unitName)].map((unitName) => {
+    const projected = unitProjection(product, unitName);
+    return { ...projected, unitName, isBase: unitName === base };
+  });
+  const cell = "px-3 py-1.5 text-right tabular-nums";
+
+  return (
+    <div className="mt-3 max-w-full overflow-x-auto rounded-xl border border-border-soft">
+      <table className="w-full min-w-[420px] text-[13px]">
+        <thead className="bg-slate-50 text-xs font-semibold text-slate-500 dark:bg-slate-800/60">
+          <tr>
+            <th className="px-3 py-1.5 text-left">{t("products.expand.unitConversion.unit")}</th>
+            <th className={cell}>{t("products.expand.unitConversion.toBase", { base })}</th>
+            <th className={cell}>{t("products.expand.unitConversion.perBase", { base })}</th>
+            <th className={cell}>{t("products.expand.unitConversion.price")}</th>
+            <th className={cell}>{t("products.expand.unitConversion.stock")}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border-soft text-slate-700 dark:text-slate-200">
+          {rows.map((row) => {
+            const active = row.unitName === activeUnitName;
+            return (
+              <tr
+                key={row.unitName}
+                onClick={onSelect ? () => onSelect(row.unitName) : undefined}
+                className={cn(
+                  onSelect && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40",
+                  active && "bg-primary-50/70 dark:bg-primary-900/20",
+                )}
+              >
+                <td className="px-3 py-1.5 text-left">
+                  <span className={cn("font-semibold", active && "text-primary-700 dark:text-primary-300")}>{row.unitName}</span>
+                  {row.isBase && (
+                    <span className="ml-1.5 text-[11px] text-slate-400">{t("products.expand.unitConversion.base")}</span>
+                  )}
+                </td>
+                <td className={cell}>
+                  1 {row.unitName} = {formatNumber(row.multiplier)} {base}
+                </td>
+                <td className={cell}>
+                  {formatNumber(1 / row.multiplier)} {row.unitName}
+                </td>
+                <td className={cell}>{formatCurrency(row.retailPrice)}</td>
+                <td className={cell}>{formatNumber(row.totalStock)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function buildProductUnitOptions(
   baseUnit: string,
   units: readonly ProductListUnit[],
@@ -1081,6 +1154,12 @@ export function ProductDetailView({
       />
     </div>
   );
+  const unitBlock = (
+    <>
+      {unitPicker}
+      <ProductUnitConversionTable product={product} activeUnitName={activeUnitName} onSelect={setUnitName} />
+    </>
+  );
 
   if (cameraMaterials) {
     return (
@@ -1140,7 +1219,7 @@ export function ProductDetailView({
         {/* Phones: compact summary and variant chips scroll with the tab content, like iOS. */}
         <div className="lg:hidden">
           <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={displayProduct} /></div>
-          <div className="bg-surface px-ios-inset pb-3">{unitPicker}</div>
+          <div className="bg-surface px-ios-inset pb-3">{unitBlock}</div>
           {group && <div className="bg-surface px-ios-inset pb-3.5">
             <p id={group.count <= VARIANT_CHIP_LIMIT ? undefined : `${variantPickerId}-hint`} className="mb-2 text-[12px] text-ios-label-secondary">{t("mobile.products.chooseVariantHint")}</p>
             {variantPicker}
@@ -1152,7 +1231,7 @@ export function ProductDetailView({
           <ProductInfoPanel
             key={product.id}
             product={displayProduct}
-            unitPicker={<div className="max-lg:hidden">{unitPicker}</div>}
+            unitPicker={<div className="max-lg:hidden">{unitBlock}</div>}
             imageUrls={product.imageUrls ?? []}
             specs={specs}
             effectiveActive={effectiveActive}

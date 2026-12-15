@@ -3230,6 +3230,14 @@
       "statusAll": "Tất cả trạng thái"
     },
     "expand": {
+      "unitConversion": {
+        "unit": "Đơn vị",
+        "base": "Cơ bản",
+        "toBase": "Quy đổi ra {base}",
+        "perBase": "1 {base} bằng",
+        "price": "Giá bán",
+        "stock": "Tồn kho"
+      },
       "normalProduct": "Hàng hóa thường",
       "childSkus": "Hàng hóa con",
       "tabs": {

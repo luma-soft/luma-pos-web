@@ -3230,6 +3230,14 @@
       "statusAll": "All statuses"
     },
     "expand": {
+      "unitConversion": {
+        "unit": "Unit",
+        "base": "Base",
+        "toBase": "In {base}",
+        "perBase": "Per 1 {base}",
+        "price": "Price",
+        "stock": "Stock"
+      },
       "normalProduct": "Standard product",
       "childSkus": "Child products",
       "tabs": {
