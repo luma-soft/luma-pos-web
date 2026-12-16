@@ -42,26 +42,25 @@ export default async function AppLayout({
   purchaseModal: React.ReactNode;
   projectModal: React.ReactNode;
 }) {
-  let user: Awaited<ReturnType<typeof requireUser>>;
-  try {
-    user = await requireUser();
-  } catch {
-    redirect(Routes.Login);
-  }
-
-  const context = await requireStoreContext();
-  const store = await getStoreSettings(context.storeId);
-  if (!store.onboarded) redirect("/onboarding");
-
-  const t = await getTranslations();
-  const theme = await getTheme();
-  const mode = await getMode();
+  // Both calls check the same session; run them together. A failed user check
+  // still wins (→ login), as when they ran one after the other.
+  const [userResult, contextResult] = await Promise.allSettled([requireUser(), requireStoreContext()]);
+  if (userResult.status === "rejected") redirect(Routes.Login);
+  if (contextResult.status === "rejected") throw contextResult.reason;
+  const user = userResult.value;
+  const context = contextResult.value;
   const role = context.role;
-  const catalogScopeId = productCatalogScopeId(context.storeId, user.id, role);
-  const [catalogRevision, initialDefaultSort] = await Promise.all([
+
+  const [store, catalogRevision, initialDefaultSort, t, theme, mode] = await Promise.all([
+    getStoreSettings(context.storeId),
     getProductCatalogRevision(context.storeId),
     getProductSortPreference(context.storeId, role),
+    getTranslations(),
+    getTheme(),
+    getMode(),
   ]);
+  if (!store.onboarded) redirect("/onboarding");
+  const catalogScopeId = productCatalogScopeId(context.storeId, user.id, role);
 
   return (
     <TenantClientScopeProvider scopeId={catalogScopeId}>

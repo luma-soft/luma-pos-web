@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
+import { clientMessages } from "@/i18n/client-messages";
 import { getTheme, getMode } from "@/lib/theme/cookie";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
@@ -54,7 +55,7 @@ export default async function RootLayout({
         <Script id="data-table-fill-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: DATA_TABLE_FILL_INIT }} />
         <ServiceWorkerRegister />
         <SafariChromeColorSync />
-        <NextIntlClientProvider messages={messages}>
+        <NextIntlClientProvider messages={clientMessages(messages)}>
           <DismissKeyboardOnOutsidePress />
           <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
         </NextIntlClientProvider>

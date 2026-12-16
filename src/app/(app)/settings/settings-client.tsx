@@ -72,9 +72,9 @@ import {
   TAX_CALCULATION_METHODS,
   TAX_FILING_FREQUENCIES,
   VAT_TREATMENTS,
-  type PaymentBankAccountInput,
-  type StorePrefs,
-} from "@/lib/schemas/settings";
+} from "@/lib/schemas/settings-options";
+// Types only: the schema module brings zod and the address catalog with it.
+import type { PaymentBankAccountInput, StorePrefs } from "@/lib/schemas/settings";
 import { applyDirectTaxPreset, DIRECT_TAX_PRESETS, DIRECT_TAX_REDUCTION_PERCENT } from "@/lib/tax/direct-tax";
 import { VIETQR_BANKS, type VietQrBank } from "@/lib/payments/vietqr-banks";
 import { useModalLayer } from "@/components/ui/use-modal-layer";

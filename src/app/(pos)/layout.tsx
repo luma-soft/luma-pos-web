@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/actions/common";
-import { resolveStoreContextForUser } from "@/lib/auth/store-context";
+import { requireStoreContext, UnauthorizedError } from "@/lib/auth/store-context";
 import { Routes } from "@/lib/routes";
 import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
@@ -17,15 +17,18 @@ import { randomUUID } from "node:crypto";
  * (giống KiotViet). Vẫn yêu cầu đăng nhập.
  */
 export default async function PosLayout({ children }: { children: React.ReactNode }) {
-  let user: Awaited<ReturnType<typeof requireUser>>;
-  try {
-    user = await requireUser();
-  } catch {
-    redirect(Routes.Login);
+  // requireUser and requireStoreContext check the same session; run them
+  // together. No user, or no store for the user → login, as before; other
+  // failures (backend down…) still throw.
+  const [userResult, contextResult] = await Promise.allSettled([requireUser(), requireStoreContext()]);
+  if (userResult.status === "rejected") redirect(Routes.Login);
+  if (contextResult.status === "rejected") {
+    if (contextResult.reason instanceof UnauthorizedError) redirect(Routes.Login);
+    throw contextResult.reason;
   }
+  const user = userResult.value;
   // Locale and messages come from the NextIntlClientProvider in the root layout.
-  const storeContext = await resolveStoreContextForUser(user.id);
-  if (!storeContext) redirect(Routes.Login);
+  const storeContext = contextResult.value;
   const role = storeContext.role;
   const catalogScopeId = productCatalogScopeId(storeContext.storeId, user.id, role);
   const initialDefaultSort = await getProductSortPreference(storeContext.storeId, role);
