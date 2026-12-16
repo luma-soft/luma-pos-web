@@ -6,8 +6,6 @@ import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
 import { MobileTabBar } from "@/components/mobile-tabbar";
 import { PullToRefresh } from "@/components/pull-to-refresh";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
 import { OfflineSessionRecorder } from "@/components/offline-session-recorder";
 import { productCatalogScopeId } from "@/lib/product-catalog";
@@ -25,30 +23,25 @@ export default async function PosLayout({ children }: { children: React.ReactNod
   } catch {
     redirect(Routes.Login);
   }
-  const [storeContext, locale, messages] = await Promise.all([
-    resolveStoreContextForUser(user.id),
-    getLocale(),
-    getMessages(),
-  ]);
+  // Locale and messages come from the NextIntlClientProvider in the root layout.
+  const storeContext = await resolveStoreContextForUser(user.id);
   if (!storeContext) redirect(Routes.Login);
   const role = storeContext.role;
   const catalogScopeId = productCatalogScopeId(storeContext.storeId, user.id, role);
   const initialDefaultSort = await getProductSortPreference(storeContext.storeId, role);
 
   return (
-    <NextIntlClientProvider locale={locale} messages={messages}>
-      <TenantClientScopeProvider scopeId={catalogScopeId}>
-        <AppDataSyncProvider revision={randomUUID()}>
-          <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} initialDefaultSort={initialDefaultSort}>
-            <div className="h-dvh overflow-hidden bg-canvas pb-(--mobile-tabbar-space) lg:pb-0">
-              <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
-              {children}
-              <MobileTabBar role={role} />
-              <PullToRefresh />
-            </div>
-          </ProductCatalogProvider>
-        </AppDataSyncProvider>
-      </TenantClientScopeProvider>
-    </NextIntlClientProvider>
+    <TenantClientScopeProvider scopeId={catalogScopeId}>
+      <AppDataSyncProvider revision={randomUUID()}>
+        <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} initialDefaultSort={initialDefaultSort}>
+          <div className="h-dvh overflow-hidden bg-canvas pb-(--mobile-tabbar-space) lg:pb-0">
+            <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
+            {children}
+            <MobileTabBar role={role} />
+            <PullToRefresh />
+          </div>
+        </ProductCatalogProvider>
+      </AppDataSyncProvider>
+    </TenantClientScopeProvider>
   );
 }

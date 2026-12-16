@@ -9,6 +9,7 @@
     "start:self-hosted": "next start --hostname 127.0.0.1",
     "lint": "eslint",
     "check:backend-boundary": "node scripts/check-backend-boundary.mjs",
+    "i18n:subset": "node scripts/generate-catalog-subset.mjs",
     "backend:update": "git submodule update --init --remote vendor/backend"
   },
   "dependencies": {
