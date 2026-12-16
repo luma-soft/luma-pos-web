@@ -64,6 +64,9 @@ export function AppDataSyncProvider({
       return;
     }
     if (now - fetchedAt < BACKGROUND_REVALIDATE_AFTER_MS || hasProductModal) return;
+    // Offline the refetch can only fail; keep the cached screen and leave the
+    // timestamp alone so the next visit online revalidates it.
+    if (!navigator.onLine) return;
     routeFetchedAt.set(routeKey, now);
     const frame = window.requestAnimationFrame(() => {
       startTransition(() => {

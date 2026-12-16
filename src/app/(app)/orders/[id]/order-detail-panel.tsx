@@ -229,7 +229,7 @@ export async function OrderDetailPanel({
                 <div key={item.id} className="flex items-start gap-3 py-3">
                   {image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" className="size-16 shrink-0 rounded-[14px] border border-border bg-white object-cover" />
+                    <img src={image} alt="" loading="lazy" decoding="async" className="size-16 shrink-0 rounded-[14px] border border-border bg-white object-cover" />
                   ) : (
                     <span className="grid size-16 shrink-0 place-items-center rounded-[14px] border border-border bg-black/[0.05] text-ios-label-tertiary dark:bg-white/10" aria-hidden="true">
                       <Package className="size-7" strokeWidth={1.6} />

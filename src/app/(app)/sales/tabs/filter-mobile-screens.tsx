@@ -209,7 +209,7 @@ function ChoiceThumbnail({ kind, option }: { kind: EntityPickerKind; option: Ent
       <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[12px] bg-ios-accent/12 text-ios-accent">
         {option.imageUrl && !failed
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={option.imageUrl} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
+          ? <img src={option.imageUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" onError={() => setFailed(true)} />
           : <Package className="size-5" strokeWidth={2} aria-hidden="true" />}
       </span>
     );

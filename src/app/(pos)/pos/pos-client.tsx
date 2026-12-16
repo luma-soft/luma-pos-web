@@ -573,7 +573,7 @@ function PosLineThumbnail({ product, size = "row" }: { product: PosProduct; size
   const box = size === "large" ? "size-[72px] rounded-[16px]" : "size-[60px] rounded-[14px]";
   return image ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={image} alt="" className={cn(box, "shrink-0 bg-surface object-cover")} />
+    <img src={image} alt="" loading="lazy" decoding="async" className={cn(box, "shrink-0 bg-surface object-cover")} />
   ) : (
     <span className={cn(box, "grid shrink-0 place-items-center bg-ios-accent/15 text-ios-accent")} aria-hidden="true">
       <Package className={size === "large" ? "size-8" : "size-7"} strokeWidth={1.8} />

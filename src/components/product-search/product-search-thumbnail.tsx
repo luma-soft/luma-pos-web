@@ -35,7 +35,7 @@ export function ProductSearchThumbnail({ product }: { product: ProductThumbnailL
           aria-label={`Xem ảnh ${productDisplayName(product)}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt={productDisplayName(product)} className="h-full w-full object-cover" onError={() => setImageFailed(true)} />
+          <img src={imageUrl} alt={productDisplayName(product)} loading="lazy" decoding="async" className="h-full w-full object-cover" onError={() => setImageFailed(true)} />
         </button>
       ) : (
         <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-md bg-surface-2 text-lg">
