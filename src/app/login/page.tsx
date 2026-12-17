@@ -2,32 +2,23 @@
 
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch, type FieldError } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useForm, useWatch, type FieldError, type Resolver } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, Phone, X } from "lucide-react";
 import { Routes } from "@/lib/routes";
 import { ONLINE_SALES_ENABLED } from "@/lib/features";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { cn } from "@/lib/utils";
+import { loginMethodFor, normalizePhone, validateLogin, type LoginInput } from "./login-validation";
 
-// Mirrors NativeLoginView.swift: one "Account" field accepts email or phone and
-// the method is inferred from "@" (AuthCoordinator.loginMethod(for:)).
-const loginSchema = z.object({
-  identifier: z.string().trim().min(1, { error: "validation.required" }),
-  password: z.string().min(6, { error: "validation.passwordTooShort" }),
-}).superRefine((value, ctx) => {
-  if (loginMethodFor(value.identifier) === "email") {
-    if (!z.email().safeParse(value.identifier.trim()).success) {
-      ctx.addIssue({ code: "custom", path: ["identifier"], message: "validation.email" });
-    }
-  } else if (!normalizePhone(value.identifier)) {
-    ctx.addIssue({ code: "custom", path: ["identifier"], message: "validation.phone" });
-  }
-});
-
-type LoginInput = z.infer<typeof loginSchema>;
+// Checked by hand rather than with zod: the login page is the first page a
+// new device loads, and zod alone was ~90 KB gzip of it.
+const loginResolver: Resolver<LoginInput> = async (values) => {
+  const errors = validateLogin(values);
+  return Object.keys(errors).length
+    ? { values: {}, errors }
+    : { values: { ...values, identifier: values.identifier.trim() }, errors: {} };
+};
 
 export default function LoginPage() {
   const t = useTranslations();
@@ -38,7 +29,7 @@ export default function LoginPage() {
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
   const form = useForm<LoginInput>({
-    resolver: zodResolver(loginSchema),
+    resolver: loginResolver,
     defaultValues: { identifier: "", password: "" },
   });
   const [identifier, password] = useWatch({ control: form.control, name: ["identifier", "password"] });
@@ -270,15 +261,4 @@ function translateError(t: ReturnType<typeof useTranslations>, error?: FieldErro
   if (!message) return undefined;
   if (!message.includes(".") || message.includes(" ")) return message;
   try { return t(message); } catch { return message; }
-}
-
-function loginMethodFor(identifier: string): "email" | "phone" {
-  return identifier.trim().includes("@") ? "email" : "phone";
-}
-
-function normalizePhone(value: string) {
-  const compact = value.replace(/[\s().-]/g, "");
-  if (/^0\d{9,10}$/.test(compact)) return `+84${compact.slice(1)}`;
-  if (/^84\d{9,10}$/.test(compact)) return `+${compact}`;
-  return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
 }

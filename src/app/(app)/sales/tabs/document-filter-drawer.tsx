@@ -38,7 +38,7 @@ import {
   returnReasonLabels,
   returnReasons,
   returnRefundMethods,
-} from "@/lib/returns/list-filter-schema";
+} from "@/lib/returns/list-filter-options";
 import { bookingStatusOptions, serializeBookingStatus } from "@/lib/orders/booking-status-filter";
 import {
   LumaDateRangePicker,

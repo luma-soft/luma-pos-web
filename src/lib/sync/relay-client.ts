@@ -1,8 +1,6 @@
-import {
-  SYNC_RELAY_STATUS_LIMIT,
-  type SyncRelayReceipt,
-  type SyncRelaySubmitInput,
-} from "@/lib/sync/relay";
+// Types only from relay.ts: its zod schemas stay out of the POS bundle.
+import type { SyncRelayReceipt, SyncRelaySubmitInput } from "@/lib/sync/relay";
+import { SYNC_RELAY_STATUS_LIMIT } from "@/lib/sync/relay-constants";
 
 export async function stableSyncEventId(localId: string): Promise<string> {
   const bytes = new TextEncoder().encode(`lumapos-pos-order:${localId}`);

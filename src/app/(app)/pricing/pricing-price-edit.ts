@@ -1,6 +1,6 @@
 import { buildUnitPriceReview, type UnitPriceBook, type UnitPriceChoice, type UnitPricingSnapshot } from "@/lib/products/unit-price-edit";
 import { isPriceBookReadOnly, systemPriceBookType } from "@/lib/pricing/system-price-books";
-import { planPriceEdit, priceEditSnapshot, priceMoney, pricingUnitPrice, pricingUnitScale, type PriceEditProduct } from "@/lib/pricing/price-edit";
+import { planPriceEdit, priceEditSnapshot, priceMoney, pricingUnitPrice, pricingUnitScale, type PriceEditProduct } from "@/lib/pricing/price-edit-math";
 import type { PricingBook, PricingRow } from "./pricing-table";
 
 function pricingProduct(row: PricingRow, retailId: string): PriceEditProduct {

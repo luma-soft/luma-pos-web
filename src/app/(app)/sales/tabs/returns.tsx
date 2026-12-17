@@ -16,7 +16,7 @@ import {
   returnReasons,
   returnRefundMethods,
   type ReturnReasonFilter,
-} from "@/lib/returns/list-filter-schema";
+} from "@/lib/returns/list-filter-options";
 import { DocumentFilterDrawer } from "./document-filter-drawer";
 import { ReturnDetailFooter, ReturnDetailMobile, ReturnDetailPanel } from "./return-detail-panel";
 import { ReturnsTable } from "./returns-table";

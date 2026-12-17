@@ -15,7 +15,8 @@ import { comparePriceBooks, isPriceBookReadOnly, isSystemPriceBook, systemPriceB
 import { reconcilePricingRows } from "./pricing-rows";
 import { preparePricingPriceEdit, resolvePricingPriceEdit, type PricingPriceEdit } from "./pricing-price-edit";
 import { PricingUnitEditors, pricingMoneyLabel } from "./pricing-unit-editors";
-import { formulaPrice, type PriceFormulaFilters, type UnitPriceMode } from "@/lib/pricing/price-edit";
+import type { PriceFormulaFilters } from "@/lib/pricing/price-edit";
+import { formulaPrice, type UnitPriceMode } from "@/lib/pricing/price-edit-math";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { UnitPriceConfirmation } from "../products/new/unit-price-confirmation";
 import type { EditablePriceUnit, UnitPriceChoice, UnitPricingSnapshot } from "@/lib/products/unit-price-edit";
