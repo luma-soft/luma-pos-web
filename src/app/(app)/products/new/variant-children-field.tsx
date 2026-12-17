@@ -11,7 +11,7 @@ import { formatNumber } from "@/lib/utils";
 import { buildVariantCombinations } from "@/lib/products/variant-model";
 import { compareVariantValues } from "@/lib/products/variant-presentation";
 import type { CreateProductInput } from "@/lib/products/create-product-schema";
-import { initialVariantCombinationBudget, reconcileVariantChildDrafts, withoutBlankAttributeDrafts } from "./variant-child-drafts";
+import { hasAnyAttributeValue, initialVariantCombinationBudget, reconcileVariantChildDrafts, withoutBlankAttributeDrafts } from "./variant-child-drafts";
 import { useTranslations } from "next-intl";
 import {
   bulkAdjustedPrice,
@@ -66,7 +66,7 @@ export function VariantChildrenField({ visible, enabled, layout = "default" }: {
   const [bulkNotice, setBulkNotice] = useState("");
   const generated = useMemo(() => {
     if (!enabled) return { rows: [], error: "" };
-    try { return { rows: buildVariantCombinations(withoutBlankAttributeDrafts(attributes).map((attribute) => ({ ...attribute, values: attribute.values ?? [] })), { maxCombinations }), error: "" }; }
+    try { return { rows: buildVariantCombinations(withoutBlankAttributeDrafts(attributes).filter(hasAnyAttributeValue).map((attribute) => ({ ...attribute, values: attribute.values ?? [] })), { maxCombinations }), error: "" }; }
     catch (error) { return { rows: [], error: error instanceof Error ? error.message : "Kiểm tra lại các giá trị thuộc tính." }; }
   }, [attributes, enabled, maxCombinations]);
 

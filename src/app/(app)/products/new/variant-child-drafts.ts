@@ -13,6 +13,11 @@ export function withoutBlankAttributeDrafts<T extends Partial<Attribute>>(attrib
   return attributes.filter((attribute) => !isBlankAttributeDraft(attribute));
 }
 
+/** The live preview waits for the first value; an empty-value row is still being filled, not an error. */
+export function hasAnyAttributeValue(attribute: Partial<Attribute>): boolean {
+  return (attribute.values ?? []).some((value) => value.trim());
+}
+
 /** Capture once at form open. Draft exclusions cannot increase the creation limit. */
 export function initialVariantCombinationBudget(values: Partial<CreateProductInput>): number | undefined {
   if (!values.variantGroupId) return undefined;

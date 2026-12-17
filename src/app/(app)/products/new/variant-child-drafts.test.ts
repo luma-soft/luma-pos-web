@@ -42,3 +42,10 @@ test("a freshly added attribute row is ignored until it has a name or value", as
   assert.equal(buildVariantCombinations(withoutBlankAttributeDrafts([...attributes, draft])).length, 1);
   assert.equal(withoutBlankAttributeDrafts([{ name: "", values: ["Đỏ"], createsVariants: true }]).length, 1);
 });
+
+test("a named attribute without values yet does not reach the live preview", async () => {
+  const { hasAnyAttributeValue } = await import("./variant-child-drafts");
+  assert.equal(hasAnyAttributeValue({ name: "SIZE", values: [] }), false);
+  assert.equal(hasAnyAttributeValue({ name: "SIZE", values: [" "] }), false);
+  assert.equal(hasAnyAttributeValue({ name: "SIZE", values: ["M"] }), true);
+});
