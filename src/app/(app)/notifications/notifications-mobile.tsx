@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowUpRight,
@@ -20,6 +21,7 @@ import {
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
 import { LabeledRow, MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
 import { Routes } from "@/lib/routes";
+import { backAction } from "@/lib/back-navigation";
 import { cn } from "@/lib/utils";
 import { notificationHref } from "./notification-actions";
 import {
@@ -123,6 +125,14 @@ export function NotificationsMobile({
   const t = useTranslations("mobile.notifications");
   const tc = useTranslations();
   const locale = useLocale();
+  const router = useRouter();
+  const goBack = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const action = backAction(Routes.Notifications, Routes.More);
+    if (action.kind !== "back") return; // the link itself goes to More
+    event.preventDefault();
+    router.back();
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [detail, setDetail] = useState<NotificationRow | null>(null);
@@ -160,7 +170,8 @@ export function NotificationsMobile({
     <div className="min-h-full bg-canvas pb-6 lg:hidden">
       <header className="sticky top-0 z-20 bg-canvas/85 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
         <div className="flex items-center gap-3 px-ios-inset">
-          <Link href={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
+          {/* Opened from the Home bell or the More list: back returns there. */}
+          <Link href={Routes.More} onClick={goBack} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
           </Link>
           <h1 className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold", tab === "activity" && "text-center")}>{t("title")}</h1>

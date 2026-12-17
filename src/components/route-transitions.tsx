@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { iosMotionEnabled } from "@/components/ios-motion";
 import { routeSlideSuppressed } from "@/components/mobile-push-stack";
+import { notePathname } from "@/lib/back-navigation";
 
 type NavKind = "push" | "back" | "none";
 
@@ -22,6 +23,8 @@ type NavKind = "push" | "back" | "none";
 export function RouteTransitions({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
+  // Where in-app Back buttons return to (lib/back-navigation).
+  useEffect(() => notePathname(pathname), [pathname]);
   const resetTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
