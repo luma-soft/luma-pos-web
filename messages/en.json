@@ -3186,6 +3186,7 @@
       "baseUnit": "Base unit",
       "baseUnitPlaceholder": "piece, m, kg...",
       "addUnit": "Add unit",
+      "convertedCost": "Converted cost: {price} ₫/{unit}",
       "unitName": "Unit name",
       "unitNamePlaceholder": "box, case, m²...",
       "multiplier": "Conversion",
@@ -3236,6 +3237,7 @@
         "toBase": "In {base}",
         "perBase": "Per 1 {base}",
         "price": "Price",
+        "cost": "Cost",
         "stock": "Stock"
       },
       "normalProduct": "Standard product",

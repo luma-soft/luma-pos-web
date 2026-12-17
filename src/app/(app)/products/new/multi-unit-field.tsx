@@ -13,6 +13,7 @@ export function MultiUnitField() {
     useFormContext<CreateProductInput>();
   const baseUnit = watch("baseUnit") || "cái";
   const retailPrice = watch("retailPrice") ?? 0;
+  const costPrice = watch("costPrice") ?? 0;
   const { fields, append, remove } = useFieldArray({
     control,
     name: "units",
@@ -90,6 +91,12 @@ export function MultiUnitField() {
                     : "Giá riêng · Không tự đổi theo giá gốc"}
                 </p>
                 <p className="text-xs leading-5 text-slate-500">Để trống để dùng giá quy đổi.</p>
+                <p className="text-xs leading-5 text-slate-500">
+                  {t("products.units.convertedCost", {
+                    price: formatNumber(Math.round(costPrice * (watch(`units.${idx}.multiplier`) || 1))),
+                    unit: watch(`units.${idx}.unitName`) || "đơn vị",
+                  })}
+                </p>
               </Field>
 
               <label className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700 dark:text-slate-200 md:mt-[26px]">

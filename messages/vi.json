@@ -3186,6 +3186,7 @@
       "baseUnit": "Đơn vị cơ bản",
       "baseUnitPlaceholder": "viên, cái, m, kg...",
       "addUnit": "Thêm đơn vị",
+      "convertedCost": "Giá vốn quy đổi: {price} đ/{unit}",
       "unitName": "Tên đơn vị",
       "unitNamePlaceholder": "hộp, thùng, m²...",
       "multiplier": "Quy đổi",
@@ -3236,6 +3237,7 @@
         "toBase": "Quy đổi ra {base}",
         "perBase": "1 {base} bằng",
         "price": "Giá bán",
+        "cost": "Giá vốn",
         "stock": "Tồn kho"
       },
       "normalProduct": "Hàng hóa thường",

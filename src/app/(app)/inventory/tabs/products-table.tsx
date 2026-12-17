@@ -718,12 +718,13 @@ export function ProductUnitConversionTable({
 
   return (
     <div className="mt-3 max-w-full overflow-x-auto rounded-xl border border-border-soft">
-      <table className="w-full min-w-[420px] text-[13px]">
+      <table className="w-full min-w-[520px] text-[13px]">
         <thead className="bg-slate-50 text-xs font-semibold text-slate-500 dark:bg-slate-800/60">
           <tr>
             <th className="px-3 py-1.5 text-left">{t("products.expand.unitConversion.unit")}</th>
             <th className={cell}>{t("products.expand.unitConversion.toBase", { base })}</th>
             <th className={cell}>{t("products.expand.unitConversion.perBase", { base })}</th>
+            <th className={cell}>{t("products.expand.unitConversion.cost")}</th>
             <th className={cell}>{t("products.expand.unitConversion.price")}</th>
             <th className={cell}>{t("products.expand.unitConversion.stock")}</th>
           </tr>
@@ -752,6 +753,7 @@ export function ProductUnitConversionTable({
                 <td className={cell}>
                   {formatNumber(1 / row.multiplier)} {row.unitName}
                 </td>
+                <td className={cell}>{formatCurrency(row.costPrice)}</td>
                 <td className={cell}>{formatCurrency(row.retailPrice)}</td>
                 <td className={cell}>{formatNumber(row.totalStock)}</td>
               </tr>
