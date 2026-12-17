@@ -111,6 +111,8 @@ export function AttributesField({ locked = false, allowValueEdits = false, layou
                     aria-label={t("products.attributes.nameLabel")}
                     disabled={!loaded || locked || (currentAttributes[idx]?.valueIds ?? []).some((id) => protectedIds.has(id))}
                     menuMinWidth={260}
+                    searchable
+                    searchPlaceholder={t("products.attributes.search")}
                     rootClassName={layout === "ios" ? "w-full" : undefined}
                     className={layout === "ios" ? "min-h-12 text-base" : undefined}
                     placeholderTx="products.attributes.namePlaceholder"

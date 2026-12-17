@@ -215,7 +215,8 @@ function productToLine(
     quantity: seed?.quantity ?? 1,
     unitCost: seed?.unitCost ?? Math.round(baseCost * multiplier),
     discInput: seed?.discountInput ?? seed?.discount ?? 0,
-    discMode: seed?.discountMode ?? "vnd",
+    // New lines default to %; a saved amount without a mode stays in đ.
+    discMode: seed?.discountMode ?? (seed?.discount ? "vnd" : "pct"),
   };
 }
 

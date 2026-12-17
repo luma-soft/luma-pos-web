@@ -3157,6 +3157,7 @@
       "empty": "No attributes yet. Add traits like color, size, pressure...",
       "add": "Add attribute",
       "namePlaceholder": "Select attribute",
+      "search": "Search attributes",
       "valuePlaceholder": "Enter value and press Enter",
       "create": "Create attribute",
       "manage": "Manage attributes",
