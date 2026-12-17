@@ -81,6 +81,7 @@ export async function OrderEditHistory({ entries, variant = "desktop" }: { entri
                 ))}
               </ul>
             )}
+            {entry.linesUnknown && <p className="text-xs italic text-slate-500">{t("orders.editHistory.linesUnknown")}</p>}
             {entry.lines.length > 0 && (
               <ul className="divide-y divide-border-soft/60">
                 {entry.lines.map((line, index) => <LineChange key={`${line.kind}-${index}`} line={line} t={t} />)}

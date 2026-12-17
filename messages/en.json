@@ -4117,6 +4117,7 @@
   },
   "orders": {
     "editHistory": {
+      "linesUnknown": "No line data from before this edit.",
       "title": "Edit history",
       "count": "{count, plural, one {# edit} other {# edits}}",
       "unknownActor": "Unknown editor",
@@ -4129,6 +4130,7 @@
         "changed": "Changed"
       },
       "fields": {
+        "code": "Code",
         "total": "Total",
         "discount": "Discount",
         "shippingFee": "Shipping fee",

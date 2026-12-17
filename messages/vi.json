@@ -4117,6 +4117,7 @@
   },
   "orders": {
     "editHistory": {
+      "linesUnknown": "Không có dữ liệu hàng trước lần sửa này.",
       "title": "Lịch sử chỉnh sửa",
       "count": "{count, number} lần sửa",
       "unknownActor": "Không rõ người sửa",
@@ -4129,6 +4130,7 @@
         "changed": "Sửa"
       },
       "fields": {
+        "code": "Mã đơn",
         "total": "Tổng tiền",
         "discount": "Giảm giá",
         "shippingFee": "Phí vận chuyển",
