@@ -67,6 +67,8 @@ function isTranslatorInit(node, hookName) {
   return { namespace: null }; // unknown namespace
 }
 
+const HOOKS_WITH_DEPENDENCIES = new Set(["useMemo", "useCallback", "useEffect", "useLayoutEffect", "useInsertionEffect", "useImperativeHandle"]);
+
 export function collect() {
   const messages = JSON.parse(fs.readFileSync(path.join(root, "messages/en.json"), "utf8"));
   const nodes = messageNodes(messages);
@@ -74,9 +76,18 @@ export function collect() {
   const kept = new Set();
   const rootDynamicCalls = [];
   const unknownNamespace = [];
+  const wholeNamespaces = [];
+  // Which files keep each key (route-scoped messages must stay in their screen).
+  const keySources = new Map();
+  let currentFile = null;
   const keepIfNode = (candidate) => {
     const trimmed = candidate.endsWith(".") ? candidate.slice(0, -1) : candidate;
-    if (nodes.has(trimmed)) kept.add(trimmed);
+    if (!nodes.has(trimmed)) return;
+    kept.add(trimmed);
+    if (currentFile) {
+      if (!keySources.has(trimmed)) keySources.set(trimmed, new Set());
+      keySources.get(trimmed).add(currentFile);
+    }
   };
   const join = (ns, key) => (ns ? `${ns}.${key}` : key);
   const keepHarvested = (candidate) => {
@@ -89,6 +100,7 @@ export function collect() {
     if (OWN_CATALOG_FILES.has(path.relative(root, file))) continue;
     const text = fs.readFileSync(file, "utf8");
     const relative = path.relative(root, file);
+    currentFile = relative;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const serverCallArgs = new Set();
     const translatorArgs = new Set();
@@ -154,6 +166,15 @@ export function collect() {
     };
     const merge = (a, b) => (a && b ? { exact: [...a.exact, ...b.exact], prefixes: [...a.prefixes, ...b.prefixes] } : null);
 
+    // `[t]` as a hook's dependency list only names the translator.
+    const inDependencyList = (identifier) => {
+      const list = identifier.parent;
+      if (!ts.isArrayLiteralExpression(list) || !ts.isCallExpression(list.parent)) return false;
+      const hook = list.parent.expression;
+      const name = ts.isIdentifier(hook) ? hook.text : ts.isPropertyAccessExpression(hook) ? hook.name.text : "";
+      return HOOKS_WITH_DEPENDENCIES.has(name) && list.parent.arguments.at(-1) === list;
+    };
+
     // Pass 2: calls, escapes and literals.
     (function visit(node) {
       if (ts.isCallExpression(node)) {
@@ -181,6 +202,7 @@ export function collect() {
               }
             } else if (namespace) {
               keepIfNode(namespace);
+              wholeNamespaces.push(`${namespace} ← ${relative}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: t(${node.arguments[0]?.getText().slice(0, 60)})`);
             } else {
               rootDynamicCalls.push(`${relative}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${node.arguments[0]?.getText().slice(0, 80)}`);
             }
@@ -193,8 +215,12 @@ export function collect() {
         const parent = node.parent;
         const called = (ts.isCallExpression(parent) && parent.expression === node)
           || (ts.isPropertyAccessExpression(parent) && parent.expression === node)
-          || (ts.isVariableDeclaration(parent) && parent.name === node);
-        if (!called && escaping.namespace) keepIfNode(escaping.namespace);
+          || (ts.isVariableDeclaration(parent) && parent.name === node)
+          || inDependencyList(node);
+        if (!called && escaping.namespace) {
+          keepIfNode(escaping.namespace);
+          wholeNamespaces.push(`${escaping.namespace} ← ${relative}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${parent.getText().slice(0, 60)}`);
+        }
       }
       // Rule 3. Never a whole top-level namespace from a bare literal: "einvoice."
       // in error.message.startsWith("einvoice.") or a tableId is not a key read.
@@ -211,6 +237,7 @@ export function collect() {
     })(source);
   }
 
+  currentFile = null;
   // Rule 4: error-code subtrees ("errors", "orders.errors"…) stay whole; server
   // actions return those codes and the client shows t(result.error).
   for (const node of nodes) if (node === "errors" || node.endsWith(".errors")) kept.add(node);
@@ -218,7 +245,7 @@ export function collect() {
   // Drop paths already covered by a kept ancestor.
   const sorted = [...kept].sort();
   const minimal = sorted.filter((key) => !sorted.some((other) => other !== key && key.startsWith(`${other}.`)));
-  return { keys: minimal, rootDynamicCalls, unknownNamespace };
+  return { keys: minimal, rootDynamicCalls, unknownNamespace, wholeNamespaces, keySources };
 }
 
 function render(keys) {
@@ -226,12 +253,14 @@ function render(keys) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { keys, rootDynamicCalls, unknownNamespace } = collect();
+  const { keys, rootDynamicCalls, unknownNamespace, wholeNamespaces } = collect();
   if (process.argv.includes("--report")) {
     console.log(`kept paths: ${keys.length}`);
     console.log(`root translator calls with a key read at run time: ${rootDynamicCalls.length}`);
     console.log(rootDynamicCalls.join("\n"));
     console.log(`translators with unknown namespace: ${unknownNamespace.length}`);
+    console.log(`namespaces kept whole (key read at run time, or translator passed on): ${wholeNamespaces.length}`);
+    console.log(wholeNamespaces.join("\n"));
   }
   if (process.argv.includes("--check")) {
     const current = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : "";

@@ -10,6 +10,7 @@ import vi from "../../messages/vi.json";
 import { collect } from "../../scripts/client-message-keys.mjs";
 import { clientMessages } from "./client-messages";
 import { IntlClientProvider } from "./intl-client-provider";
+import { mergeMessages, pickMessagePaths, ROUTE_MESSAGES } from "./route-messages";
 
 const generated = JSON.parse(fs.readFileSync(path.join(import.meta.dir, "client-message-keys.generated.json"), "utf8"));
 const analysis = collect();
@@ -29,7 +30,8 @@ test("client message keys match the source (run `bun run i18n:client-keys`)", ()
 
 test("every key client code references is in the messages sent to the browser", () => {
   for (const [name, messages] of [["en", en], ["vi", vi]]) {
-    const picked = clientMessages(messages);
+    // Route-scoped subtrees arrive with their screen (RouteMessages).
+    const picked = mergeMessages(clientMessages(messages), pickMessagePaths(messages, Object.keys(ROUTE_MESSAGES)));
     const missing = analysis.keys.filter((key) => has(messages, key) && !has(picked, key));
     expect({ locale: name, missing }).toEqual({ locale: name, missing: [] });
   }
@@ -68,4 +70,33 @@ test("a key missing from the trimmed messages renders empty, never the raw key",
     createElement(Probe, { id: "pos.notSentToBrowser" }),
   ));
   expect(html).toBe("<span>Đồng ý</span><span></span>");
+});
+
+test("route-scoped messages stay out of the root provider and are read only by their screen", () => {
+  const related = (key, scoped) => key === scoped || key.startsWith(`${scoped}.`) || scoped.startsWith(`${key}.`);
+  for (const [scoped, folders] of Object.entries(ROUTE_MESSAGES)) {
+    expect(has(clientMessages(vi), scoped)).toBe(false);
+    expect(has(pickMessagePaths(vi, [scoped]), scoped)).toBe(true);
+    const outside = [];
+    for (const [key, files] of analysis.keySources) {
+      if (!related(key, scoped)) continue;
+      for (const file of files) {
+        if (!file.startsWith("src/i18n/") && !folders.some((folder) => file.startsWith(folder))) outside.push(`${key} ← ${file}`);
+      }
+    }
+    expect({ scoped, outside }).toEqual({ scoped, outside: [] });
+  }
+});
+
+test("a screen's own messages are readable inside RouteMessages, with the root ones", async () => {
+  const { ScopedMessages } = await import("./scoped-messages.tsx");
+  const html = renderToStaticMarkup(createElement(
+    IntlClientProvider,
+    { locale: "vi", timeZone: "Asia/Ho_Chi_Minh", messages: clientMessages(vi) },
+    createElement(ScopedMessages, { extra: pickMessagePaths(vi, ["notifications.activity"]) },
+      createElement(Probe, { id: "notifications.activity.customerActor" }),
+      createElement(Probe, { id: "common.close" })),
+    createElement(Probe, { id: "notifications.activity.customerActor" }),
+  ));
+  expect(html).toBe(`<span>${vi.notifications.activity.customerActor}</span><span>${vi.common.close}</span><span></span>`);
 });
