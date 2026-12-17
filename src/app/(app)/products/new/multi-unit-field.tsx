@@ -10,7 +10,7 @@ import type { CreateProductInput } from "@/lib/products/create-product-schema";
 
 // One row per unit, like KiotViet's "Hàng cùng loại" table. Below lg each row
 // becomes a card and every cell shows its own label.
-const ROW_GRID = "grid grid-cols-2 gap-3 lg:grid-cols-[minmax(140px,1.3fr)_110px_minmax(140px,1fr)_150px_160px_110px_44px] lg:items-center lg:gap-3";
+const ROW_GRID = "grid grid-cols-2 gap-3 lg:grid-cols-[minmax(120px,1fr)_100px_minmax(130px,1fr)_180px_180px_96px_44px] lg:items-center lg:gap-3";
 const LOCKED = "bg-surface-2 text-slate-600 dark:text-slate-300";
 
 function Cell({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
@@ -69,6 +69,7 @@ export function MultiUnitField() {
             <MoneyInput
               value={watch("costPrice")}
               onChange={(v) => setValue("costPrice", v ?? 0, { shouldDirty: true })}
+              suffix={`đ/${baseUnit}`}
               decimals={2}
               min={0}
               readOnly={costLocked}
@@ -80,6 +81,7 @@ export function MultiUnitField() {
             <MoneyInput
               value={watch("retailPrice")}
               onChange={(v) => setValue("retailPrice", v ?? 0, { shouldDirty: true })}
+              suffix={`đ/${baseUnit}`}
               decimals={2}
               min={0}
               aria-label={`${labels.price} mỗi ${baseUnit}`}
@@ -129,6 +131,7 @@ export function MultiUnitField() {
                   value={convertedCost}
                   onChange={() => undefined}
                   readOnly
+                  suffix={`đ/${unitName}`}
                   className={LOCKED}
                   title={t("products.units.costLockedHint")}
                   aria-label={`${labels.cost} mỗi ${unitName}`}
@@ -140,6 +143,7 @@ export function MultiUnitField() {
                   // Typing the converted price back (or clearing) returns to the
                   // automatic price, so it keeps following the base price.
                   onChange={(v) => setValue(`units.${idx}.priceOverride`, v == null || Math.round(v) === convertedPrice ? null : v, { shouldDirty: true })}
+                  suffix={`đ/${unitName}`}
                   decimals={2}
                   min={0}
                   aria-label={`${labels.price} mỗi ${unitName}`}
