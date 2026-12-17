@@ -18,6 +18,7 @@ import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { editSettlement } from "@/lib/pos/edit-settlement";
 import { OverpaySummary, type OverpayChoice } from "@/components/pos/overpay-summary";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { Combobox } from "@/components/combobox";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -30,8 +31,7 @@ import { RowPreviewModal } from "@/components/data-table";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { PrintDoc, type PrintLine } from "@/components/print/print-doc";
 import { AiQuickActionButton } from "@/components/ai-quick-actions/ai-quick-action-button";
-import { AiQuickActionModal } from "@/components/ai-quick-actions/ai-quick-action-modal";
-import { CustomerCreateDialog, type CustomerCreateResult } from "@/components/partners/customer-create-dialog";
+import type { CustomerCreateResult } from "@/components/partners/customer-create-dialog";
 import { CameraQuotePanel, type CameraQuotePackage } from "@/components/pos/camera-quote-panel";
 import { PosQuickLineDialog, type QuickPosLineInput } from "@/components/pos/pos-quick-line-dialog";
 import {
@@ -161,6 +161,13 @@ import { sortProductsBySort } from "@/lib/product-sort-policy";
 import { sameOriginVietQrImageUrl } from "@/lib/payments/vietqr";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { unitResultScanFields } from "@/lib/scan-match";
+
+// Opened on demand and only usable online (AI, creating a customer on the
+// server), so they load as their own chunks after the screen is interactive
+// instead of in its first load. They stay mounted, so the chunks still load
+// (and are cached by the service worker) right after hydration.
+const AiQuickActionModal = dynamic(() => import("@/components/ai-quick-actions/ai-quick-action-modal").then((module) => module.AiQuickActionModal));
+const CustomerCreateDialog = dynamic(() => import("@/components/partners/customer-create-dialog").then((module) => module.CustomerCreateDialog));
 
 type CartLine = {
   key: string;

@@ -9,7 +9,12 @@ const routes = readSource("../../../lib/routes.ts", import.meta.url);
 const aiActions = readSource("../../../lib/ai/actions.ts", import.meta.url);
 const productForm = readSource("./new/product-form.tsx", import.meta.url);
 const productModalFrame = readSource("../../../components/product-modal-frame.tsx", import.meta.url);
-const productsModal = readSource("../inventory/tabs/products.tsx", import.meta.url);
+// The product editor modal lives in its own modules (the POS loads the form lazily).
+const productsModal = [
+  "../inventory/tabs/products.tsx",
+  "../inventory/tabs/product-editor-modal.tsx",
+  "../inventory/tabs/product-editor-data.ts",
+].map((file) => readSource(file, import.meta.url)).join("\n");
 const productsTable = readSource("../inventory/tabs/products-table.tsx", import.meta.url);
 const interceptedDetailPage = readSource("../@productModal/(.)products/[id]/page.tsx", import.meta.url);
 const productDetailDialog = readSource("../../../components/product-detail-dialog.tsx", import.meta.url);
@@ -92,8 +97,8 @@ test("product save refreshes only when the editor stays open", () => {
 test("save and create another continues from the product that was just created", () => {
   expect(productForm).toContain("sameTypeHref(result.data.createdProductId ?? result.data.id)");
   expect(productForm).toContain("groupAdding ? variantTemplateName ?? form.watch(\"name\")");
-  expect(productsModal).toContain('key={`${modal}-${templateProduct?.id ?? "blank"}`}');
-  expect(productsModal).toContain('variantTemplateName={seedMode === "groupAdd" ? templateProduct?.name : undefined}');
+  expect(productsModal).toContain('key: `${modal}-${templateProduct?.id ?? "blank"}`');
+  expect(productsModal).toContain('variantTemplateName: seedMode === "groupAdd" ? templateProduct?.name : undefined');
   const variantSave = productForm.slice(
     productForm.indexOf("if (values.variantGroupId || values.variantChildren.length > 0)"),
     productForm.indexOf("if (isEdit && productId)"),

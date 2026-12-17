@@ -18,7 +18,7 @@ import { getProductSortPreference } from "@/lib/product-sort-preference-server";
 import { getSyncRelayConfig } from "@/lib/sync/config";
 import { PosClient, type PosSourceInvoice } from "./pos-client";
 import type { PosInitialContext } from "./pos-client";
-import { ProductEditorModal } from "@/app/(app)/inventory/tabs/products";
+import { PosProductEditorModal } from "./pos-product-editor-modal";
 import { EditBlockedNotice } from "@/components/edit-blocked-notice";
 
 export const dynamic = "force-dynamic";
@@ -334,7 +334,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
       </div>
     </div>
     {productModalParams.productModal === "create" && (
-      <ProductEditorModal
+      <PosProductEditorModal
         searchParams={productModalParams}
         closeNavigation="replace"
         cancelNavigation="replace"
