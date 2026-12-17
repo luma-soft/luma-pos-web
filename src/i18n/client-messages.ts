@@ -1,23 +1,31 @@
 import type { AbstractIntlMessages } from "next-intl";
+import clientKeys from "./client-message-keys.generated.json";
 
 /**
- * Top-level message namespaces no client component reads through next-intl,
- * so the root NextIntlClientProvider leaves them out of every page's payload.
- * Server code (getTranslations) still sees the full catalog.
- *
- * - legacy: hashed keys read only through catalogText/legacyText, which use
- *   their own generated subset (src/lib/i18n/catalog-subset.generated.json).
- * - internalNotifications, mediaMetadata, stub: server-only copy.
- *
- * client-messages.test.mjs fails when client code starts referencing one of
- * these; remove it from the list then.
+ * The messages the root NextIntlClientProvider sends to the browser: only the
+ * keys client code can read (scripts/client-message-keys.mjs finds them; run
+ * `bun run i18n:client-keys` after changing translations in client code).
+ * Server code (getTranslations) still reads the full catalog. If a client
+ * component asks for a key left out anyway, IntlClientProvider loads the
+ * full catalog instead of showing the raw key.
  */
-export const SERVER_ONLY_NAMESPACES = ["legacy", "internalNotifications", "mediaMetadata", "stub"] as const;
+const KEPT = new Set<string>(clientKeys);
+
+function pick(value: unknown, path: string): unknown {
+  if (path && KEPT.has(path)) return value;
+  if (!value || typeof value !== "object") return undefined;
+  const picked: Record<string, unknown> = {};
+  let any = false;
+  for (const [key, child] of Object.entries(value)) {
+    const result = pick(child, path ? `${path}.${key}` : key);
+    if (result !== undefined) {
+      picked[key] = result;
+      any = true;
+    }
+  }
+  return any ? picked : undefined;
+}
 
 export function clientMessages(messages: AbstractIntlMessages): AbstractIntlMessages {
-  const picked: AbstractIntlMessages = {};
-  for (const [namespace, value] of Object.entries(messages)) {
-    if (!(SERVER_ONLY_NAMESPACES as readonly string[]).includes(namespace)) picked[namespace] = value;
-  }
-  return picked;
+  return (pick(messages, "") ?? {}) as AbstractIntlMessages;
 }

@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTimeZone } from "next-intl/server";
 import { clientMessages } from "@/i18n/client-messages";
+import { IntlClientProvider } from "@/i18n/intl-client-provider";
 import { getTheme, getMode } from "@/lib/theme/cookie";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
@@ -38,6 +38,7 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const timeZone = await getTimeZone();
   const theme = await getTheme();
   const mode = await getMode();
 
@@ -55,10 +56,10 @@ export default async function RootLayout({
         <Script id="data-table-fill-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: DATA_TABLE_FILL_INIT }} />
         <ServiceWorkerRegister />
         <SafariChromeColorSync />
-        <NextIntlClientProvider messages={clientMessages(messages)}>
+        <IntlClientProvider locale={locale} timeZone={timeZone} messages={clientMessages(messages)}>
           <DismissKeyboardOnOutsidePress />
           <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
-        </NextIntlClientProvider>
+        </IntlClientProvider>
       </body>
     </html>
   );
