@@ -51,6 +51,7 @@ import { MultiUnitField } from "./multi-unit-field";
 import { UnitPriceConfirmation } from "./unit-price-confirmation";
 import { buildUnitPriceReview, normalizeUnitPriceDraft, type UnitPricingSnapshot, type UnitPriceBook } from "@/lib/products/unit-price-edit";
 import { AttributesField } from "./attributes-field";
+import { withoutBlankAttributeDrafts } from "./variant-child-drafts";
 import { VariantChildrenField } from "./variant-children-field";
 import { prepareVariantAddition, variantAddFieldLabel } from "@/lib/products/variant-add";
 import { normalizeVariantAttributes } from "@/lib/products/variant-model";
@@ -146,6 +147,11 @@ function specsWithOrderNote(
   return Object.keys(next).length > 0 ? next : null;
 }
 
+const zodProductResolver = zodResolver(createProductSchema);
+/** An unfilled "Thêm thuộc tính" row is ignored, not reported as an invalid attribute. */
+const productFormResolver: typeof zodProductResolver = (values, context, options) =>
+  zodProductResolver({ ...values, attributes: withoutBlankAttributeDrafts(values.attributes ?? []) }, context, options);
+
 export interface NewProductFormProps {
   storeId: string;
   publicMediaBaseUrl: string;
@@ -216,10 +222,12 @@ export function NewProductForm({
     else if (closeNavigation !== "push") router.replace(href);
     else router.push(href);
   };
-  const createdProductHref = (id: string) => {
-    if (!createdProductReturnTo) return null;
+  const createdProductHref = (ids: readonly string[]) => {
+    if (!createdProductReturnTo || ids.length === 0) return null;
     const url = new URL(createdProductReturnTo, window.location.origin);
-    url.searchParams.set("createdProductId", id);
+    // A variant group creates one sellable SKU per combination; hand all back.
+    if (ids.length === 1) url.searchParams.set("createdProductId", ids[0]);
+    else url.searchParams.set("createdProductIds", ids.join(","));
     return `${url.pathname}${url.search}${url.hash}`;
   };
 
@@ -245,7 +253,7 @@ export function NewProductForm({
   // silently dropped stock edits ("Tồn kho" saved but never changed).
   const savedDefaults = useRef(formDefaults);
   const form = useForm<CreateProductInput, unknown, CreateProductOutput>({
-    resolver: zodResolver(createProductSchema),
+    resolver: productFormResolver,
     defaultValues: formDefaults,
   });
   const initialPricing = useRef<UnitPricingSnapshot>({
@@ -413,7 +421,7 @@ export function NewProductForm({
       const href =
         submitIntent === "sameType"
           ? sameTypeHref(result.data.id)
-          : createdProductHref(result.data.id) ?? (isModal ? doneHref : Routes.product(result.data.id));
+          : createdProductHref(result.data.createdProductIds.length ? result.data.createdProductIds : [result.data.id]) ?? (isModal ? doneHref : Routes.product(result.data.id));
       if (isModal && submitIntent === "save" && !deferProductDetailRefresh) dismissProductModalAfterSave?.();
       navigateAfterModal(href);
       return;
@@ -527,7 +535,7 @@ export function NewProductForm({
         return;
       }
       if (isModal) dismissProductModalAfterSave?.();
-      navigateAfterModal(createdProductHref(res.data.id) ?? doneHref);
+      navigateAfterModal(createdProductHref([res.data.id]) ?? doneHref);
       return;
     }
     form.setError("root", { message: res.error });
@@ -577,7 +585,7 @@ export function NewProductForm({
     : sourceVariantTemplateName;
   const groupManaging = groupEditing && !groupAdding;
   const variantEnabled = productKind === "product" && (!isEdit || groupEditing);
-  const hasVariants = variantEnabled && (form.watch("attributes") ?? []).some((attribute) => attribute.createsVariants !== false);
+  const hasVariants = variantEnabled && withoutBlankAttributeDrafts(form.watch("attributes") ?? []).some((attribute) => attribute.createsVariants !== false);
   const rawError = form.formState.errors.root?.message ?? form.formState.errors.variantChildren?.message ?? form.formState.errors.attributes?.message;
   const displayError = rawError && rawError.includes(".") && !rawError.includes(" ") ? t(rawError) : rawError;
 

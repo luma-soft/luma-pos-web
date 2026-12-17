@@ -2,6 +2,16 @@ import { reconcileVariantRows, variantCombinationBudget, type VariantCombination
 import type { CreateProductInput } from "@/lib/products/create-product-schema";
 
 type Child = NonNullable<CreateProductInput["variantChildren"]>[number];
+type Attribute = NonNullable<CreateProductInput["attributes"]>[number];
+
+/** A row just added with "Thêm thuộc tính" is a draft until it has a name or a value. */
+export function isBlankAttributeDraft(attribute: Partial<Attribute>): boolean {
+  return !attribute.name?.trim() && !(attribute.values ?? []).some((value) => value.trim());
+}
+
+export function withoutBlankAttributeDrafts<T extends Partial<Attribute>>(attributes: readonly T[]): T[] {
+  return attributes.filter((attribute) => !isBlankAttributeDraft(attribute));
+}
 
 /** Capture once at form open. Draft exclusions cannot increase the creation limit. */
 export function initialVariantCombinationBudget(values: Partial<CreateProductInput>): number | undefined {

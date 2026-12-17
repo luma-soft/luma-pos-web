@@ -79,7 +79,7 @@ describe("purchase freight", () => {
 
   test("returning from product creation passes the created product back to the form", async () => {
     const page = await NewPurchasePage({ searchParams: Promise.resolve({ createdProductId: productId }) });
-    expect(page.props.createdProductId).toBe(productId);
+    expect(page.props.createdProductIds).toEqual([productId]);
     expect(page.props.initialProducts.map((product) => product.id)).toEqual([productId]);
     expect(renderToStaticMarkup(page)).toContain("Ống nhựa");
   });

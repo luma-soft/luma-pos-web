@@ -19,7 +19,7 @@ export const OVERLAY_ONLY_PARAMS = [
 
 const TRANSIENT_PARAMS = [
   ...OVERLAY_ONLY_PARAMS,
-  "expanded", "expandedReturn", "createdProductId",
+  "expanded", "expandedReturn", "createdProductId", "createdProductIds",
 ];
 
 const lastQueryByPath = new Map<string, string>();

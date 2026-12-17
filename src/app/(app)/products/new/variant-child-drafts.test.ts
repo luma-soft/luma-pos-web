@@ -34,3 +34,11 @@ test("the initial form budget counts saved members and saved exclusions, never a
   assert.equal(initialVariantCombinationBudget({ variantGroupId: "group", variantChildren, excludedCombinationKeys: ["old-exclusion"] }), 437);
   assert.equal(initialVariantCombinationBudget({ variantChildren, excludedCombinationKeys: ["draft-exclusion"] }), undefined);
 });
+
+test("a freshly added attribute row is ignored until it has a name or value", async () => {
+  const { withoutBlankAttributeDrafts } = await import("./variant-child-drafts");
+  const draft = { name: "", values: [], createsVariants: true };
+  assert.deepEqual(withoutBlankAttributeDrafts([...attributes, draft]), attributes);
+  assert.equal(buildVariantCombinations(withoutBlankAttributeDrafts([...attributes, draft])).length, 1);
+  assert.equal(withoutBlankAttributeDrafts([{ name: "", values: ["Đỏ"], createsVariants: true }]).length, 1);
+});

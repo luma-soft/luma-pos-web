@@ -255,7 +255,7 @@ export function PurchaseForm({
   purchaseId,
   purchaseCode,
   purchaseStatus,
-  createdProductId,
+  createdProductIds,
   aiPreview = false,
 }: {
   options: PurchaseFormOptions;
@@ -265,7 +265,7 @@ export function PurchaseForm({
   purchaseId?: string;
   purchaseCode?: string;
   purchaseStatus?: "draft" | "received";
-  createdProductId?: string;
+  createdProductIds?: readonly string[];
   aiPreview?: boolean;
   canEditCompanyPrices?: boolean;
 }) {
@@ -321,36 +321,41 @@ export function PurchaseForm({
   }, [createdSuppliers, options.suppliers]);
   const selectedSupplier = supplierOptions.find((supplier) => supplier.id === supplierId);
 
+  const createdProductKey = createdProductIds?.join(",") ?? "";
   useEffect(() => {
-    if (mode !== "create" || !createdProductId) return;
+    if (mode !== "create" || !createdProductKey) return;
 
-    if (createdProductRefreshRef.current !== createdProductId) {
-      createdProductRefreshRef.current = createdProductId;
+    if (createdProductRefreshRef.current !== createdProductKey) {
+      createdProductRefreshRef.current = createdProductKey;
       void catalog.refresh();
     }
 
-    // The server page includes the created product in initialProducts. Add it
-    // to the existing draft after the product modal closes, then remove the
-    // hand-off query so the refreshed catalog can serve later searches.
-    const createdProduct = initialProducts.find((product) => product.id === createdProductId);
-    if (!createdProduct) return;
+    // The server page includes the created products in initialProducts. A
+    // variant group hands back every new SKU; add all of them to the draft
+    // after the product modal closes, then remove the hand-off query so the
+    // refreshed catalog can serve later searches.
+    const createdIds = createdProductKey.split(",");
+    const createdProducts = createdIds.flatMap((id) => initialProducts.filter((product) => product.id === id));
+    if (createdProducts.length === 0) return;
 
     // Defer the handoff to the next frame, and consume the URL only after
-    // the new item has been queued in the draft. This avoids setState inside
+    // the new items have been queued in the draft. This avoids setState inside
     // effect setup without changing the product modal handoff contract.
     const frame = window.requestAnimationFrame(() => {
-      setLines((currentLines) => currentLines.some((line) => line.productId === createdProduct.id)
-        ? currentLines
-        : [productToLine(createdProduct), ...currentLines]);
+      setLines((currentLines) => {
+        const added = createdProducts.filter((product) => !currentLines.some((line) => line.productId === product.id));
+        return added.length ? [...added.map((product) => productToLine(product)), ...currentLines] : currentLines;
+      });
 
       const params = new URLSearchParams(window.location.search);
-      if (!params.has("createdProductId")) return;
+      if (!params.has("createdProductId") && !params.has("createdProductIds")) return;
       params.delete("createdProductId");
+      params.delete("createdProductIds");
       const query = params.toString();
       router.replace(`${window.location.pathname}${query ? `?${query}` : ""}`, { scroll: false });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [catalog, createdProductId, initialProducts, mode, router]);
+  }, [catalog, createdProductKey, initialProducts, mode, router]);
 
   useEffect(() => {
     if (mode !== "create" || !aiPreview) return;
@@ -519,6 +524,7 @@ export function PurchaseForm({
   function openProductCreator(productKind: ProductKind) {
     const params = new URLSearchParams(window.location.search);
     params.delete("createdProductId");
+    params.delete("createdProductIds");
     const query = params.toString();
     const returnTo = `${window.location.pathname}${query ? `?${query}` : ""}`;
     router.push(Routes.productCreateForReturn(returnTo, productKind), { scroll: false });

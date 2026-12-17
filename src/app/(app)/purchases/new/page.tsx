@@ -33,7 +33,10 @@ export default async function NewPurchasePage({ searchParams }: Props) {
   const sp = await searchParams;
   const productId = typeof sp.productId === "string" && UUID_RE.test(sp.productId) ? sp.productId : null;
   const productIds = csvUuids(sp.productIds);
-  const createdProductId = typeof sp.createdProductId === "string" && UUID_RE.test(sp.createdProductId) ? sp.createdProductId : null;
+  const createdProductIds = [
+    ...csvUuids(sp.createdProductIds),
+    ...(typeof sp.createdProductId === "string" && UUID_RE.test(sp.createdProductId) ? [sp.createdProductId] : []),
+  ].filter((id, index, values) => values.indexOf(id) === index);
   const copyFrom = typeof sp.copyFrom === "string" && UUID_RE.test(sp.copyFrom) ? sp.copyFrom : null;
   const aiPreview = sp.source === "ai-preview";
   const source = copyFrom ? await getPurchase(context.storeId, copyFrom).catch(() => null) : null;
@@ -42,7 +45,7 @@ export default async function NewPurchasePage({ searchParams }: Props) {
   const seedProductIds = source?.items.map((i) => i.productId) ?? [
     ...productIds,
     ...(productId ? [productId] : []),
-    ...(createdProductId ? [createdProductId] : []),
+    ...createdProductIds,
   ].filter((id, index, values) => values.indexOf(id) === index);
   const [options, initialProducts] = await Promise.all([
     getPurchaseFormOptions(context.storeId),
@@ -91,5 +94,5 @@ export default async function NewPurchasePage({ searchParams }: Props) {
     );
   }
 
-  return <PurchaseForm options={options} initialProducts={orderedInitialProducts} createdProductId={createdProductId ?? undefined} aiPreview={aiPreview} canEditCompanyPrices={context.role === "owner" || context.role === "manager"} />;
+  return <PurchaseForm options={options} initialProducts={orderedInitialProducts} createdProductIds={createdProductIds} aiPreview={aiPreview} canEditCompanyPrices={context.role === "owner" || context.role === "manager"} />;
 }
