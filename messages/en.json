@@ -4115,6 +4115,27 @@
     }
   },
   "orders": {
+    "editHistory": {
+      "title": "Edit history",
+      "count": "{count, plural, one {# edit} other {# edits}}",
+      "unknownActor": "Unknown editor",
+      "emptyValue": "(empty)",
+      "qty": "Qty",
+      "unitPrice": "Unit price",
+      "kinds": {
+        "added": "Added",
+        "removed": "Removed",
+        "changed": "Changed"
+      },
+      "fields": {
+        "total": "Total",
+        "discount": "Discount",
+        "shippingFee": "Shipping fee",
+        "paymentStatus": "Payment",
+        "projectName": "Project",
+        "note": "Note"
+      }
+    },
     "title": "Orders",
     "total": "{total} orders",
     "selectedCount": "{count} orders selected",

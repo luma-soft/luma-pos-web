@@ -4115,6 +4115,27 @@
     }
   },
   "orders": {
+    "editHistory": {
+      "title": "Lịch sử chỉnh sửa",
+      "count": "{count, number} lần sửa",
+      "unknownActor": "Không rõ người sửa",
+      "emptyValue": "(trống)",
+      "qty": "SL",
+      "unitPrice": "Đơn giá",
+      "kinds": {
+        "added": "Thêm",
+        "removed": "Bỏ",
+        "changed": "Sửa"
+      },
+      "fields": {
+        "total": "Tổng tiền",
+        "discount": "Giảm giá",
+        "shippingFee": "Phí vận chuyển",
+        "paymentStatus": "Thanh toán",
+        "projectName": "Công trình",
+        "note": "Ghi chú"
+      }
+    },
     "title": "Đơn hàng",
     "total": "{total} đơn",
     "selectedCount": "{count} đơn đã chọn",

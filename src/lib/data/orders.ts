@@ -4,7 +4,7 @@
 import "server-only";
 import type * as backend from "@backend/lib/data/orders";
 import { callBackend } from "@/lib/backend/rpc";
-export type { OrderStatusFilter, OrderPaymentFilter, OrderPaymentMethodFilter, OrderSourceFilter, OrderDocumentTypeFilter, OrderListFilters, OrderListResult, OrderListRow, OrderDetail } from "@backend/lib/data/orders";
+export type { OrderEditEntry, OrderEditFieldChange, OrderEditLineChange, OrderStatusFilter, OrderPaymentFilter, OrderPaymentMethodFilter, OrderSourceFilter, OrderDocumentTypeFilter, OrderListFilters, OrderListResult, OrderListRow, OrderDetail } from "@backend/lib/data/orders";
 
 export async function getOrders(...args: Parameters<typeof backend.getOrders>): Promise<Awaited<ReturnType<typeof backend.getOrders>>> {
   return callBackend("lib/data/orders.ts#getOrders", args);
@@ -12,4 +12,8 @@ export async function getOrders(...args: Parameters<typeof backend.getOrders>): 
 
 export async function getOrder(...args: Parameters<typeof backend.getOrder>): Promise<Awaited<ReturnType<typeof backend.getOrder>>> {
   return callBackend("lib/data/orders.ts#getOrder", args);
+}
+
+export async function getOrderEditHistory(...args: Parameters<typeof backend.getOrderEditHistory>): Promise<Awaited<ReturnType<typeof backend.getOrderEditHistory>>> {
+  return callBackend("lib/data/orders.ts#getOrderEditHistory", args);
 }

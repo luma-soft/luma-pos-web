@@ -5,7 +5,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Copy, ExternalLink, FilePlus2, Pencil, Undo2 } from "lucide-react";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
-import type { OrderDetail } from "@/lib/data/orders";
+import { getOrderEditHistory, type OrderDetail } from "@/lib/data/orders";
+import { OrderEditHistory } from "./order-edit-history";
 import { readOrderLinePricing } from "@/lib/orders/line-pricing-snapshot";
 import { getStoreSettings } from "@/lib/data/settings";
 import { getPrintTemplate, getPrintTemplatesForDoc } from "@/lib/print/template";
@@ -49,7 +50,11 @@ export async function OrderDetailPanel({
 }) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const context = await requireStoreContext();
-  const store = await getStoreSettings(context.storeId);
+  const [store, editHistory] = await Promise.all([
+    getStoreSettings(context.storeId),
+    // History is supplementary: a failed lookup must not hide the document.
+    getOrderEditHistory(context.storeId, order.id).catch(() => []),
+  ]);
   const total = Number(order.total);
   const paid = Number(order.amountPaid);
   // Returns deducted from the customer's debt lower what is still owed.
@@ -333,6 +338,8 @@ export async function OrderDetailPanel({
             {order.systemNote && <p className="mt-2 whitespace-pre-wrap text-[13px] text-ios-label-secondary">{order.systemNote}</p>}
           </div>
         </section>
+
+        <OrderEditHistory entries={editHistory} variant="mobile" />
       </div>
       <div className="max-lg:hidden">
       <div className={cn("mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between", compact && "mb-4")}>
@@ -549,6 +556,8 @@ export async function OrderDetailPanel({
               </div>
             </div>
           )}
+
+          <OrderEditHistory entries={editHistory} />
         </div>
 
         <div className="space-y-3 text-sm">
