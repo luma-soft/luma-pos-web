@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PurchaseDetailModal } from "@/app/(app)/inventory/tabs/purchase-detail-modal";
+import { LazyPurchaseDetailModal } from "@/app/(app)/inventory/tabs/lazy-purchase-detail-modal";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getPurchase } from "@/lib/data/inventory";
 import { getPrintTemplatesForDoc } from "@/lib/print/template";
@@ -31,6 +31,6 @@ export default async function PurchaseModalCatchAll({ params, searchParams }: Pr
   if (!purchase) notFound();
 
   return (
-    <PurchaseDetailModal purchase={purchase} printTemplates={printTemplates} />
+    <LazyPurchaseDetailModal purchase={purchase} printTemplates={printTemplates} />
   );
 }

@@ -28,6 +28,21 @@ mock.module("../../quotes/quote-actions", () => ({
   QuoteDeleteButton: () => null,
 }));
 
+mock.module("./order-detail-lazy-parts", () => ({
+  OrderActions: () => null,
+  PaymentForm: () => null,
+  CreateInvoiceFromDraftButton: () => null,
+  SendOrderZaloButton: () => null,
+  SharePrintDocButton: () => null,
+  BookingCreateOrderButton: () => null,
+  QuoteDeleteButton: () => null,
+  PrintTemplateMenu: () => null,
+  QuickEditDate: () => null,
+  QuickEditDateButton: () => null,
+  QuickEditNoteButton: () => null,
+  QuickEditNoteCard: () => null,
+}));
+
 const { OrderDetailPanel } = await import("./order-detail-panel.tsx");
 
 async function renderPanel({ compact = false, ...overrides } = {}) {

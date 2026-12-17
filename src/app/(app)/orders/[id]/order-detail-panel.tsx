@@ -11,8 +11,20 @@ import { getStoreSettings } from "@/lib/data/settings";
 import { getPrintTemplate, getPrintTemplatesForDoc } from "@/lib/print/template";
 import type { ShareablePrintDocType } from "@/lib/print/share-document";
 import { OrderStatusBadge, PaymentStatusBadge } from "../status-badges";
-import { CreateInvoiceFromDraftButton, OrderActions, PaymentForm, SendOrderZaloButton } from "./order-actions";
-import { SharePrintDocButton } from "./share-print-doc-button";
+import {
+  BookingCreateOrderButton,
+  CreateInvoiceFromDraftButton,
+  OrderActions,
+  PaymentForm,
+  PrintTemplateMenu,
+  QuickEditDate,
+  QuickEditDateButton,
+  QuickEditNoteButton,
+  QuickEditNoteCard,
+  QuoteDeleteButton,
+  SendOrderZaloButton,
+  SharePrintDocButton,
+} from "./order-detail-lazy-parts";
 import { buttonVariants, modalActionSizeClassName } from "@/components/ui/button-variants";
 import { OrderDetailActionGroup } from "@/components/order-detail-action-group";
 import { DisabledEditTooltip } from "@/components/disabled-edit-tooltip";
@@ -20,14 +32,11 @@ import { ProfitVisibility } from "@/components/profit-visibility";
 import { OrderProductLink } from "@/components/order-product-link";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { productDisplayName } from "@/lib/products/variant-presentation";
-import { BookingCreateOrderButton, QuoteDeleteButton } from "../../quotes/quote-actions";
-import { PrintTemplateMenu } from "@/components/print/print-template-menu";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { MobileDetailNav } from "@/components/mobile-detail-nav";
 import { mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
 import { Package } from "lucide-react";
 import { MANAGER_ROLES, SALES_ACCESS_ROLES } from "@/lib/auth/roles";
-import { QuickEditDate, QuickEditDateButton, QuickEditNoteButton, QuickEditNoteCard } from "@/components/document-quick-edit";
 
 export async function OrderDetailPanel({
   order,
