@@ -232,6 +232,11 @@ function purchaseCostAboveSellPrice(line: Line) {
   return sellPrice > 0 && line.unitCost > sellPrice;
 }
 
+/** One product can be received in several units (Viên, Hộp, m2): each unit is its own line. */
+function purchaseLineKey(line: Pick<Line, "productId" | "unitName">) {
+  return `${line.productId}::${line.unitName}`;
+}
+
 function withPurchaseLineUnit(line: Line, unitName: string): Line {
   const multiplier = unitName === line.baseUnit
     ? 1
@@ -452,10 +457,10 @@ export function PurchaseForm({
     if (nextLines.length) {
       setLines((current) => {
         if (applyMode === "replace") return nextLines;
-        const byProduct = new Map(current.map((line) => [line.productId, line]));
+        const byProduct = new Map(current.map((line) => [purchaseLineKey(line), line]));
         for (const line of nextLines) {
-          const existing = byProduct.get(line.productId);
-          byProduct.set(line.productId, existing
+          const existing = byProduct.get(purchaseLineKey(line));
+          byProduct.set(purchaseLineKey(line), existing
             ? { ...existing, quantity: existing.quantity + line.quantity, unitCost: line.unitCost || existing.unitCost, discInput: existing.discInput + line.discInput }
             : line);
         }
@@ -512,9 +517,10 @@ export function PurchaseForm({
       unitCost: Math.round(line.baseCost * multiplier),
     };
     setLines((ls) => {
-      const existing = ls.find((item) => item.productId === p.id);
+      const key = purchaseLineKey(nextLine);
+      const existing = ls.find((item) => purchaseLineKey(item) === key);
       return existing
-        ? [withPurchaseLineUnit(existing, unitName), ...ls.filter((item) => item.productId !== p.id)]
+        ? [existing, ...ls.filter((item) => item !== existing)]
         : [nextLine, ...ls];
     });
     setAiPendingLines((rows) => rows.filter((row) => row.sku !== p.sku && row.label !== p.name));
@@ -529,27 +535,41 @@ export function PurchaseForm({
     const returnTo = `${window.location.pathname}${query ? `?${query}` : ""}`;
     router.push(Routes.productCreateForReturn(returnTo, productKind), { scroll: false });
   }
-  function patch(id: string, p: Partial<Line>) {
+  function patch(key: string, p: Partial<Line>) {
     clearError();
     setLines((ls) => p.quantity == null
-      ? ls.map((l) => (l.productId === id ? { ...l, ...p } : l))
+      ? ls.map((l) => (purchaseLineKey(l) === key ? { ...l, ...p } : l))
       : setSelectedProductQuantity(
           ls,
           p.quantity,
-          (line) => line.productId === id,
+          (line) => purchaseLineKey(line) === key,
           (line, quantity) => ({ ...line, ...p, quantity }),
         ));
   }
-  function patchLineTotal(id: string, desiredTotal: number) {
+  function patchLineTotal(key: string, desiredTotal: number) {
     clearError();
-    setLines((current) => current.map((line) => line.productId === id
+    setLines((current) => current.map((line) => purchaseLineKey(line) === key
       ? { ...line, unitCost: purchaseUnitCostFromTotal(line, desiredTotal) }
       : line));
   }
   /** Đổi đơn vị nhưng giữ nguyên số lượng quy đổi và thành tiền của dòng. */
-  function changeUnit(id: string, unitName: string) {
+  function changeUnit(key: string, unitName: string) {
     clearError();
-    setLines((ls) => ls.map((line) => line.productId === id ? withPurchaseLineUnit(line, unitName) : line));
+    setLines((ls) => {
+      const line = ls.find((item) => purchaseLineKey(item) === key);
+      if (!line || line.unitName === unitName) return ls;
+      const converted = withPurchaseLineUnit(line, unitName);
+      const sibling = ls.find((item) => purchaseLineKey(item) === purchaseLineKey(converted));
+      // The product already has a line in that unit: fold this line's quantity into it.
+      if (sibling) return ls.flatMap((item) => item === line ? [] : item === sibling
+        ? [{ ...sibling, quantity: Math.round((sibling.quantity + converted.quantity) * 10_000) / 10_000 }]
+        : [item]);
+      return ls.map((item) => item === line ? converted : item);
+    });
+  }
+  function removeLine(key: string) {
+    clearError();
+    setLines((ls) => ls.filter((item) => purchaseLineKey(item) !== key));
   }
 
   const canSaveDraft = mode !== "edit" || purchaseStatus === "draft";
@@ -718,8 +738,8 @@ export function PurchaseForm({
                 renderItem={(result, { selected }) => {
                   const { product, unitName, alternateUnit } = result;
                   const selectedUnit = unitName ?? product.baseUnit;
-                  const line = lines.find((item) => item.productId === product.id);
-                  const lineSelected = Boolean(line && line.unitName === selectedUnit);
+                  const line = lines.find((item) => item.productId === product.id && item.unitName === selectedUnit);
+                  const lineSelected = Boolean(line);
                   const multiplier = Number(alternateUnit?.multiplier) || 1;
                   const unitCost = Number(product.lastPurchasePrice ?? product.costPrice ?? 0) * multiplier;
                   const warehouse = options.warehouses.find((item) => item.id === warehouseId);
@@ -753,7 +773,7 @@ export function PurchaseForm({
                             className="w-[8.25rem] max-lg:w-[124px]"
                             min={0}
                             value={line.quantity}
-                            onChange={(quantity) => patch(product.id, { quantity })}
+                            onChange={(quantity) => patch(purchaseLineKey({ productId: product.id, unitName: selectedUnit }), { quantity })}
                             inputLabel={t("common.productQuantity", { product: product.name })}
                           />
                         </div>
@@ -826,7 +846,7 @@ export function PurchaseForm({
                 <div className="space-y-2 p-3 lg:hidden max-lg:space-y-ios-section max-lg:p-0">
                   {lines.map((l) => (
                     <MobileFormLineCard
-                      key={l.productId}
+                      key={purchaseLineKey(l)}
                       title={(
                         <Link
                           href={Routes.product(l.productId)}
@@ -842,7 +862,7 @@ export function PurchaseForm({
                         <MoneyInput
                           aria-label={t("orders.cols.lineTotal")}
                           value={purchaseLineTotal(l)}
-                          onChange={(value) => patchLineTotal(l.productId, value ?? 0)}
+                          onChange={(value) => patchLineTotal(purchaseLineKey(l), value ?? 0)}
                           className="h-9 w-36 rounded-md border border-border bg-surface px-2 text-right text-sm font-black tabular-nums max-lg:h-11 max-lg:w-32 max-lg:rounded-[12px] max-lg:text-[17px] max-lg:font-semibold"
                         />
                       )}
@@ -850,7 +870,7 @@ export function PurchaseForm({
                         <Button
                           type="button"
                           variant="ghost"
-                          onClick={() => { clearError(); setLines((current) => current.filter((item) => item.productId !== l.productId)); }}
+                          onClick={() => removeLine(purchaseLineKey(l))}
                           className="min-h-11 text-er"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -864,7 +884,7 @@ export function PurchaseForm({
                           <Select
                             aria-label={t("products.fields.baseUnit")}
                             value={l.unitName}
-                            onChange={(event) => changeUnit(l.productId, event.target.value)}
+                            onChange={(event) => changeUnit(purchaseLineKey(l), event.target.value)}
                             className="h-11"
                             rootClassName="w-full"
                             menuMinWidth={140}
@@ -879,7 +899,7 @@ export function PurchaseForm({
                           <QuantityInput
                             min={0}
                             value={l.quantity}
-                            onChange={(quantity) => patch(l.productId, { quantity })}
+                            onChange={(quantity) => patch(purchaseLineKey(l), { quantity })}
                             touchTargets
                             decrementLabel={t("common.decreaseProductQuantity", { product: l.name })}
                             inputLabel={t("common.productQuantity", { product: l.name })}
@@ -894,20 +914,20 @@ export function PurchaseForm({
                             aria-invalid={purchaseCostAboveSellPrice(l) || undefined}
                             aria-description={purchaseCostAboveSellPrice(l) ? t("purchases.costAboveSellPrice") : undefined}
                             value={l.unitCost}
-                            onChange={(value) => patch(l.productId, { unitCost: value ?? 0 })}
+                            onChange={(value) => patch(purchaseLineKey(l), { unitCost: value ?? 0 })}
                             className={cn(numCls, "h-11", purchaseCostAboveSellPrice(l) && costAboveCls)}
                           />
                         </div>
                         <div className="order-4 col-span-2 space-y-1 text-xs font-semibold text-slate-500">
                           <span>{t("orders.cols.discount")}</span>
                           <div className="flex items-center gap-1">
-                            {l.discMode === "vnd" ? <MoneyInput aria-label={t("orders.cols.discount")} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(l.productId, { discInput: discInput ?? 0 })} className={cn(numCls, "h-11 min-w-0")} /> : <NumberInput max={100} decimals={2} thousandSeparator={false} aria-label={t("orders.cols.discount")} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(l.productId, { discInput: discInput ?? 0 })} className={cn(numCls, "h-11 min-w-0")} />}
+                            {l.discMode === "vnd" ? <MoneyInput aria-label={t("orders.cols.discount")} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(purchaseLineKey(l), { discInput: discInput ?? 0 })} className={cn(numCls, "h-11 min-w-0")} /> : <NumberInput max={100} decimals={2} thousandSeparator={false} aria-label={t("orders.cols.discount")} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(purchaseLineKey(l), { discInput: discInput ?? 0 })} className={cn(numCls, "h-11 min-w-0")} />}
                             <div className="flex shrink-0 overflow-hidden rounded-md border border-slate-200 dark:border-slate-700">
                               {(["vnd", "pct"] as const).map((mode) => (
                                 <Button
                                   key={mode}
                                   type="button"
-                                  onClick={() => patch(l.productId, { discMode: mode })}
+                                  onClick={() => patch(purchaseLineKey(l), { discMode: mode })}
                                   variant={l.discMode === mode ? "default" : "ghost"}
                                   aria-pressed={l.discMode === mode}
                                   className="h-11 min-w-11 rounded-none px-2 text-[11px] font-semibold"
@@ -937,7 +957,7 @@ export function PurchaseForm({
                 </thead>
                 <tbody className="divide-y divide-border-soft">
                   {lines.map((l) => (
-                    <tr key={l.productId}>
+                    <tr key={purchaseLineKey(l)}>
                       <td className="px-3 py-2">
                         <Link href={Routes.product(l.productId)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-600 hover:underline">
                           {l.name}
@@ -949,7 +969,7 @@ export function PurchaseForm({
                           aria-label={`${t("products.fields.baseUnit")} · ${l.name}`}
                           size="sm"
                           value={l.unitName}
-                          onChange={(e) => changeUnit(l.productId, e.target.value)}
+                          onChange={(e) => changeUnit(purchaseLineKey(l), e.target.value)}
                           menuMinWidth={140}
                           options={[
                             { value: l.baseUnit, label: l.baseUnit },
@@ -957,7 +977,7 @@ export function PurchaseForm({
                           ]}
                         />
                       </td>
-                      <td className="px-2 py-2"><QuantityInput min={0} value={l.quantity} onChange={(quantity) => patch(l.productId, { quantity })} size="sm" className="w-28" /></td>
+                      <td className="px-2 py-2"><QuantityInput min={0} value={l.quantity} onChange={(quantity) => patch(purchaseLineKey(l), { quantity })} size="sm" className="w-28" /></td>
                       <td className="px-2 py-2">
                         {/* One input in both states so it keeps focus when the warning toggles mid-typing. */}
                         <div className="group relative">
@@ -966,7 +986,7 @@ export function PurchaseForm({
                             aria-invalid={purchaseCostAboveSellPrice(l) || undefined}
                             aria-description={purchaseCostAboveSellPrice(l) ? t("purchases.costAboveSellPrice") : undefined}
                             value={l.unitCost}
-                            onChange={(v) => patch(l.productId, { unitCost: v ?? 0 })}
+                            onChange={(v) => patch(purchaseLineKey(l), { unitCost: v ?? 0 })}
                             className={cn(numCls, purchaseCostAboveSellPrice(l) && costAboveCls)}
                           />
                           {purchaseCostAboveSellPrice(l) && (
@@ -981,13 +1001,13 @@ export function PurchaseForm({
                       </td>
                       <td className="px-2 py-2">
                         <div className="flex items-center gap-1">
-                          {l.discMode === "vnd" ? <MoneyInput min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(l.productId, { discInput: discInput ?? 0 })} className={numCls} /> : <NumberInput max={100} decimals={2} thousandSeparator={false} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(l.productId, { discInput: discInput ?? 0 })} className={numCls} />}
+                          {l.discMode === "vnd" ? <MoneyInput min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(purchaseLineKey(l), { discInput: discInput ?? 0 })} className={numCls} /> : <NumberInput max={100} decimals={2} thousandSeparator={false} min={0} value={l.discInput} placeholder="0" onChange={(discInput) => patch(purchaseLineKey(l), { discInput: discInput ?? 0 })} className={numCls} />}
                           <div className="flex rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
                             {(["vnd", "pct"] as const).map((m) => (
                               <Button
                                 key={m}
                                 type="button"
-                                onClick={() => patch(l.productId, { discMode: m })}
+                                onClick={() => patch(purchaseLineKey(l), { discMode: m })}
                                 variant={l.discMode === m ? "default" : "ghost"}
                                 size="sm"
                                 className="h-8 rounded-none px-2 text-[11px] font-semibold"
@@ -1002,12 +1022,12 @@ export function PurchaseForm({
                         <MoneyInput
                           aria-label={`${t("orders.cols.lineTotal")} · ${l.name}`}
                           value={purchaseLineTotal(l)}
-                          onChange={(value) => patchLineTotal(l.productId, value ?? 0)}
+                          onChange={(value) => patchLineTotal(purchaseLineKey(l), value ?? 0)}
                           className={numCls}
                         />
                       </td>
                       <td className="px-2 py-2 text-right">
-                        <Button type="button" variant="ghost" size="iconSm" onClick={() => { clearError(); setLines((ls) => ls.filter((x) => x.productId !== l.productId)); }} className="text-slate-400 hover:text-red-500">
+                        <Button type="button" variant="ghost" size="iconSm" onClick={() => removeLine(purchaseLineKey(l))} className="text-slate-400 hover:text-red-500">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>
