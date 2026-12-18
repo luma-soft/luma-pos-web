@@ -25,6 +25,7 @@ import { KpiCarousel, OrderTrendChart, ReportChartTitle, TrendChart } from "./re
 import { useReportFormat } from "./report-format";
 import { ReportInvoicesTable } from "./report-invoices-table";
 import { ReportCustomersTable, ReportInventoryTable, ReportProductsTable } from "./report-detail-tables";
+import { reportKpiCardClass, reportKpiGridClass, reportKpiLabelClass, reportSurfaceClass, reportSurfaceTitleClass } from "./report-layout";
 
 const COLORS = {
   revenue: "#078c87",
@@ -385,21 +386,14 @@ function CategoryCard({ data }: { data: ReportsData }) {
 }
 
 function KpiGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-6 gap-3 lg:grid-cols-5">{children}</div>;
+  return <div className={reportKpiGridClass}>{children}</div>;
 }
 
-function cardClassName({ featured, wideMobile, thirdMobile }: { featured?: boolean; wideMobile?: boolean; thirdMobile?: boolean }) {
-  return cn(
-    "col-span-3 min-h-[112px] snap-start rounded-xl border bg-surface p-4 lg:col-span-1 max-lg:rounded-[18px]",
-    featured ? "border-primary-500 max-lg:border-border" : "border-border",
-    wideMobile && "col-span-6",
-    thirdMobile && "col-span-2 p-3 lg:p-4",
-  );
-}
+const cardClassName = reportKpiCardClass;
 
 function CardLabel({ label, hint }: { label: string; hint?: string }) {
   return (
-    <div className="flex items-center gap-1 text-xs font-bold text-slate-700 max-lg:text-[15px] max-lg:font-normal max-lg:text-ios-label-secondary dark:text-slate-300">
+    <div className={reportKpiLabelClass}>
       <span className="truncate">{label}</span>
       {hint && <span title={hint} aria-label={hint} className="inline-flex shrink-0 cursor-help text-slate-400"><Info className="h-3.5 w-3.5" aria-hidden="true" /></span>}
     </div>
@@ -447,8 +441,8 @@ function Delta({ value, point, inverse }: { value: number | null; point?: boolea
 function ReportSurface({ title, subtitle, children, flush }: { title: React.ReactNode; subtitle?: string; children: React.ReactNode; flush?: boolean }) {
   const heading = <>{title}{subtitle && <span className="font-medium text-slate-400"> ({subtitle})</span>}</>;
   return (
-    <section className={cn("overflow-hidden rounded-xl border border-border bg-surface max-lg:rounded-[22px] max-lg:border-0", !flush && "p-4 max-lg:p-ios-inset", flush && "max-lg:overflow-visible max-lg:bg-transparent")}>
-      {flush ? <h2 className="border-b border-border px-4 py-3 text-sm font-black max-lg:border-0 max-lg:px-1 max-lg:pb-2.5 max-lg:pt-0 max-lg:text-[17px] max-lg:font-semibold">{heading}</h2> : <h2 className="mb-3 text-sm font-black max-lg:text-[17px] max-lg:font-semibold">{heading}</h2>}
+    <section className={reportSurfaceClass(flush)}>
+      <h2 className={reportSurfaceTitleClass(flush)}>{heading}</h2>
       {children}
     </section>
   );

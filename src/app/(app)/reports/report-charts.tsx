@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { reportKpiCarouselClass } from "./report-layout";
 import { cn } from "@/lib/utils";
 import { bucketReportDays, type ReportBucket, type ReportDay } from "./report-buckets";
 import { useReportFormat } from "./report-format";
@@ -243,7 +244,7 @@ export function KpiCarousel({ children, count }: { children: React.ReactNode; co
           const max = element.scrollWidth - element.clientWidth;
           setPage(max <= 0 ? 0 : Math.round(element.scrollLeft / max * (pages - 1)));
         }}
-        className="grid snap-x grid-flow-col auto-cols-[calc(50%-0.375rem)] grid-cols-none gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:col-span-1 lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-5 lg:overflow-visible lg:pb-0"
+        className={reportKpiCarouselClass}
       >
         {children}
       </div>

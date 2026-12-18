@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowUpRight,
@@ -21,7 +20,7 @@ import {
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
 import { LabeledRow, MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
 import { Routes } from "@/lib/routes";
-import { backAction } from "@/lib/back-navigation";
+import { HistoryBackLink } from "@/components/history-back-link";
 import { cn } from "@/lib/utils";
 import { notificationHref } from "./notification-actions";
 import {
@@ -79,7 +78,25 @@ function timeLabel(value: string, locale: string) {
   return `${pad(date.getHours())}:${pad(date.getMinutes())} ${date.getDate()} thg ${date.getMonth() + 1}`;
 }
 
-const circle = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
+/** Rows shown while notifications load; also the body of the route's loading skeleton. */
+export function NotificationsLoadingRows({ label }: { label: string }) {
+  return (
+    <section aria-busy="true">
+      <div className="px-ios-inset pb-2 pt-4 text-[17px] text-ios-label-secondary">{label}</div>
+      {Array.from({ length: 8 }, (_, index) => (
+        <div key={index} className="flex items-center gap-3 px-ios-inset py-3" aria-hidden="true">
+          <span className="size-[38px] shrink-0 animate-pulse rounded-lg bg-black/[0.08] dark:bg-white/10" />
+          <span className="min-w-0 flex-1 space-y-2">
+            <span className="block h-[13px] animate-pulse rounded bg-black/[0.08] dark:bg-white/10" />
+            <span className="block h-[11px] w-[190px] animate-pulse rounded bg-black/[0.08] dark:bg-white/10" />
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export const notificationsNavCircle = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
 
 /**
  * NativeNotificationsView on phones: back + title with a filter / "…" / settings
@@ -125,14 +142,6 @@ export function NotificationsMobile({
   const t = useTranslations("mobile.notifications");
   const tc = useTranslations();
   const locale = useLocale();
-  const router = useRouter();
-  const goBack = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const action = backAction(Routes.Notifications, Routes.More);
-    if (action.kind !== "back") return; // the link itself goes to More
-    event.preventDefault();
-    router.back();
-  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [detail, setDetail] = useState<NotificationRow | null>(null);
@@ -171,9 +180,9 @@ export function NotificationsMobile({
       <header className="sticky top-0 z-20 bg-canvas/85 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
         <div className="flex items-center gap-3 px-ios-inset">
           {/* Opened from the Home bell or the More list: back returns there. */}
-          <Link href={Routes.More} onClick={goBack} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
+          <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${notificationsNavCircle} text-ios-label`}>
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-          </Link>
+          </HistoryBackLink>
           <h1 className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold", tab === "activity" && "text-center")}>{t("title")}</h1>
           <div className={cn("flex h-11 shrink-0 items-center gap-1 rounded-full border border-black/[0.06] bg-surface/90 px-1.5 text-ios-accent shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10", tab === "activity" && "w-11 justify-center px-0")}>
             {tab !== "activity" && (
@@ -236,18 +245,7 @@ export function NotificationsMobile({
             </div>
           )}
           {loading ? (
-            <section aria-busy="true">
-              <div className="px-ios-inset pb-2 pt-4 text-[17px] text-ios-label-secondary">{t("loading")}</div>
-              {Array.from({ length: 8 }, (_, index) => (
-                <div key={index} className="flex items-center gap-3 px-ios-inset py-3" aria-hidden="true">
-                  <span className="size-[38px] shrink-0 animate-pulse rounded-lg bg-black/[0.08] dark:bg-white/10" />
-                  <span className="min-w-0 flex-1 space-y-2">
-                    <span className="block h-[13px] animate-pulse rounded bg-black/[0.08] dark:bg-white/10" />
-                    <span className="block h-[11px] w-[190px] animate-pulse rounded bg-black/[0.08] dark:bg-white/10" />
-                  </span>
-                </div>
-              ))}
-            </section>
+            <NotificationsLoadingRows label={t("loading")} />
           ) : (tab === "action" ? actionableRows.length === 0 : visibleRows.length === 0) ? (
             !error && (
               <div className="px-8 pt-16 text-center">
