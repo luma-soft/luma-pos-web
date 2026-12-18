@@ -25,6 +25,7 @@ import {
   QuoteDeleteButton,
   SendOrderZaloButton,
   SharePrintDocButton,
+  UnmergeOrderButton,
 } from "./order-detail-lazy-parts";
 import { buttonVariants, modalActionSizeClassName } from "@/components/ui/button-variants";
 import { OrderDetailActionGroup } from "@/components/order-detail-action-group";
@@ -172,6 +173,9 @@ export async function OrderDetailPanel({
                     : t("orderEdit.action")}
             </Link>
           )
+        )}
+        {order.status === "completed" && order.mergedFromCodes.length >= 2 && (
+          <UnmergeOrderButton orderId={order.id} sourceCodes={order.mergedFromCodes} />
         )}
         {!cancelled && (
           <Link href={posSourceHref("copy")} className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName)}>

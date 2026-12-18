@@ -726,6 +726,7 @@
         "internal_use_created": "Lập phiếu xuất dùng nội bộ",
         "internal_use_approved": "Duyệt xuất dùng nội bộ",
         "order_merged": "Gộp hóa đơn",
+        "order_unmerged": "Tách hóa đơn gộp",
         "quote_converted": "Chuyển báo giá thành hóa đơn",
         "booking_converted": "Chuyển đơn đặt hàng thành hóa đơn",
         "order_payment_recorded": "Ghi nhận thanh toán hóa đơn",
@@ -1667,6 +1668,7 @@
         "internal_use_created": "Lập phiếu xuất dùng nội bộ",
         "internal_use_approved": "Duyệt xuất dùng nội bộ",
         "order_merged": "Gộp hóa đơn",
+        "order_unmerged": "Tách hóa đơn gộp",
         "quote_converted": "Chuyển báo giá thành hóa đơn",
         "booking_converted": "Chuyển đơn đặt hàng thành hóa đơn",
         "order_payment_recorded": "Ghi nhận thanh toán hóa đơn",
@@ -8327,5 +8329,22 @@
     },
     "unitCost": "Giá nhập",
     "costPrice": "Giá vốn"
+  },
+  "unmerge": {
+    "action": "Tách đơn",
+    "confirmTitle": "Tách đơn gộp",
+    "confirmMessage": "Tách đơn này về {count} đơn gốc: {codes}. Các đơn gốc trở lại Hoàn tất với hàng, thanh toán và công nợ như trước khi gộp; đơn gộp chuyển sang Đã hủy.",
+    "done": "Đã tách thành các đơn: {codes}.",
+    "errors": {
+      "failed": "Không tách được đơn.",
+      "notFound": "Không tìm thấy đơn.",
+      "notMerged": "Đơn này không phải đơn gộp.",
+      "notCompleted": "Chỉ tách được đơn gộp đang Hoàn tất và chưa bị sửa thành đơn mới.",
+      "hasReturns": "Đơn gộp đã có phiếu trả hàng, không tách được.",
+      "hasEInvoice": "Đơn gộp đã xuất hóa đơn điện tử, không tách được.",
+      "newPayments": "Đơn gộp có thanh toán ghi nhận sau khi gộp. Hủy các thanh toán đó trước khi tách.",
+      "edited": "Đơn gộp đã bị sửa sau khi gộp, không tách tự động được.",
+      "noData": "Đơn gộp này không đủ dữ liệu để tách tự động."
+    }
   }
 }

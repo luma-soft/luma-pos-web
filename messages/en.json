@@ -726,6 +726,7 @@
         "internal_use_created": "Create internal use slip",
         "internal_use_approved": "Approve internal use",
         "order_merged": "Merge invoices",
+        "order_unmerged": "Split merged invoice",
         "quote_converted": "Convert quote to invoice",
         "booking_converted": "Convert booking to invoice",
         "order_payment_recorded": "Record invoice payment",
@@ -1667,6 +1668,7 @@
         "internal_use_created": "Create internal use slip",
         "internal_use_approved": "Approve internal use",
         "order_merged": "Merge invoices",
+        "order_unmerged": "Split merged invoice",
         "quote_converted": "Convert quote to invoice",
         "booking_converted": "Convert booking to invoice",
         "order_payment_recorded": "Record invoice payment",
@@ -8327,5 +8329,22 @@
     },
     "unitCost": "Unit cost",
     "costPrice": "Cost"
+  },
+  "unmerge": {
+    "action": "Split",
+    "confirmTitle": "Split merged invoice",
+    "confirmMessage": "Split this invoice back into its {count} source invoices: {codes}. The sources return to Completed with their lines, payments and debt as before the merge; the merged invoice is cancelled.",
+    "done": "Split into: {codes}.",
+    "errors": {
+      "failed": "Could not split the invoice.",
+      "notFound": "Invoice not found.",
+      "notMerged": "This invoice is not a merged invoice.",
+      "notCompleted": "Only a completed merged invoice that has not been replaced by an edit can be split.",
+      "hasReturns": "The merged invoice has returns and cannot be split.",
+      "hasEInvoice": "The merged invoice has an issued e-invoice and cannot be split.",
+      "newPayments": "The merged invoice has payments recorded after the merge. Cancel them before splitting.",
+      "edited": "The merged invoice was edited after the merge and cannot be split automatically.",
+      "noData": "This merged invoice lacks the data needed to split it automatically."
+    }
   }
 }

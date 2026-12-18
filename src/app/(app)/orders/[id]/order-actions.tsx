@@ -4,9 +4,10 @@ import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from 
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CreditCard, FilePlus2, Loader2, MessageCircle, X, XCircle } from "lucide-react";
+import { CreditCard, FilePlus2, Loader2, MessageCircle, Split, X, XCircle } from "lucide-react";
 import { addPayment, cancelOrder, createInvoiceFromDraft } from "@/lib/actions/orders";
 import { sendOrderInvoiceZalo } from "@/lib/actions/zalo";
+import { unmergeOrder } from "@/lib/actions/order-edit";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { MoneyInput } from "@/components/ui/money-input";
 import { formatCurrency, cn } from "@/lib/utils";
@@ -44,6 +45,47 @@ export function CreateInvoiceFromDraftButton({ orderId }: { orderId: string }) {
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
       {t("orders.createInvoiceFromDraft")}
+    </button>
+  );
+}
+
+/** Splits a merged invoice back into the invoices it was merged from. */
+export function UnmergeOrderButton({ orderId, sourceCodes }: { orderId: string; sourceCodes: string[] }) {
+  const t = useTranslations("unmerge");
+  const tRoot = useTranslations();
+  const router = useRouter();
+  const dialog = useConfirmDialog();
+  const [busy, setBusy] = useState(false);
+
+  async function split() {
+    if (busy) return;
+    const confirmed = await dialog.confirm({
+      title: t("confirmTitle"),
+      description: t("confirmMessage", { count: sourceCodes.length, codes: sourceCodes.join(", ") }),
+      confirmLabel: t("action"),
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    const result = await unmergeOrder(orderId);
+    setBusy(false);
+    if (!result.ok) {
+      await dialog.alert({ description: tRoot.has(result.error) ? tRoot(result.error as never) : t("errors.failed"), variant: "destructive" });
+      return;
+    }
+    router.refresh();
+    await dialog.alert({ description: t("done", { codes: result.data.codes.join(", ") }) });
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={split}
+      disabled={busy}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName)}
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Split className="h-4 w-4 lg:hidden" aria-hidden="true" />}
+      {t("action")}
     </button>
   );
 }

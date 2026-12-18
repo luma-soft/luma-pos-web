@@ -14,3 +14,7 @@ export async function updateOrder(...args: Parameters<typeof backend.updateOrder
 export async function mergeOrders(...args: Parameters<typeof backend.mergeOrders>): Promise<Awaited<ReturnType<typeof backend.mergeOrders>>> {
   return callBackend("lib/actions/order-edit.ts#mergeOrders", args);
 }
+
+export async function unmergeOrder(...args: Parameters<typeof backend.unmergeOrder>): Promise<Awaited<ReturnType<typeof backend.unmergeOrder>>> {
+  return callBackend("lib/actions/order-edit.ts#unmergeOrder", args);
+}
