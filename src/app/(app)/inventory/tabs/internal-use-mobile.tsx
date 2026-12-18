@@ -16,6 +16,7 @@ import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import type { getInternalUseIssues } from "@/lib/data/internal-use";
 import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
+import { InternalUseEditHistory } from "./internal-use-edit-history";
 
 export type InternalUseRow = Awaited<ReturnType<typeof getInternalUseIssues>>[number];
 type Capabilities = { canEdit: boolean; canDelete: boolean; canApprovePending?: boolean };
@@ -119,6 +120,7 @@ export function MobileInternalUseDetail({ row, capabilities, onBack }: { row: In
           <LabeledRow label={t("totalQuantity")} value={formatNumber(totalQuantity)} />
           <LabeledRow label={t("totalCost")} value={formatCurrency(row.totalCost)} />
         </MobileGroupedSection>
+        <InternalUseEditHistory row={row} variant="mobile" />
       </div>
     </MobilePushedScreen>
   );

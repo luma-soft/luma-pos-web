@@ -4116,29 +4116,6 @@
     }
   },
   "orders": {
-    "editHistory": {
-      "linesUnknown": "Không có dữ liệu hàng trước lần sửa này.",
-      "title": "Lịch sử chỉnh sửa",
-      "count": "{count, number} lần sửa",
-      "unknownActor": "Không rõ người sửa",
-      "emptyValue": "(trống)",
-      "qty": "SL",
-      "unitPrice": "Đơn giá",
-      "kinds": {
-        "added": "Thêm",
-        "removed": "Bỏ",
-        "changed": "Sửa"
-      },
-      "fields": {
-        "code": "Mã đơn",
-        "total": "Tổng tiền",
-        "discount": "Giảm giá",
-        "shippingFee": "Phí vận chuyển",
-        "paymentStatus": "Thanh toán",
-        "projectName": "Công trình",
-        "note": "Ghi chú"
-      }
-    },
     "title": "Đơn hàng",
     "total": "{total} đơn",
     "selectedCount": "{count} đơn đã chọn",
@@ -8319,5 +8296,36 @@
     "errors": {
       "cancelled": "Chứng từ đã hủy, không thể sửa."
     }
+  },
+  "editHistory": {
+    "linesUnknown": "Không có dữ liệu hàng trước lần sửa này.",
+    "title": "Lịch sử chỉnh sửa",
+    "count": "{count, number} lần sửa",
+    "unknownActor": "Không rõ người sửa",
+    "emptyValue": "(trống)",
+    "qty": "SL",
+    "unitPrice": "Đơn giá",
+    "kinds": {
+      "added": "Thêm",
+      "removed": "Bỏ",
+      "changed": "Sửa"
+    },
+    "fields": {
+      "code": "Mã đơn",
+      "total": "Tổng tiền",
+      "discount": "Giảm giá",
+      "shippingFee": "Phí vận chuyển",
+      "paymentStatus": "Thanh toán",
+      "projectName": "Công trình",
+      "note": "Ghi chú",
+      "amountPaid": "Đã trả",
+      "invoiceNumber": "Số hóa đơn",
+      "status": "Trạng thái",
+      "totalCost": "Tổng giá trị",
+      "department": "Người nhận",
+      "reason": "Lý do"
+    },
+    "unitCost": "Giá nhập",
+    "costPrice": "Giá vốn"
   }
 }

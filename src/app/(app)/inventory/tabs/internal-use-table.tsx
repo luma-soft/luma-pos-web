@@ -15,6 +15,7 @@ import type { getInternalUseIssues } from "@/lib/data/internal-use";
 import { internalUseReasonLabel } from "@/lib/inventory/internal-use-reason";
 
 import { InventoryDocumentActions } from "./inventory-document-actions";
+import { InternalUseEditHistory } from "./internal-use-edit-history";
 
 type InternalUseRow = Awaited<ReturnType<typeof getInternalUseIssues>>[number];
 
@@ -176,8 +177,7 @@ function ExpandedIssue({ row }: { row: InternalUseRow }) {
           </table>
         </div>
       </div>
-
-
+      <InternalUseEditHistory row={row} className="mt-4" />
     </div>
   );
 }

@@ -21,3 +21,7 @@ export async function getInternalUseIssueCount(...args: Parameters<typeof backen
 export async function getInternalUseIssue(...args: Parameters<typeof backend.getInternalUseIssue>): Promise<Awaited<ReturnType<typeof backend.getInternalUseIssue>>> {
   return callBackend("lib/data/internal-use.ts#getInternalUseIssue", args);
 }
+
+export async function getInternalUseEditHistory(...args: Parameters<typeof backend.getInternalUseEditHistory>): Promise<Awaited<ReturnType<typeof backend.getInternalUseEditHistory>>> {
+  return callBackend("lib/data/internal-use.ts#getInternalUseEditHistory", args);
+}

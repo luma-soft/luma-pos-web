@@ -13,6 +13,7 @@ import { PurchaseCancelButton } from "../../purchases/purchase-cancel-button";
 import { RowPreviewModal } from "@/components/data-table";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobilePurchaseDetail } from "./purchase-detail-mobile";
+import { DocumentEditHistory } from "@/components/edit-history/document-edit-history";
 import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { DisabledEditTooltip } from "@/components/disabled-edit-tooltip";
@@ -140,6 +141,11 @@ export function PurchaseStatusBadge({ status }: { status: string }) {
       {t(`purchases.status.${status}` as never)}
     </span>
   );
+}
+
+/** Changes whenever a saved edit could have added a history entry. */
+export function purchaseHistoryVersion(purchase: Pick<PurchaseRow, "status" | "total" | "amountPaid" | "note">) {
+  return [purchase.status, purchase.total, purchase.amountPaid, purchase.note].join("|");
 }
 
 function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
@@ -292,6 +298,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
               className="border-t border-border-soft pt-2"
             />
           )}
+          <DocumentEditHistory kind="purchase" id={purchase.id} version={purchaseHistoryVersion(purchase)} className="border-t border-border-soft pt-2" />
         </div>
       </div>
     </div>

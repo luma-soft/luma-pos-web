@@ -4116,29 +4116,6 @@
     }
   },
   "orders": {
-    "editHistory": {
-      "linesUnknown": "No line data from before this edit.",
-      "title": "Edit history",
-      "count": "{count, plural, one {# edit} other {# edits}}",
-      "unknownActor": "Unknown editor",
-      "emptyValue": "(empty)",
-      "qty": "Qty",
-      "unitPrice": "Unit price",
-      "kinds": {
-        "added": "Added",
-        "removed": "Removed",
-        "changed": "Changed"
-      },
-      "fields": {
-        "code": "Code",
-        "total": "Total",
-        "discount": "Discount",
-        "shippingFee": "Shipping fee",
-        "paymentStatus": "Payment",
-        "projectName": "Project",
-        "note": "Note"
-      }
-    },
     "title": "Orders",
     "total": "{total} orders",
     "selectedCount": "{count} orders selected",
@@ -8319,5 +8296,36 @@
     "errors": {
       "cancelled": "This document is cancelled and can't be edited."
     }
+  },
+  "editHistory": {
+    "linesUnknown": "No line data from before this edit.",
+    "title": "Edit history",
+    "count": "{count, plural, one {# edit} other {# edits}}",
+    "unknownActor": "Unknown editor",
+    "emptyValue": "(empty)",
+    "qty": "Qty",
+    "unitPrice": "Unit price",
+    "kinds": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed"
+    },
+    "fields": {
+      "code": "Code",
+      "total": "Total",
+      "discount": "Discount",
+      "shippingFee": "Shipping fee",
+      "paymentStatus": "Payment",
+      "projectName": "Project",
+      "note": "Note",
+      "amountPaid": "Paid",
+      "invoiceNumber": "Invoice no.",
+      "status": "Status",
+      "totalCost": "Total value",
+      "department": "Recipient",
+      "reason": "Reason"
+    },
+    "unitCost": "Unit cost",
+    "costPrice": "Cost"
   }
 }

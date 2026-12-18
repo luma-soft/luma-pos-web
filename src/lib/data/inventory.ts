@@ -38,6 +38,10 @@ export async function searchPurchaseProductRows(...args: Parameters<typeof backe
   return callBackend("lib/data/inventory.ts#searchPurchaseProductRows", args);
 }
 
+export async function getPurchaseEditHistory(...args: Parameters<typeof backend.getPurchaseEditHistory>): Promise<Awaited<ReturnType<typeof backend.getPurchaseEditHistory>>> {
+  return callBackend("lib/data/inventory.ts#getPurchaseEditHistory", args);
+}
+
 export async function getRecentMovements(...args: Parameters<typeof backend.getRecentMovements>): Promise<Awaited<ReturnType<typeof backend.getRecentMovements>>> {
   return callBackend("lib/data/inventory.ts#getRecentMovements", args);
 }

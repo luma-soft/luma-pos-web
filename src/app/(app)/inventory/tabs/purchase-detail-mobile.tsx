@@ -14,7 +14,8 @@ import { cancelPurchase } from "@/lib/actions/purchases";
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
-import { purchaseOwed, purchasePrepaid, type PurchaseRow } from "./purchase-detail-modal";
+import { purchaseHistoryVersion, purchaseOwed, purchasePrepaid, type PurchaseRow } from "./purchase-detail-modal";
+import { DocumentEditHistory } from "@/components/edit-history/document-edit-history";
 import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
 import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
 
@@ -151,6 +152,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
             <PurchasePayableDocuments documents={payable.documents} supplierId={purchase.supplierId} className="px-4 [&>div:first-child]:hidden" />
           </MobileGroupedSection>
         )}
+        <DocumentEditHistory kind="purchase" id={purchase.id} version={purchaseHistoryVersion(purchase)} variant="mobile" />
       </div>
     </MobilePushedScreen>
   );
