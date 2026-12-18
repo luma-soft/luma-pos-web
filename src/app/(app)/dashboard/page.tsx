@@ -2,7 +2,7 @@
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import Link from "next/link";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { getDashboard, categoryEmoji, type DashboardRange } from "@/lib/data/dashboard";
@@ -14,11 +14,11 @@ import { OrderDetailLink } from "@/components/order-detail-link";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { DashboardDebtCard, dashboardDebtRows } from "./dashboard-parts";
 import { MobileDashboardView } from "./mobile-dashboard";
+import { buildRevenueBuckets, RevenueChart, type RevenueBucket } from "./revenue-chart";
 
 export const dynamic = "force-dynamic";
 
 const RANGES: DashboardRange[] = ["today", "7d", "30d", "month"]; // Desktop preserved
-const DOW_LABEL = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 interface PageProps {
   searchParams: Promise<{ range?: string }>;
@@ -30,7 +30,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const range = resolveDashboardRange(params.range);
   const data = await getDashboard(context.storeId, range);
-  const maxDay = Math.max(1, ...data.revenueByDay.map((d) => Number(d.revenue)));
+  const locale = await getLocale();
+  const revenueBuckets = buildRevenueBuckets(data.analyticsSeries, range, locale);
+  const peak = revenueBuckets.reduce<RevenueBucket | null>((best, b) => (b.revenue > (best?.revenue ?? 0) ? b : best), null);
+  const chartSummary = range === "today"
+    ? (peak ? t("dashboard.peakHour", { hour: peak.label, value: formatCurrency(peak.revenue) }) : "")
+    : t("dashboard.avgPerDay", { value: formatCurrency(data.revenue / Math.max(1, revenueBuckets.length)) });
   const { debtorRows, supplierRows } = dashboardDebtRows(data, t);
 
   return (
@@ -93,32 +98,17 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
       {/* chart + low stock — theo design 1.6fr/1fr */}
       <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-4">
-        <div className="bg-surface rounded-card border border-border">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-            <Text as="h2" weight="bold" text={t("dashboard.revenueByDay")} />
-            <Text as="span" variant="muted" size="xs" text={t("dashboard.unitMillion")} />
+        <div className="flex flex-col bg-surface rounded-card border border-border">
+          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-3">
+            <Text as="h2" weight="bold" text={t(range === "today" ? "dashboard.revenueByHour" : "dashboard.revenueByDay")} />
+            <Text as="span" variant="muted" size="xs" text={chartSummary} />
           </div>
-          <div className="p-5">
-            {data.revenueByDay.length === 0 ? (
-              <Text as="p" variant="muted" className="py-12 text-center" text={t("dashboard.noData")} />
-            ) : (
-              <div className="flex items-end gap-2.5 h-44">
-                {data.revenueByDay.map((d) => {
-                  const v = Number(d.revenue);
-                  return (
-                    <div key={d.day} className="flex-1 flex flex-col items-center justify-end h-full gap-1.5" title={`${d.day}: ${formatCurrency(v)}`}>
-                      <div
-                        className={cn("w-full rounded-t-md", d.dow === 7 ? "bg-surface-2" : "bg-primary-600/90")}
-                        style={{ height: `${Math.max(4, (v / maxDay) * 100)}%` }}
-                      />
-                      <Text as="span" variant="muted" className="text-[10px] text-center leading-tight">
-                        {DOW_LABEL[d.dow]}<br />{(v / 1e6).toFixed(1).replace(".", ",")}
-                      </Text>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <div className="flex-1 p-5">
+            <RevenueChart
+              buckets={revenueBuckets}
+              locale={locale}
+              labels={{ revenue: t("dashboard.chartRevenue"), grossProfit: t("dashboard.grossProfit"), noData: t("dashboard.noData") }}
+            />
           </div>
         </div>
 
