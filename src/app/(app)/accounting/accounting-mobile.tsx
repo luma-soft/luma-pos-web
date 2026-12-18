@@ -2,12 +2,12 @@
 
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BookText, ChevronLeft } from "lucide-react";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency } from "@/lib/utils";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 type Entry = { id?: string | null; code?: string | null; description?: string | null; type?: string | null; amount: number | string };
 type Accounting = {
@@ -70,9 +70,9 @@ export function AccountingMobile() {
   return (
     <div className="min-h-full bg-surface pb-8 lg:hidden">
       <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
-        <Link href={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className="grid size-11 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)]">
+        <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className="grid size-11 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)]">
           <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-        </Link>
+        </HistoryBackLink>
         <h1 className="truncate text-center text-[17px] font-semibold">{t("title")}</h1>
         <span aria-hidden="true" />
       </div>

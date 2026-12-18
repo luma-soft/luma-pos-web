@@ -118,6 +118,7 @@ function ProjectDetailHeader({
   return (
     <MobileDetailHeader
       backHref={`${Routes.Services}?tab=projects`}
+      returnToPrevious
       backLabel={t("common.back")}
       title={project.name}
       subtitle={<PartnerDetailLink kind="customer" partnerId={project.customerId} name={project.customerName ?? t("projects.noCustomer")} />}

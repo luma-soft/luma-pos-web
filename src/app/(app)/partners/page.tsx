@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 import { Routes } from "@/lib/routes";
 import { GroupTabs } from "@/components/group-tabs";
 import { Text } from "@/components/ui/text";
-import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { MobileTopBar } from "@/components/mobile-ui";
 import { CustomersTab } from "./tabs/customers";
 import { SuppliersTab } from "./tabs/suppliers";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +28,14 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       <MobileTopBar
         className="-mx-4 bg-surface pb-[3px]"
         leading={(
-          <Link
-            href={Routes.More}
+          <HistoryBackLink
+            fallbackHref={Routes.More}
             aria-label={t("common.back")}
             data-button-radius="pill"
             className="grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 text-ios-label shadow-[0_2px_10px_rgb(0_0_0/0.08)] dark:border-white/10"
           >
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-          </Link>
+          </HistoryBackLink>
         )}
         title={tab === "suppliers" ? t("mobile.suppliers.title") : t("mobile.customers.title")}
       />

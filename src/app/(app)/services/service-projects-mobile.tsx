@@ -12,6 +12,7 @@ import { Routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { ServiceProjectRow } from "@/lib/data/services";
 import { ProjectQuickCreate } from "../projects/project-widgets";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 const TRADE: Record<string, { icon: LucideIcon; tone: string }> = {
   camera: { icon: Video, tone: "bg-ios-accent/12 text-ios-accent" },
@@ -89,9 +90,9 @@ export function ServiceProjectsMobile({
     <div className="min-h-dvh bg-surface lg:hidden">
       <header className="sticky top-0 z-20 bg-surface px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
-          <Link href={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
+          <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-          </Link>
+          </HistoryBackLink>
           <h1 className="truncate text-center text-[17px] font-semibold">{t("title")}</h1>
           <ProjectQuickCreate customers={customers} serviceMode circleTrigger />
         </div>

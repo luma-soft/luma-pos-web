@@ -146,6 +146,7 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
     <div className="p-4 sm:p-6 max-w-4xl">
       <MobileDetailHeader
         backHref={Routes.salesOrder(orderId, "completed")}
+        returnToPrevious
         backLabel={t("common.back")}
         title={t("orderEdit.title", { code: orderCode })}
       />

@@ -134,6 +134,7 @@ export function LabelSettingsForm({ templates }: { templates: LabelTemplate[] })
     <div className="px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+3rem)] md:p-6 max-lg:px-ios-inset max-lg:pt-2">
       <MobileDetailHeader
         backHref={Routes.Settings}
+        returnToPrevious
         backLabel={t("common.back")}
         title={t("labelSettings.title")}
         subtitle={t("labelSettings.settingsDesc")}

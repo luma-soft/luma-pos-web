@@ -328,6 +328,7 @@ export function PrintSettingsForm({ templates, storeDefaults }: { templates: Pri
     <div className="px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+3rem)] md:p-6 max-lg:px-ios-inset max-lg:pt-2">
       <MobileDetailHeader
         backHref={Routes.Settings}
+        returnToPrevious
         backLabel={t("common.back")}
         title={t("printSettings.title")}
         subtitle={t("printSettings.settingsDesc")}

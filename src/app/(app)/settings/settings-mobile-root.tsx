@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -32,6 +31,7 @@ import { MODE_COOKIE, THEME_COOKIE, themeMeta, themes, type Theme } from "@/lib/
 import { persistAppearancePreference } from "@/lib/theme/client-preference";
 import { Routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 export type SettingsMobileSection = "store" | "offline" | "pos" | "productBrowse" | "cameraQuote" | "hardware" | "payments" | "print" | "tax" | "notifications" | "zalo" | "shopee" | "ai";
 
@@ -44,7 +44,7 @@ export function SettingsMobileNavBar({ title, onBack, backHref }: { title: strin
   return (
     <header className="sticky top-0 z-20 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
       {backHref ? (
-        <Link href={backHref} aria-label={t("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>{back}</Link>
+        <HistoryBackLink fallbackHref={backHref} aria-label={t("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>{back}</HistoryBackLink>
       ) : (
         <button type="button" onClick={onBack} aria-label={t("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>{back}</button>
       )}

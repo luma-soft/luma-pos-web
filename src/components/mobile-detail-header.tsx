@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ModalCloseLink } from "@/components/ui/modal-close-link";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 type MobileDetailHeaderProps = {
   backHref?: string;
@@ -13,6 +14,8 @@ type MobileDetailHeaderProps = {
   onBack?: () => void;
   /** Back returns to the page that opened this screen when known, else to `backHref`. */
   returnToOpener?: boolean;
+  /** Back returns to the previous screen, whatever it is (screens with several entry points), else to `backHref`. */
+  returnToPrevious?: boolean;
   flush?: boolean;
   stackActionsOnMobile?: boolean;
   className?: string;
@@ -27,6 +30,7 @@ export function MobileDetailHeader({
   actions,
   onBack,
   returnToOpener = false,
+  returnToPrevious = false,
   flush = false,
   stackActionsOnMobile = false,
   className,
@@ -43,7 +47,11 @@ export function MobileDetailHeader({
         className,
       )}
     >
-      {backHref && returnToOpener ? (
+      {backHref && returnToPrevious ? (
+        <HistoryBackLink fallbackHref={backHref} aria-label={backLabel} className={backClassName}>
+          {backContent}
+        </HistoryBackLink>
+      ) : backHref && returnToOpener ? (
         <ModalCloseLink href={backHref} anyOpener aria-label={backLabel} className={backClassName}>
           {backContent}
         </ModalCloseLink>

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FinanceSummaryMobile } from "./tabs/finance-summary-mobile";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +41,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     <div className="p-4 sm:p-6 max-lg:pt-0">
       <div className="-mx-4 mb-4 bg-canvas px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:hidden">
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center">
-          <Link href={Routes.More} aria-label={t("common.back")} data-button-radius="pill" className="grid size-11 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)]">
+          <HistoryBackLink fallbackHref={Routes.More} aria-label={t("common.back")} data-button-radius="pill" className="grid size-11 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)]">
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-          </Link>
+          </HistoryBackLink>
           <h1 className="text-center text-[17px] font-semibold">{t("mobile.finance.title")}</h1>
           <span aria-hidden="true" />
         </div>

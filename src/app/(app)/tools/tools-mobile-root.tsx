@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, SquareFunction, Tag, type LucideIcon } from 
 import { MobileListSection, mobileListRowClass } from "@/components/mobile-ui";
 import { Routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 const circle = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
 
@@ -12,9 +13,9 @@ export async function ToolsMobileNavBar({ title, backHref }: { title: string; ba
   const t = await getTranslations();
   return (
     <header className="sticky top-0 z-20 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl md:hidden print:hidden">
-      <Link href={backHref} aria-label={t("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
+      <HistoryBackLink fallbackHref={backHref} aria-label={t("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
         <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-      </Link>
+      </HistoryBackLink>
       <h1 className="truncate text-center text-[17px] font-semibold">{title}</h1>
       <span aria-hidden="true" />
     </header>

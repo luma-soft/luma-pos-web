@@ -4,6 +4,7 @@ import { CalendarCheck, ChevronLeft, MapPin } from "lucide-react";
 import type { getFieldServiceJobs } from "@/lib/data/service-field";
 import { Routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { HistoryBackLink } from "@/components/history-back-link";
 
 export type ServiceJobRow = Awaited<ReturnType<typeof getFieldServiceJobs>>[number];
 export type ServiceJobsScope = "today" | "week";
@@ -22,9 +23,9 @@ export function ServiceJobsView({ jobs, scope, subtitle }: { jobs: ServiceJobRow
     <div className="flex min-h-dvh flex-col bg-surface">
       <header className="sticky top-0 z-20 bg-surface/85 px-ios-inset pb-2.5 pt-[calc(var(--mobile-safe-top)+0.5rem)] backdrop-blur-xl">
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
-          <Link href={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
+          <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-          </Link>
+          </HistoryBackLink>
           <div className="min-w-0 text-center">
             <h1 className="truncate text-[17px] font-semibold">{t("title")}</h1>
             {subtitle && <p className="truncate text-[12px] text-ios-label-secondary">{subtitle}</p>}
