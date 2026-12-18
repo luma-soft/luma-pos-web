@@ -48,7 +48,9 @@ test("parallel modal route loading does not render the app page skeleton beside 
 
     const loading = readFileSync(loadingPath, "utf8");
     expect(loading).toContain("Loading()");
-    expect(loading).toMatch(/return\s+null\s*;/);
+    // The order slot shows its own modal frame while an order loads.
+    if (slot === "orderModal") expect(loading).toMatch(/return\s+<OrderDetailPending\s*\/>;/);
+    else expect(loading).toMatch(/return\s+null\s*;/);
   }
 });
 

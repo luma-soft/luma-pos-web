@@ -1,4 +1,9 @@
-/** Keep the app-level page skeleton out of the order modal parallel slot. */
+import { OrderDetailPending } from "@/components/order-detail-pending";
+
+/**
+ * Not the app-level page skeleton: an order modal frame, and only while an
+ * order (detailOrderId) is loading. Other navigations render nothing here.
+ */
 export default function OrderModalLoading() {
-  return null;
+  return <OrderDetailPending />;
 }
