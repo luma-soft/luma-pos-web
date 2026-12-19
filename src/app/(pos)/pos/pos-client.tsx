@@ -878,6 +878,8 @@ export function PosClient({
   ]);
   const [activeId, setActiveId] = useState(initialSourceInvoice || initialContext ? SOURCE_INV_ID : FIRST_INV_ID);
   const hydratedScopeRef = useRef<string | null>(null);
+  /** Set when the URL-opened source invoice was saved and POS returns to plain /pos. */
+  const carryLiveDraftsRef = useRef(false);
   const serverDraftIdsRef = useRef<Set<string>>(new Set());
   const parkingRef = useRef(false);
   const pendingDraftDeleteIdsRef = useRef<Set<string>>(new Set());
@@ -979,6 +981,20 @@ export function PosClient({
         if (!activeDraft || (activeDraft.kind ?? "invoice") !== "invoice") {
           nextActiveId = nextInvoices.find((draft) => (draft.kind ?? "invoice") === "invoice")?.id ?? nextInvoices[0].id;
         }
+      }
+
+      if (carryLiveDraftsRef.current) {
+        carryLiveDraftsRef.current = false;
+        // Leaving an edit/copy/return session after its save: keep tabs the
+        // cashier filled meanwhile, and open a blank sale for the next one.
+        const carried = invoices
+          .filter((draft) => draft.id !== SOURCE_INV_ID && draft.cart.length > 0)
+          .map((draft) => ({ ...draft, id: makeDraft().id }));
+        const blank = nextInvoices.find((draft) => (draft.kind ?? "invoice") === "invoice"
+          && draft.cart.length === 0 && !draft.heldAt && !draft.customerId && !serverDraftIdsRef.current.has(draft.id));
+        const fresh = blank ?? makeInvoice(undefined, defaultDraftTaxRate);
+        nextInvoices = ensureInvoiceFirst([...nextInvoices, ...carried, ...(blank ? [] : [fresh])]);
+        nextActiveId = fresh.id;
       }
 
       if (initialContext) {
@@ -1396,6 +1412,19 @@ export function PosClient({
   }
 
   /** Đóng 1 tab; luôn giữ tối thiểu 1 đơn. */
+  /**
+   * The invoice opened from the URL (?sourceMode=edit|copy|return|merge) was
+   * saved: leave that session for plain /pos. Keeping the old query would make
+   * the next server render of this page (route refresh, server action while
+   * adding a product) re-check the original invoice, which an edit has just
+   * replaced, and show "Không thể sửa" over the new sale.
+   */
+  function finishSourceSession(draftId: string) {
+    if (!initialSourceInvoice || draftId !== SOURCE_INV_ID) return;
+    carryLiveDraftsRef.current = true;
+    router.replace(Routes.POS, { scroll: false });
+  }
+
   function closeInvoice(id: string, preserveServerDraft = false) {
     const closingDraft = invoices.find((invoice) => invoice.id === id);
     if (!preserveServerDraft && (closingDraft?.heldAt || serverDraftIdsRef.current.has(id))) {
@@ -2934,6 +2963,7 @@ export function PosClient({
             shareHref: `${Routes.order(res.data.id)}/print`,
           });
           closeInvoice(activeId);
+          finishSourceSession(activeId);
           setSepayCheckout({ ...paymentJson.data, orderId: res.data.id, orderCode: res.data.code, });
           startPrint(printJob);
           return;
@@ -2953,6 +2983,7 @@ export function PosClient({
           setSepayCheckoutLoading(false);
         }
         closeInvoice(activeId);
+        finishSourceSession(activeId);
         startPrint(printJob);
       } catch {
         // The server already created the order. Never enqueue it again after a payment/print error.
@@ -3107,6 +3138,7 @@ export function PosClient({
         });
         setSubmittingMode(null);
         closeInvoice(activeId);
+        finishSourceSession(activeId);
         startPrint(printJob);
       } else {
         setSubmittingMode(null);
