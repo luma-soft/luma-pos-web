@@ -82,7 +82,7 @@ export function OrderDetailDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] max-lg:bg-transparent max-lg:backdrop-blur-none sm:items-center sm:p-5"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] max-lg:bg-transparent max-lg:backdrop-blur-none lg:items-center lg:p-5"
       onMouseDown={close}
     >
       <div
@@ -91,7 +91,7 @@ export function OrderDetailDialog({
         aria-modal="true"
         aria-labelledby="order-detail-title"
         data-scroll-lock
-        className="flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface shadow-2xl max-lg:bg-canvas sm:h-[min(92dvh,920px)] sm:rounded-2xl"
+        className="flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface shadow-2xl max-lg:bg-canvas lg:h-[min(92dvh,920px)] lg:rounded-2xl"
         onMouseDown={(event) => event.stopPropagation()}
       >
         {/* Phones use the detail's own native nav bar (MobileDetailNav). */}

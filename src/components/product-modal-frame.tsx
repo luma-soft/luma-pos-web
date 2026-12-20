@@ -151,7 +151,7 @@ export function ProductModalFrame({
       <DetailCloseContext.Provider value={push ? close : null}>
       <div
         className={cn(
-          "fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5",
+          "fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] lg:items-center lg:p-5",
           push ? "max-lg:bg-transparent max-lg:backdrop-blur-none" : "ios-fade-in",
         )}
         onMouseDown={onBackdropMouseDown}
@@ -165,7 +165,7 @@ export function ProductModalFrame({
           tabIndex={-1}
           className={cn(
             !push && "ios-sheet-in",
-            "flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl outline-none sm:h-[min(92dvh,920px)] sm:rounded-2xl sm:pt-0",
+            "flex h-dvh w-full max-w-[1600px] flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl outline-none lg:h-[min(92dvh,920px)] lg:rounded-2xl lg:pt-0",
             className,
           )}
           onMouseDown={(event) => event.stopPropagation()}

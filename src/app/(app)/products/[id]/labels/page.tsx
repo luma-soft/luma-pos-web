@@ -141,14 +141,14 @@ export default async function ProductLabelsPage({ params, searchParams }: Props)
   }));
 
   return (
-    <div className="label-print-root fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5 print:static print:block print:bg-white print:p-0">
+    <div className="label-print-root fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] lg:items-center lg:p-5 print:static print:block print:bg-white print:p-0">
       <style>{`
         @media print {
           @page { margin: 6mm; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
-      <ModalLayerSurface as="section" closeHref={`${Routes.Inventory}?tab=products`} lockScroll role="dialog" aria-modal="true" aria-labelledby="label-print-title" className="flex h-dvh w-full max-w-7xl flex-col overflow-hidden bg-surface max-lg:bg-canvas shadow-2xl sm:h-[min(92dvh,920px)] sm:rounded-2xl print:h-auto print:max-w-none print:overflow-visible print:border-0 print:shadow-none">
+      <ModalLayerSurface as="section" closeHref={`${Routes.Inventory}?tab=products`} lockScroll role="dialog" aria-modal="true" aria-labelledby="label-print-title" className="flex h-dvh w-full max-w-7xl flex-col overflow-hidden bg-surface max-lg:bg-canvas shadow-2xl lg:h-[min(92dvh,920px)] lg:rounded-2xl print:h-auto print:max-w-none print:overflow-visible print:border-0 print:shadow-none">
         {/* Phones: ProductLabelPrintView nav bar (Cancel · title · Print). */}
         <header className="flex shrink-0 items-center gap-2 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:hidden print:hidden">
           <ModalCloseLink href={`${Routes.Inventory}?tab=products`} className="flex min-h-11 w-24 items-center text-[17px] text-ios-accent">{t("common.cancel")}</ModalCloseLink>
