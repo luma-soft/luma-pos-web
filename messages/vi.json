@@ -5744,8 +5744,6 @@
       "487230a9c0fa": "Không cho phép",
       "51927998f6ae": "Hành động",
       "cdfc710b5ed9": "RBAC mặc định — Owner có thể tùy chỉnh từng quyền (bản Enterprise).",
-      "a213c40eb1c6": "Đã kết nối",
-      "8ed42f8a481b": "Mất kết nối",
       "38655a2b9fca": "Chưa cấu hình",
       "e2c29e998b87": "Tùy chọn in & ngăn kéo",
       "95354db6d787": "Áp dụng khi in hóa đơn POS",
@@ -5753,8 +5751,6 @@
       "1aa189ecc1cc": "In tự động sau mỗi đơn",
       "47e373cda842": "Mở ngăn kéo khi thu tiền mặt",
       "06d544b44c79": "Mở thiết kế mẫu in →",
-      "b440eb4f8ce5": "Thiết bị (xem trước)",
-      "bc838bfce768": "Phát hiện thiết bị sẽ có ở bản desktop",
       "75b7ecc9fa25": "Phương thức",
       "6cf92dd12923": "Tài khoản ngân hàng",
       "9f8d503d1f1c": "Thông báo thanh toán",
@@ -5975,13 +5971,6 @@
         "stockInbound": "Nhập kho",
         "viewReports": "Xem báo cáo",
         "settingsAccess": "Truy cập cài đặt"
-      },
-      "devices": {
-        "thermalPrinter": "Máy in nhiệt 80mm",
-        "barcodeScanner": "Máy quét mã vạch",
-        "cashDrawer": "Ngăn kéo tiền",
-        "weighingScale": "Cân điện tử",
-        "cardReader": "Đầu đọc thẻ"
       },
       "payments": {
         "cash": "Tiền mặt",

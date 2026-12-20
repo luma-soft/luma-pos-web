@@ -81,13 +81,6 @@ import { useModalLayer } from "@/components/ui/use-modal-layer";
 
 const PAYMENT_SETTINGS_TABS = ["methods", "accounts", "notifications"] as const;
 
-const DEVICES = [
-  { ico: "🖨️", name: "XPrinter XP-N260L", labelKey: "thermalPrinter", status: "connected", detail: "USB · COM3" },
-  { ico: "📷", name: "Honeywell Voyager 1250g", labelKey: "barcodeScanner", status: "connected", detail: "USB HID · Wedge" },
-  { ico: "🗃️", name: "APG Vasario 1416", labelKey: "cashDrawer", status: "connected", detail: "Triggered via printer" },
-  { ico: "⚖️", name: "CAS SW-1S", labelKey: "weighingScale", status: "disconnected", detail: "COM4 · not responding" },
-  { ico: "💳", name: "POS terminal / SoftPOS", labelKey: "cardReader", status: "unconfigured", detail: "Configure in Payments" },
-];
 const PAYMENTS = [
   { ico: "💵", labelKey: "cash", id: "cash", enabled: true, color: "#15803D" },
   { ico: "📱", labelKey: "qr", id: "qr", enabled: true, color: "#1D4ED8" },
@@ -1665,8 +1658,6 @@ function HardwareSection({ L, prefs, canManage }: { L: boolean; prefs: StorePref
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((p) => ({ ...p, [k]: v })); setDirty(true); setSaved(false); };
   function save() { start(async () => { const r = await updateStorePrefs({ hardware: form }); if (r.ok) { setDirty(false); setSaved(true); } }); }
 
-  const dot = { connected: "bg-ok", disconnected: "bg-er", unconfigured: "bg-slate-400" } as const;
-  const lbl = { connected: [settingsTextByFlag(L, "legacy.a213c40eb1c6"), "text-ok"], disconnected: [settingsTextByFlag(L, "legacy.8ed42f8a481b"), "text-er"], unconfigured: [settingsTextByFlag(L, "legacy.38655a2b9fca"), "text-slate-400"] } as const;
   return (
     <>
       <Card title={settingsTextByFlag(L, "legacy.e2c29e998b87")} vi={settingsTextByFlag(L, "legacy.95354db6d787")}>
@@ -1681,26 +1672,6 @@ function HardwareSection({ L, prefs, canManage }: { L: boolean; prefs: StorePref
           <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} />
         </div>
       </Card>
-      {/* Sample devices, not detected hardware: phones (like iOS) leave this preview out. */}
-      <div className="max-lg:hidden">
-      <Card title={settingsTextByFlag(L, "legacy.b440eb4f8ce5")} vi={settingsTextByFlag(L, "legacy.bc838bfce768")}>
-        <div className="p-4 flex flex-col gap-2">
-          {DEVICES.map((d, i) => (
-            <div key={i} className={cn(ROW, "opacity-70")}>
-              <span className="w-9 h-9 rounded-[10px] bg-surface-2 grid place-items-center text-lg shrink-0">{d.ico}</span>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-bold truncate">{d.name}</div>
-                <div className="text-[10px] text-slate-500">{settingsTextByFlag(L, `ui.devices.${d.labelKey}`)} · {d.detail}</div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className={cn("w-2 h-2 rounded-full", dot[d.status as keyof typeof dot])} />
-                <span className={cn("text-[10px] font-bold", lbl[d.status as keyof typeof lbl][1])}>{lbl[d.status as keyof typeof lbl][0]}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-      </div>
     </>
   );
 }

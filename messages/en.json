@@ -5744,8 +5744,6 @@
       "487230a9c0fa": "Not allowed",
       "51927998f6ae": "Action",
       "cdfc710b5ed9": "Default RBAC — Owner can customise individual permissions (Enterprise plan).",
-      "a213c40eb1c6": "Connected",
-      "8ed42f8a481b": "Disconnected",
       "38655a2b9fca": "Not configured",
       "e2c29e998b87": "Print & Drawer Options",
       "95354db6d787": "Applied when printing POS receipts",
@@ -5753,8 +5751,6 @@
       "1aa189ecc1cc": "Auto-print after each order",
       "47e373cda842": "Open cash drawer on cash payment",
       "06d544b44c79": "Open template designer →",
-      "b440eb4f8ce5": "Devices (preview)",
-      "bc838bfce768": "Device detection ships with the desktop app",
       "75b7ecc9fa25": "Methods",
       "6cf92dd12923": "Bank accounts",
       "9f8d503d1f1c": "Payment notifications",
@@ -5975,13 +5971,6 @@
         "stockInbound": "Stock inbound",
         "viewReports": "View reports",
         "settingsAccess": "Settings access"
-      },
-      "devices": {
-        "thermalPrinter": "Thermal Printer 80mm",
-        "barcodeScanner": "Barcode Scanner",
-        "cashDrawer": "Cash Drawer",
-        "weighingScale": "Weighing Scale",
-        "cardReader": "Card Reader / mPOS"
       },
       "payments": {
         "cash": "Cash",
