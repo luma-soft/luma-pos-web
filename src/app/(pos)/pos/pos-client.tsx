@@ -3712,7 +3712,7 @@ export function PosClient({
     <DocumentTimeField
       label={isReturnDraft ? t("documentTime.return") : t("pos.saleTime")}
       value={saleTime ?? ""}
-      placeholder={sourceInvoice?.mode === "edit" && sourceInvoice.saleTime ? sourceInvoice.saleTime : undefined}
+      placeholder={(sourceInvoice?.mode === "edit" || sourceInvoice?.mode === "draft_edit") && sourceInvoice.saleTime ? sourceInvoice.saleTime : undefined}
       onChange={setSaleTime}
     />
   );
