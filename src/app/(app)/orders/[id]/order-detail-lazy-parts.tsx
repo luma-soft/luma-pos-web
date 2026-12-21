@@ -9,7 +9,6 @@ import dynamic from "next/dynamic";
 // renders them into the HTML; they become interactive once their chunk loads.
 export const OrderActions = dynamic(() => import("./order-actions").then((m) => m.OrderActions));
 export const PaymentForm = dynamic(() => import("./order-actions").then((m) => m.PaymentForm));
-export const CreateInvoiceFromDraftButton = dynamic(() => import("./order-actions").then((m) => m.CreateInvoiceFromDraftButton));
 export const UnmergeOrderButton = dynamic(() => import("./order-actions").then((m) => m.UnmergeOrderButton));
 export const SendOrderZaloButton = dynamic(() => import("./order-actions").then((m) => m.SendOrderZaloButton));
 export const SharePrintDocButton = dynamic(() => import("./share-print-doc-button").then((m) => m.SharePrintDocButton));

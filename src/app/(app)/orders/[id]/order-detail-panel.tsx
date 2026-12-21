@@ -14,7 +14,6 @@ import type { ShareablePrintDocType } from "@/lib/print/share-document";
 import { OrderStatusBadge, PaymentStatusBadge } from "../status-badges";
 import {
   BookingCreateOrderButton,
-  CreateInvoiceFromDraftButton,
   OrderActions,
   PaymentForm,
   PrintTemplateMenu,
@@ -126,7 +125,7 @@ export async function OrderDetailPanel({
   );
   const primaryActions = (
       <OrderDetailActionGroup label={t("common.actions")} alignEnd>
-        {canCreateInvoiceFromDraft && (order.isPosCartDraft || !order.warehouseId ? (
+        {canCreateInvoiceFromDraft && (
           <Link
             href={posSourceHref("edit", "invoice")}
             target="_blank"
@@ -136,7 +135,7 @@ export async function OrderDetailPanel({
             <FilePlus2 className="h-4 w-4 lg:hidden" aria-hidden="true" />
             {t("orders.createInvoiceFromDraft")}
           </Link>
-        ) : <CreateInvoiceFromDraftButton orderId={order.id} />)}
+        )}
         {!isQuote && !cancelled && remaining > 0 && <PaymentForm key={`${order.id}:${remaining}`} orderId={order.id} remaining={remaining} />}
         {isQuote && !order.hasCreatedOrder && (
           <Link href={posSourceHref("copy", "invoice")} className={cn(buttonVariants({ variant: "default", size: "sm" }), modalActionSizeClassName)}>

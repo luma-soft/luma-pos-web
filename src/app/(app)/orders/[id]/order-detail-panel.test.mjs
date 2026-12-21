@@ -31,7 +31,6 @@ mock.module("../../quotes/quote-actions", () => ({
 mock.module("./order-detail-lazy-parts", () => ({
   OrderActions: () => null,
   PaymentForm: () => null,
-  CreateInvoiceFromDraftButton: () => null,
   SendOrderZaloButton: () => null,
   SharePrintDocButton: () => null,
   BookingCreateOrderButton: () => null,
