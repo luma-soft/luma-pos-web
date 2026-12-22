@@ -4178,6 +4178,7 @@
       "payments": "Payments",
       "noPayments": "No payments yet",
       "paid": "Paid",
+      "deductedCredit": "Returns/credit deducted",
       "remaining": "Remaining",
       "addPayment": "Record payment / collect debt",
       "paymentAction": "Record payment",

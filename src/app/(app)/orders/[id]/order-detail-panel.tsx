@@ -57,8 +57,10 @@ export async function OrderDetailPanel({
   ]);
   const total = Number(order.total);
   const paid = Number(order.amountPaid);
-  // Returns deducted from the customer's debt lower what is still owed.
-  const remaining = Number(order.outstanding);
+  // Same figure as the debt payment screen: returns and customer credit that
+  // were deducted from the debt lower what is still collected on this invoice.
+  const remaining = Number(order.amountDue);
+  const deductedCredit = Math.max(0, total - paid - remaining);
   const taxAmount = Number(order.tax);
   const subtotalAfterDiscount = Math.max(0, Number(order.subtotal) - Number(order.discount));
   const taxableBase = Math.max(0, subtotalAfterDiscount - (store.prefs.tax.priceIncludesTax ? taxAmount : 0));
@@ -292,6 +294,7 @@ export async function OrderDetailPanel({
             <MobileInfoRow label={t("pos.total")} value={formatCurrency(total)} valueClassName="font-semibold text-ios-accent" />
           </div>
           {!isQuote && !mergedSource && <MobileInfoRow label={t("orders.detail.paid")} value={formatCurrency(paid)} valueClassName="font-semibold text-ios-green" />}
+          {!isQuote && !cancelled && deductedCredit > 0 && <MobileInfoRow label={t("orders.detail.deductedCredit")} value={formatCurrency(deductedCredit)} valueClassName="font-semibold text-ios-green" />}
           {!isQuote && !mergedSource && <MobileInfoRow label={t("mobile.orderDetail.remaining")} value={formatCurrency(remaining)} valueClassName={remaining > 0 ? undefined : "text-ios-green"} />}
           {order.grossProfit !== null && <ProfitVisibility label={t("dashboard.grossProfit")} value={Number(order.grossProfit)} className="pt-1 [&>div:first-child]:text-[17px]" />}
         </section>
@@ -592,6 +595,7 @@ export async function OrderDetailPanel({
             <InfoLine label={t("pos.shipping")} value={formatCurrency(Number(order.shippingFee))} />
             <InfoLine label={t("pos.total")} value={formatCurrency(total)} valueClassName="text-base text-primary-600" strong />
             {!isQuote && !mergedSource && <InfoLine label={t("orders.detail.paid")} value={formatCurrency(paid)} valueClassName={paid > 0 ? "text-ok" : "text-slate-500"} strong />}
+            {!isQuote && !cancelled && deductedCredit > 0 && <InfoLine label={t("orders.detail.deductedCredit")} value={formatCurrency(deductedCredit)} valueClassName="text-ok" strong />}
             {!isQuote && !mergedSource && <InfoLine label={t("orders.detail.remaining")} value={formatCurrency(remaining)} valueClassName={remaining > 0 ? "text-er" : "text-ok"} strong />}
             {order.grossProfit !== null && <ProfitVisibility label={t("dashboard.grossProfit")} value={Number(order.grossProfit)} className="border-t border-border-soft pt-2" />}
           </div>

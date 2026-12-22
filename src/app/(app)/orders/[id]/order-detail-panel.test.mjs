@@ -5,14 +5,21 @@ import { createTranslator, NextIntlClientProvider } from "next-intl";
 import messages from "../../../../../messages/vi.json";
 
 mock.module("next-intl/server", () => ({
+  getLocale: async () => "vi",
   getTranslations: async () => createTranslator({ locale: "vi", messages }),
+}));
+mock.module("next/navigation", () => ({
+  useRouter: () => ({ push() {}, replace() {}, refresh() {}, back() {} }),
+  usePathname: () => "/orders/order-1",
+  useSearchParams: () => new URLSearchParams(),
 }));
 mock.module("@/lib/auth/store-context", () => ({
   requireStoreContext: async () => ({ storeId: "store-1" }),
 }));
 mock.module("@/lib/data/settings", () => ({
-  getStoreSettings: async () => ({ prefs: { zalo: { enabled: false } } }),
+  getStoreSettings: async () => ({ prefs: { zalo: { enabled: false }, tax: { priceIncludesTax: false } } }),
 }));
+mock.module("@/lib/data/orders", () => ({ getOrderEditHistory: async () => [] }));
 mock.module("@/lib/print/template", () => ({
   getPrintTemplate: async () => null,
   getPrintTemplatesForDoc: async () => [],
@@ -40,6 +47,7 @@ mock.module("./order-detail-lazy-parts", () => ({
   QuickEditDateButton: () => null,
   QuickEditNoteButton: () => null,
   QuickEditNoteCard: () => null,
+  UnmergeOrderButton: () => null,
 }));
 
 const { OrderDetailPanel } = await import("./order-detail-panel.tsx");
@@ -56,6 +64,7 @@ async function renderPanel({ compact = false, ...overrides } = {}) {
       paymentStatus: "paid",
       total: "0",
       amountPaid: "0",
+      amountDue: 0,
       subtotal: "0",
       discount: "0",
       tax: "0",
@@ -65,6 +74,8 @@ async function renderPanel({ compact = false, ...overrides } = {}) {
       payments: [],
       returns: [],
       returnedByItem: {},
+      mergedFromCodes: [],
+      grossProfit: null,
       ...overrides,
     },
   });
@@ -108,5 +119,24 @@ describe("order detail customer navigation", () => {
     expect(editLink).toBeDefined();
     expect(editLink).toContain('target="_blank"');
     expect(editLink).toContain('rel="noopener noreferrer"');
+  });
+});
+
+describe("order detail amount due", () => {
+  const label = messages.orders.detail.deductedCredit;
+  const money = (amount) => new Intl.NumberFormat("vi-VN").format(amount);
+
+  test("shows the credit that lowers the remaining amount", async () => {
+    const html = await renderPanel({ paymentStatus: "partial", total: "6137132", amountPaid: "3497000", amountDue: 2440132 });
+    expect(html).toContain(label);
+    expect(html).toContain(money(200000));
+    expect(html).toContain(money(2440132));
+    expect(html).not.toContain(money(2640132));
+  });
+
+  test("hides the credit line when nothing was deducted", async () => {
+    const html = await renderPanel({ paymentStatus: "partial", total: "6137132", amountPaid: "3497000", amountDue: 2640132 });
+    expect(html).not.toContain(label);
+    expect(html).toContain(money(2640132));
   });
 });
