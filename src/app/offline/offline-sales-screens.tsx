@@ -409,7 +409,8 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, o
   // Payments queued on this device count against the saved balance, so the
   // same debt cannot be collected twice before they sync.
   const queuedPaid = queuedAmountForOrder(allQueued, orderId);
-  const due = Math.max(0, total - paid - queuedPaid);
+  // Snapshots saved by older versions have no amountDue.
+  const due = Math.max(0, (order.amountDue ?? total - paid) - queuedPaid);
   const method = order.paymentMethod ? t.has(`pos.payMethods.${order.paymentMethod}`) ? t(`pos.payMethods.${order.paymentMethod}`) : order.paymentMethod : null;
   const lines = lists.orderLines?.[order.id];
   const items = lines ? null : orderItemSummary(order as unknown as OrderListRow, t);

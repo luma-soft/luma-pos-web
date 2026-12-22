@@ -839,7 +839,7 @@ function useSalesPaymentMethodLabel() {
 function salesPaymentAmounts(row: CustomerRow["salesHistory"][number]) {
   const total = Number(row.total);
   const paid = Number(row.amountPaid);
-  const remaining = row.kind === "order" && row.status !== "cancelled" ? Math.max(total - paid - Number(row.debtDeductRefund ?? 0), 0) : 0;
+  const remaining = row.kind === "order" && row.status !== "cancelled" ? (row.amountDue ?? Math.max(total - paid, 0)) : 0;
   return { total, paid, remaining };
 }
 

@@ -222,17 +222,17 @@ export async function OrderDetailPanel({
             <span>{mobileDocumentTimestamp(order.createdAt, locale)}</span>
             {canQuickEditDate && <QuickEditDateButton kind="order" id={order.id} value={order.createdAt} className="-my-3" />}
           </div>
-          <div className="mt-3 flex items-center gap-1.5">
-            {/* iOS status capsules: full labels, 15pt semibold, tinted. */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {/* iOS status capsules: full labels, 15pt semibold, tinted. The total moves to its own line when they leave it no room. */}
             <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", order.status === "completed" ? "bg-ios-green/12 text-ios-green" : order.status === "cancelled" ? "bg-ios-red/12 text-ios-red" : order.status === "returned" ? "bg-ios-orange/12 text-ios-orange" : "bg-ios-accent/12 text-ios-accent")}>
               {t(`mobile.orderDetail.status.${["completed", "cancelled", "returned", "draft", "quote", "confirmed", "delivering", "merged"].includes(order.status) ? order.status : "draft"}`)}
             </span>
             {!isQuote && !cancelled && (
-              <span className={cn("inline-flex h-[25px] min-w-0 items-center truncate rounded-full px-2.5 text-[12px] font-semibold", order.paymentStatus === "paid" ? "bg-ios-green/12 text-ios-green" : "bg-ios-orange/12 text-ios-orange")}>
+              <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", order.paymentStatus === "paid" ? "bg-ios-green/12 text-ios-green" : "bg-ios-orange/12 text-ios-orange")}>
                 {t(`mobile.orderDetail.payment.${order.paymentStatus === "paid" ? "paid" : order.paymentStatus === "partial" || order.paymentStatus === "deposit" ? "partial" : "unpaid"}`)}
               </span>
             )}
-            <FitText className="ml-auto block min-w-0 shrink truncate text-right text-[20px] font-bold tabular-nums text-ios-accent" minScale={0.7}>{formatCurrency(total)}</FitText>
+            <FitText className="block min-w-0 grow basis-[100px] truncate text-right text-[20px] font-bold tabular-nums text-ios-accent" minScale={0.7}>{formatCurrency(total)}</FitText>
           </div>
           {(mergedSource && order.replacedByOrderId) || completedReturns > 0 ? (
             <div className="mt-2 flex flex-wrap gap-3 text-[15px] font-semibold">

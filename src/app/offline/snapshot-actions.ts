@@ -20,7 +20,7 @@ const LINE_FETCH_LIMIT = 150;
 const LINE_FETCH_CONCURRENCY = 6;
 
 export type OfflineOrderRow = Pick<OrderListRow,
-  "id" | "code" | "documentType" | "status" | "paymentStatus" | "projectName" | "total" | "amountPaid"
+  "id" | "code" | "documentType" | "status" | "paymentStatus" | "projectName" | "total" | "amountPaid" | "amountDue"
   | "createdAt" | "customerId" | "customerName" | "itemCount" | "productNames" | "paymentMethod">;
 
 export type OfflineOrderLine = {
@@ -119,6 +119,7 @@ export async function loadOfflineListsSnapshot(knownLineTotals: Record<string, s
         projectName: row.projectName,
         total: row.total,
         amountPaid: row.amountPaid,
+        amountDue: row.amountDue,
         createdAt: row.createdAt,
         customerId: row.customerId,
         customerName: row.customerName,
