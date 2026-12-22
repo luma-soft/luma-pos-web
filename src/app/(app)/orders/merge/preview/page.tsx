@@ -63,10 +63,10 @@ export default async function MergePrintPreviewPage({ searchParams }: Props) {
     ? allLines.reduce((sum, item) => sum + (returnAdjustments.lines[item.id]?.total ?? 0), 0)
     : 0;
   const draftMoney = returnAdjustments ? draftMergeMoney(sourceOrders, returnAdjustments, returnedLinesTotal) : null;
-  const unlinkedReturns = draftMoney ? draftMoney.returnedTotal - returnedLinesTotal : 0;
+  const unlinkedReturns = draftMoney?.otherReturned ?? 0;
   const subtotal = sourceOrders.reduce((sum, order) => sum + Number(order.subtotal), 0) - returnedLinesTotal;
-  const discount = sourceOrders.reduce((sum, order) => sum + Number(order.discount), 0);
-  const tax = sourceOrders.reduce((sum, order) => sum + Number(order.tax), 0);
+  const discount = sourceOrders.reduce((sum, order) => sum + Number(order.discount), 0) - (draftMoney?.returnedDiscount ?? 0);
+  const tax = sourceOrders.reduce((sum, order) => sum + Number(order.tax), 0) - (draftMoney?.returnedTax ?? 0);
   const shippingFee = sourceOrders.reduce((sum, order) => sum + Number(order.shippingFee), 0);
   const total = draftMoney?.total ?? sourceOrders.reduce((sum, order) => sum + Number(order.total), 0);
   const paid = draftMoney?.paid ?? sourceOrders.reduce((sum, order) => sum + Number(order.amountPaid), 0);

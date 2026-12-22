@@ -26,6 +26,9 @@ export function returnLinePricing(item: ReturnDetail["items"][number]) {
 }
 
 /**
+ * `soldTotal` and `refundBreakdown` are missing from returns saved for offline
+ * use by an older version.
+ *
  * NativeReturnDetailView body: header card, info rows, items, note and total
  * refund. Shared by the pushed phone screen and the offline shell.
  */
@@ -38,6 +41,12 @@ export function ReturnDetailMobileContent({ ret }: { ret: ReturnDetail }) {
     <div className="flex items-baseline gap-3 py-2 text-[15px]">
       <span className="shrink-0 text-ios-label-secondary">{label}</span>
       <span className="min-w-0 flex-1 text-right [overflow-wrap:anywhere]">{value}</span>
+    </div>
+  );
+  const refundRow = (label: string, value: string) => (
+    <div className="flex items-center justify-between text-[15px]">
+      <span className="text-ios-label-secondary">{label}</span>
+      <span className="tabular-nums">{value}</span>
     </div>
   );
   return (
@@ -82,7 +91,7 @@ export function ReturnDetailMobileContent({ ret }: { ret: ReturnDetail }) {
                     {discount > 0 && <span className="block text-[11px]">{m("discount")}: {pricing.lineDiscountMode === "pct" ? `${formatNumber(pricing.lineDiscountValue)}% · ` : ""}{formatCurrency(discount)}</span>}
                     <span className="block text-[11px]">{m("unitAfterDiscount")}: {formatCurrency(pricing.netUnitPrice)}</span>
                   </span>
-                  <span className="shrink-0 text-[15px] font-semibold tabular-nums">{formatCurrency(Number(item.total))}</span>
+                  <span className="shrink-0 text-[15px] font-semibold tabular-nums">{formatCurrency(item.soldTotal ?? Number(item.total))}</span>
                 </div>
               </div>
             );
@@ -95,9 +104,18 @@ export function ReturnDetailMobileContent({ ret }: { ret: ReturnDetail }) {
           <p className="text-ios-label-secondary">{ret.note}</p>
         </div>
       )}
-      <div className={cn(card, "flex items-center justify-between p-4")}>
-        <span className="font-semibold">{m("totalRefund")}</span>
-        <span className="text-[22px] font-bold tabular-nums text-ios-red">{formatCurrency(Number(ret.totalRefund))}</span>
+      <div className={cn(card, "space-y-2 p-4")}>
+        {ret.refundBreakdown && (
+          <>
+            {refundRow(t("pos.subtotal"), formatCurrency(ret.refundBreakdown.subtotal))}
+            {ret.refundBreakdown.discount > 0 && refundRow(t("pos.discount"), `−${formatCurrency(ret.refundBreakdown.discount)}`)}
+            {ret.refundBreakdown.tax > 0 && refundRow(t("pos.tax"), formatCurrency(ret.refundBreakdown.tax))}
+          </>
+        )}
+        <div className="flex items-center justify-between">
+          <span className="font-semibold">{m("totalRefund")}</span>
+          <span className="text-[22px] font-bold tabular-nums text-ios-red">{formatCurrency(Number(ret.totalRefund))}</span>
+        </div>
       </div>
     </div>
   );

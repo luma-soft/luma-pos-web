@@ -60,7 +60,7 @@ export async function ReturnDetailPanel({ ret, compact = false }: { ret: ReturnD
                         <div className="break-words font-semibold">{productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })}</div>
                         <div className="mt-0.5 text-xs text-slate-500">{formatNumber(Number(item.quantity))} {item.unitName} × {formatCurrency(pricing.unitPrice)}</div>
                       </div>
-                      <div className="shrink-0 font-semibold tabular-nums text-er">- {formatCurrency(Number(item.total))}</div>
+                      <div className="shrink-0 font-semibold tabular-nums text-er">- {formatCurrency(item.soldTotal)}</div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
                       <span>{t("orders.cols.discount")}: <b className="tabular-nums">{discount > 0 ? <>{pricing.lineDiscountMode === "pct" && `${formatNumber(pricing.lineDiscountValue)}% · `}{formatCurrency(discount)}</> : "—"}</b></span>
@@ -99,7 +99,7 @@ export async function ReturnDetailPanel({ ret, compact = false }: { ret: ReturnD
                         <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(pricing.unitPrice)}</td>
                         <td className="px-3 py-3 text-right tabular-nums text-slate-500">{discount > 0 ? <>{pricing.lineDiscountMode === "pct" && <div>{formatNumber(pricing.lineDiscountValue)}%</div>}{formatCurrency(discount)}</> : "—"}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(pricing.netUnitPrice)}</td>
-                        <td className="px-3 py-3 text-right tabular-nums font-semibold text-er">- {formatCurrency(Number(item.total))}</td>
+                        <td className="px-3 py-3 text-right tabular-nums font-semibold text-er">- {formatCurrency(item.soldTotal)}</td>
                         <td className="px-3 py-3 text-slate-500">{item.restock ? t("returns.restockYes") : t("returns.restockNo")}</td>
                       </tr>
                     );
@@ -137,6 +137,13 @@ export async function ReturnDetailPanel({ ret, compact = false }: { ret: ReturnD
               </InfoLine>
             )}
             <InfoLine label={t("returns.refundVia")} value={t(`returns.refundMethods.${ret.refundMethod}`)} />
+            {ret.refundBreakdown && (
+              <>
+                <InfoLine label={t("pos.subtotal")} value={formatCurrency(ret.refundBreakdown.subtotal)} />
+                {ret.refundBreakdown.discount > 0 && <InfoLine label={t("pos.discount")} value={`− ${formatCurrency(ret.refundBreakdown.discount)}`} />}
+                {ret.refundBreakdown.tax > 0 && <InfoLine label={t("pos.tax")} value={formatCurrency(ret.refundBreakdown.tax)} />}
+              </>
+            )}
             <InfoLine label={t("returns.totalRefund")} value={formatCurrency(Number(ret.totalRefund))} valueClassName="text-base text-er" strong />
             {ret.exchangeOrderId && (
               <>

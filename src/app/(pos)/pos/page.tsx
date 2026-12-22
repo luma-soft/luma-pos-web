@@ -77,6 +77,10 @@ async function sourceInvoiceFromParams(
   if (mode === "edit" && order.returns.some((row) => row.status === "completed")) {
     return { source: null, blocked: { id: order.id, code: order.code, replacementId: null, reason: "orderEdit.errors.hasReturns" } };
   }
+  // A return only offers what earlier returns left of each line.
+  const returnable = new Map((mode === "return" ? order.refundBasis?.lines ?? [] : [])
+    .map((line) => [line.orderItemId, Math.max(0, line.quantity - line.returnedQuantity)]));
+  const sourceQuantity = (item: (typeof order.items)[number]) => returnable.get(item.id) ?? Number(item.quantity);
   const sourceKind = mode === "return"
     ? "return_invoice"
       : kind === "quote" || kind === "booking" || kind === "invoice"
@@ -101,13 +105,14 @@ async function sourceInvoiceFromParams(
     tax: Number(order.tax ?? 0),
     subtotal: Number(order.subtotal),
     amountPaid: Number(order.amountPaid),
+    refundBasis: mode === "return" ? order.refundBasis : null,
     priceBookId: sourceInvoicePriceBookId(order.items),
-    items: order.items.map((item) => {
+    items: order.items.filter((item) => mode !== "return" || sourceQuantity(item) > 0).map((item) => {
       const pricing = readOrderLinePricing(item);
       return {
         productId: item.productId,
         unitName: item.unitName,
-        quantity: Number(item.quantity),
+        quantity: sourceQuantity(item),
         unitPrice: mode === "return" ? pricing.netUnitPrice : pricing.unitPrice,
         lineDiscount: mode === "return" ? 0 : pricing.lineDiscount,
         lineDiscountMode: mode === "return" ? "vnd" : pricing.lineDiscountMode,

@@ -49,9 +49,13 @@ export default async function PrintReturnPage({ params, searchParams }: Props) {
             quantity: Number(i.quantity),
             unitPrice: Number(i.unitPrice),
             discount: 0,
-            total: Number(i.total),
+            total: i.soldTotal,
           }))}
-          totals={[]}
+          totals={ret.refundBreakdown ? [
+            { label: t("pos.subtotal"), value: ret.refundBreakdown.subtotal, kind: "subtotal" },
+            ...(ret.refundBreakdown.discount > 0 ? [{ label: t("pos.discount"), value: ret.refundBreakdown.discount, negative: true, kind: "discount" as const }] : []),
+            ...(ret.refundBreakdown.tax > 0 ? [{ label: t("pos.tax"), value: ret.refundBreakdown.tax, kind: "tax" as const }] : []),
+          ] : []}
           grandTotalLabel={t("returns.totalRefund")}
           grandTotal={Number(ret.totalRefund)}
           afterTotals={[]}

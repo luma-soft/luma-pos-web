@@ -61,8 +61,8 @@ export async function MergeOrderDetailPreview({
   const total = draftMoney?.total ?? sourceOrders.reduce((sum, order) => sum + Number(order.total), 0);
   const paid = draftMoney?.paid ?? sourceOrders.reduce((sum, order) => sum + Number(order.amountPaid), 0);
   const subtotal = sourceOrders.reduce((sum, order) => sum + Number(order.subtotal), 0) - returnedLinesTotal;
-  const discount = sourceOrders.reduce((sum, order) => sum + Number(order.discount), 0);
-  const tax = sourceOrders.reduce((sum, order) => sum + Number(order.tax), 0);
+  const discount = sourceOrders.reduce((sum, order) => sum + Number(order.discount), 0) - (draftMoney?.returnedDiscount ?? 0);
+  const tax = sourceOrders.reduce((sum, order) => sum + Number(order.tax), 0) - (draftMoney?.returnedTax ?? 0);
   const discountedSubtotal = Math.max(0, subtotal - discount);
   const taxableBase = Math.max(0, discountedSubtotal - (priceIncludesTax ? tax : 0));
   const effectiveTaxRate = taxableBase > 0
@@ -73,7 +73,7 @@ export async function MergeOrderDetailPreview({
     : `${t("pos.tax")} (${formatNumber(effectiveTaxRate)}%)`;
   const shippingFee = sourceOrders.reduce((sum, order) => sum + Number(order.shippingFee), 0);
   const remaining = draftMoney?.remaining ?? Math.max(0, total - paid);
-  const unlinkedReturns = draftMoney ? draftMoney.returnedTotal - returnedLinesTotal : 0;
+  const unlinkedReturns = draftMoney?.otherReturned ?? 0;
   const canPrint = canMerge || Boolean(draftReturns);
   // Same order as the merge action: selected invoice order, then line order.
   // A draft never writes, so lines a return points at may be combined too.

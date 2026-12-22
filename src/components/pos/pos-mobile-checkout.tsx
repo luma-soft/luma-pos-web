@@ -17,7 +17,9 @@ type Pricing = {
   heading: string;
   subtotal: number;
   total: number;
-  /** Null for returns: only the subtotal and total are shown. */
+  /** Returns: the invoice discount and VAT that come back with the goods (read-only). */
+  refund?: { discount: number; tax: number } | null;
+  /** Null for returns: nothing to adjust. */
   adjustments: {
     discountInput: number;
     discountMode: "vnd" | "pct";
@@ -161,6 +163,12 @@ export function PosMobileCheckout({
         <fieldset disabled={locked} className={cn("min-w-0", card)}>
           <h2 className="text-[13px] font-extrabold uppercase text-ios-label-tertiary">{pricing.heading}</h2>
           <SummaryRow className="mt-2.5" label={t("subtotal")} value={formatCurrency(pricing.subtotal)} />
+          {pricing.refund && pricing.refund.discount > 0 && (
+            <SummaryRow className="mt-1.5 text-ios-green" label={t("discount")} value={`-${formatCurrency(pricing.refund.discount)}`} />
+          )}
+          {pricing.refund && pricing.refund.tax > 0 && (
+            <SummaryRow className="mt-1.5" label={tc("pos.tax")} value={formatCurrency(pricing.refund.tax)} />
+          )}
           {adjustments && (
             <>
               <div className="mt-2.5 grid grid-cols-2 gap-2">

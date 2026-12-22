@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import { Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, ShieldCheck, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle, Clock3 } from "lucide-react";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { editSettlement } from "@/lib/pos/edit-settlement";
+import { calculateRefund, pickReturnLines, type RefundBasis } from "@backend/lib/returns/refund-allocation";
 import { OverpaySummary, type OverpayChoice } from "@/components/pos/overpay-summary";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -262,6 +263,8 @@ export type PosSourceInvoice = {
   tax?: number;
   subtotal?: number;
   amountPaid?: number;
+  /** What the invoice's lines refund when returned (mode "return"). */
+  refundBasis?: RefundBasis | null;
   /** Merge-on-save (mode "edit"): every invoice folded into this cart. */
   mergeOrderIds?: string[];
   mergeOrderCodes?: string[];
@@ -2034,7 +2037,15 @@ export function PosClient({
     }));
   }
 
-  const subtotal = cart.reduce((s, l) => s + posLineTotal(l.quantity, effPrice(l).price), 0);
+  // Returning from an invoice refunds what the goods really cost the customer
+  // (order discount off, VAT on), worked out exactly as the server records it.
+  const refundBasis = isReturnDraft ? active.source?.refundBasis ?? null : null;
+  const invoiceRefund = refundBasis
+    ? calculateRefund(refundBasis, pickReturnLines(refundBasis, cart.map((line) => ({
+        productId: line.product.id, unitName: line.unitName, quantity: line.quantity,
+      }))).picks)
+    : null;
+  const subtotal = invoiceRefund?.subtotal ?? cart.reduce((s, l) => s + posLineTotal(l.quantity, effPrice(l).price), 0);
   const orderedBaseQuantityByProduct = useMemo(() => {
     const quantities = new Map<string, number>();
     for (const line of cart) {
@@ -2047,7 +2058,7 @@ export function PosClient({
   }, [cart]);
   const returnQuantity = cart.reduce((sum, line) => sum + line.quantity, 0);
   const hasReturnQuantity = returnQuantity > 0;
-  const discountVnd = isReturnDraft ? 0 : discountMode === "pct" ? Math.round(subtotal * discountInput / 100) : discountInput;
+  const discountVnd = isReturnDraft ? invoiceRefund?.discount ?? 0 : discountMode === "pct" ? Math.round(subtotal * discountInput / 100) : discountInput;
   const taxEnabled = taxPrefs.vatTreatment === "taxable"
     && (taxPrefs.autoApplyDefaultVat || taxRate > 0);
   const taxBreakdown = calculateTaxBreakdown({
@@ -2061,8 +2072,8 @@ export function PosClient({
     fallbackVatRate: taxEnabled ? taxRate : 0,
     priceIncludesTax: taxPrefs.priceIncludesTax,
   });
-  const taxAmount = isReturnDraft ? 0 : taxBreakdown.tax;
-  const total = isReturnDraft ? subtotal : Math.max(0, taxBreakdown.totalAfterTax + shippingFee);
+  const taxAmount = isReturnDraft ? invoiceRefund?.tax ?? 0 : taxBreakdown.tax;
+  const total = isReturnDraft ? invoiceRefund?.total ?? subtotal : Math.max(0, taxBreakdown.totalAfterTax + shippingFee);
   const mixedTaxRates = taxBreakdown.rates.length > 1;
   // Editing a paid invoice keeps what was collected; the cashier only enters
   // money collected now (backend resolveEditSettlement mirrors this).
@@ -2212,7 +2223,7 @@ export function PosClient({
         subtotal,
         discount: discountVnd,
         tax: taxAmount,
-        taxRate: mixedTaxRates ? undefined : taxBreakdown.rates[0] ?? taxRate,
+        taxRate: isReturnDraft || mixedTaxRates ? undefined : taxBreakdown.rates[0] ?? taxRate,
         shipping: shippingFee,
       },
       grandTotal: total,
@@ -4332,6 +4343,18 @@ export function PosClient({
             <span className="text-slate-500">{t("pos.subtotal")}</span>
             <span className="tabular-nums">{formatCurrency(subtotal)}</span>
           </div>
+          {isReturnDraft && discountVnd > 0 && (
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">{t("pos.discount")}</span>
+              <span className="tabular-nums">− {formatCurrency(discountVnd)}</span>
+            </div>
+          )}
+          {isReturnDraft && taxAmount > 0 && (
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">{t("pos.tax")}</span>
+              <span className="tabular-nums">+ {formatCurrency(taxAmount)}</span>
+            </div>
+          )}
           {!isReturnDraft && (
             <>
               <PosSummaryAdjustRow
@@ -4563,6 +4586,7 @@ export function PosClient({
             heading: t(isQuoteDraft ? "pos.quotePricingDetails" : "pos.paymentDetails"),
             subtotal,
             total,
+            refund: isReturnDraft ? { discount: discountVnd, tax: taxAmount } : null,
             adjustments: isReturnDraft ? null : {
               discountInput,
               discountMode,
