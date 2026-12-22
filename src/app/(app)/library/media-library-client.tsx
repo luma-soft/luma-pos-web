@@ -8,10 +8,7 @@ import {
   Check,
   ChevronLeft,
   Download,
-  FileText,
-  Film,
   HardDrive,
-  Image as ImageIcon,
   Images,
   LockKeyhole,
   LoaderCircle,
@@ -34,6 +31,7 @@ import type {
   MediaLibrarySnapshot,
 } from "@/lib/media/library-types";
 import { cn } from "@/lib/utils";
+import { LibraryFileTile } from "./library-file-tile";
 import { LibraryPreview } from "./library-preview";
 import { LibraryFilterDrawer } from "./library-filter-drawer";
 import { LibraryUploadDialog } from "./library-upload-dialog";
@@ -54,7 +52,6 @@ import {
 } from "./library-utils";
 
 export type LibraryNotice = { tone: "success" | "error"; text: string };
-const kindIcons = { image: ImageIcon, video: Film, document: FileText };
 const MAX_SELECTION = 20;
 type SelectionAction = "saving" | "sharing" | "deleting";
 type BatchDeleteResult = {
@@ -94,7 +91,7 @@ export function MediaLibraryClient({
   const [libraryTotal, setLibraryTotal] = useState(
     initialSnapshot.page?.totalItems ?? initialSnapshot.items.length,
   );
-  const [libraryBytes, setLibraryBytes] = useState(initialSnapshot.usage.totalBytes);
+  const [libraryUsage, setLibraryUsage] = useState(initialSnapshot.usage);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectionAction, setSelectionAction] = useState<SelectionAction | null>(null);
   const [selectionProgress, setSelectionProgress] = useState({ completed: 0, total: 0 });
@@ -119,7 +116,7 @@ export function MediaLibraryClient({
         if (!cursor && !query.trim() && !album && !source && !kind) {
           setLibraryTotal(next.page?.totalItems ?? next.items.length);
         }
-        setLibraryBytes(next.usage.totalBytes);
+        setLibraryUsage(next.usage);
         if (!cursor) {
           const visible = new Set(next.items.map((item) => item.id));
           setSelectedIds((current) => {
@@ -217,12 +214,17 @@ export function MediaLibraryClient({
   const canDeleteSelection = selectedItems.length > 0 &&
     selectedItems.every((item) => libraryCanDelete(item, snapshot.canManage));
 
+  const storageLabel = [
+    t("storageUsage", { count: libraryTotal, size: formatLibraryBytes(libraryUsage.totalBytes, locale) }),
+    libraryUsage.freeBytes != null && t("storageFree", { size: formatLibraryBytes(libraryUsage.freeBytes, locale) }),
+  ].filter(Boolean).join(" · ");
+
   async function refreshLibrarySummary() {
     const next = await libraryRequest<MediaLibrarySnapshot>(
       libraryListPath("", "", "", null, ""),
     );
     setLibraryTotal(next.page?.totalItems ?? next.items.length);
-    setLibraryBytes(next.usage.totalBytes);
+    setLibraryUsage(next.usage);
   }
 
   async function exportSelection(mode: "save" | "share") {
@@ -363,7 +365,7 @@ export function MediaLibraryClient({
       </div>
       <p className="flex items-center gap-1.5 px-ios-inset pt-2 text-[12px] tabular-nums text-ios-label-secondary lg:hidden">
         <HardDrive className="size-3.5 shrink-0" aria-hidden="true" />
-        {t("storageUsage", { count: libraryTotal, size: formatLibraryBytes(libraryBytes, locale) })}
+        {storageLabel}
       </p>
       <header className="border-b border-border bg-surface max-lg:hidden">
         <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
@@ -376,10 +378,7 @@ export function MediaLibraryClient({
                 </h1>
               </div>
               <p className="mt-1.5 text-xs tabular-nums text-slate-500 sm:text-sm dark:text-slate-400">
-                {t("storageUsage", {
-                  count: libraryTotal,
-                  size: formatLibraryBytes(libraryBytes, locale),
-                })}
+                {storageLabel}
               </p>
             </div>
             {snapshot.canManage && (
@@ -487,6 +486,7 @@ export function MediaLibraryClient({
                   item={item}
                   selected={selectedIds.has(item.id)}
                   selecting={selectedIds.size > 0}
+                  canManage={snapshot.canManage}
                   deleteLocked={snapshot.canManage && !libraryCanDelete(item, true)}
                   onOpen={() => {
                     if (selectedIds.size > 0 && item.kind === "image") toggleSelection(item);
@@ -638,6 +638,7 @@ export function LibraryTile({
   item,
   selected,
   selecting,
+  canManage,
   deleteLocked,
   onOpen,
   onToggle,
@@ -645,12 +646,12 @@ export function LibraryTile({
   item: MediaLibraryItem;
   selected: boolean;
   selecting: boolean;
+  canManage: boolean;
   deleteLocked: boolean;
   onOpen: () => void;
   onToggle: () => void;
 }) {
   const t = useTranslations("mediaLibrary");
-  const Icon = kindIcons[item.kind];
   return (
     <article className="group relative aspect-square min-w-0 overflow-hidden bg-surface-2">
       <button
@@ -674,12 +675,7 @@ export function LibraryTile({
             fallbackLabel={t("errors.load")}
           />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 bg-surface-2 p-4 text-slate-400">
-            <Icon className="h-10 w-10 stroke-[1.3]" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider">
-              {item.fileName.split(".").pop()}
-            </span>
-          </div>
+          <LibraryFileTile item={item} canManage={canManage} />
         )}
       </button>
       {item.kind === "image" && (

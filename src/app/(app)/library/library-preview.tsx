@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowDownToLine,
+  ExternalLink,
   FileText,
   Info,
   Link2,
@@ -133,6 +134,18 @@ export function LibraryPreview({
                   <ZoomIn className="h-5 w-5" />
                 )}
               </button>
+            )}
+            {pdf && (
+              <a
+                href={`/library/pdf/${encodeURIComponent(item.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t("openInNewTab")}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-foreground shadow-e1 transition hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                {t("fullScreen")}
+              </a>
             )}
             <a
               href={`/api/mobile/library?open=${encodeURIComponent(item.id)}`}

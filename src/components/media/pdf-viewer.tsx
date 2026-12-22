@@ -6,7 +6,7 @@ import { LoaderCircle, Minus, Plus } from "lucide-react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { PDF_CHUNK_BYTES, openPdfSource } from "./pdf-source";
+import { openPdf } from "./pdf-document";
 import {
   PDF_MAX_ZOOM,
   PDF_MIN_ZOOM,
@@ -19,50 +19,7 @@ import {
 
 const PAGE_GAP = 12;
 const RENDER_DELAY_MS = 120;
-const PDF_AUTO_FETCH_BYTES = 40 * 1024 * 1024;
-
-async function openPdf(urls: readonly string[], { signal, onProgress, onFailure }: {
-  signal: AbortSignal;
-  onProgress: (loaded: number, total: number) => void;
-  /** A later piece of the file could not be loaded. */
-  onFailure: () => void;
-}) {
-  // The legacy build also runs on the older Safari versions still on phones.
-  const [pdfjs, source] = await Promise.all([
-    import("pdfjs-dist/legacy/build/pdf.mjs"),
-    openPdfSource(urls, { signal, onProgress }),
-  ]);
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
-    import.meta.url,
-  ).toString();
-  const assets = {
-    cMapUrl: "/pdfjs/cmaps/",
-    standardFontDataUrl: "/pdfjs/standard_fonts/",
-    wasmUrl: "/pdfjs/wasm/",
-    iccUrl: "/pdfjs/iccs/",
-  };
-  if (source.kind === "whole") return pdfjs.getDocument({ ...assets, data: source.data });
-  const range = new pdfjs.PDFDataRangeTransport(source.length, source.first);
-  range.requestDataRange = (begin, end) => {
-    source.read(begin, end).then(
-      (chunk) => {
-        if (!signal.aborted) range.onDataRange(begin, chunk);
-      },
-      () => {
-        if (!signal.aborted) onFailure();
-      },
-    );
-  };
-  return pdfjs.getDocument({
-    ...assets,
-    range,
-    rangeChunkSize: PDF_CHUNK_BYTES,
-    disableStream: true,
-    // Very long files stay out of the phone's memory; pages load when reached.
-    disableAutoFetch: source.length > PDF_AUTO_FETCH_BYTES,
-  });
-}
+const MAX_READING_WIDTH = 1100;
 
 type LoadState =
   | { status: "loading"; percent: number | null }
@@ -77,12 +34,14 @@ type ZoomAnchor = { page: number; x: number; y: number; clientX: number; clientY
  * and phones (iOS Safari shows only the first page of an embedded PDF, Android
  * Chrome none). Zoom: buttons, Ctrl/⌘ + wheel, pinch and double tap.
  */
-export function PdfViewer({ urls, title, sizeBytes = 0, className }: {
+export function PdfViewer({ urls, title, sizeBytes = 0, autoFocus = false, className }: {
   /** Equivalent addresses of the file, best first. Read once: remount (`key`) for another file. */
   urls: readonly string[];
   title: string;
   /** Known file size, for the progress shown while the server sends none. */
   sizeBytes?: number;
+  /** The reader is the whole page: the keyboard scrolls it from the start. */
+  autoFocus?: boolean;
   className?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
@@ -92,16 +51,18 @@ export function PdfViewer({ urls, title, sizeBytes = 0, className }: {
       urls={urls}
       title={title}
       sizeBytes={sizeBytes}
+      autoFocus={autoFocus}
       className={className}
       onRetry={() => setAttempt((value) => value + 1)}
     />
   );
 }
 
-function PdfReader({ urls: currentUrls, title, sizeBytes, className, onRetry }: {
+function PdfReader({ urls: currentUrls, title, sizeBytes, autoFocus, className, onRetry }: {
   urls: readonly string[];
   title: string;
   sizeBytes: number;
+  autoFocus: boolean;
   className?: string;
   onRetry: () => void;
 }) {
@@ -109,7 +70,7 @@ function PdfReader({ urls: currentUrls, title, sizeBytes, className, onRetry }: 
   // Signed links change whenever the item is resolved again; keep reading.
   const [urls] = useState(currentUrls);
   const [state, setState] = useState<LoadState>({ status: "loading", percent: null });
-  const [viewportWidth, setViewportWidth] = useState(0);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -150,10 +111,11 @@ function PdfReader({ urls: currentUrls, title, sizeBytes, className, onRetry }: 
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const observer = new ResizeObserver(() => setViewportWidth(scroller.clientWidth));
+    const observer = new ResizeObserver(() => setViewport({ width: scroller.clientWidth, height: scroller.clientHeight }));
     observer.observe(scroller);
+    if (autoFocus) scroller.focus({ preventScroll: true });
     return () => observer.disconnect();
-  }, []);
+  }, [autoFocus]);
 
   const updateCurrentPage = useCallback(() => {
     const scroller = scrollRef.current;
@@ -270,7 +232,12 @@ function PdfReader({ urls: currentUrls, title, sizeBytes, className, onRetry }: 
   }, [anchorAt, ready, zoomTo]);
 
   // Every page fits the reader's width at 100%, portrait and landscape alike.
-  const pageWidth = Math.max(0, viewportWidth - PAGE_GAP * 2) * zoom;
+  // On a wide screen it stops growing at a comfortable reading size, or once
+  // a whole landscape page fills the height.
+  const readingWidth = ready
+    ? Math.max(MAX_READING_WIDTH, viewport.height * (state.firstSize.width / state.firstSize.height))
+    : 0;
+  const pageWidth = Math.max(0, Math.min(viewport.width - PAGE_GAP * 2, readingWidth)) * zoom;
   const total = ready ? state.document.numPages : 0;
   const control = "grid size-9 place-items-center rounded-full outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-40";
 
@@ -284,7 +251,10 @@ function PdfReader({ urls: currentUrls, title, sizeBytes, className, onRetry }: 
         tabIndex={0}
         onScroll={updateCurrentPage}
         onDoubleClick={(event) => zoomTo(zoomRef.current > 1.01 ? 1 : 2.5, anchorAt(event.clientX, event.clientY))}
-        className="h-full touch-pan-x touch-pan-y overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
+        className={cn(
+          "h-full touch-pan-x touch-pan-y overflow-auto overscroll-contain",
+          autoFocus ? "outline-none" : "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600",
+        )}
       >
         {state.status === "ready" && pageWidth > 0 && (
           <div
