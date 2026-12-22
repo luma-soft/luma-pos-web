@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobileBottomSearchBar } from "@/components/mobile-bottom-bar";
@@ -1252,7 +1253,7 @@ function CustomerActionBar({ customer }: { customer: CustomerRow }) {
     if (!ok) return;
     setError("");
     startTransition(async () => {
-      const res = await setCustomerActive({ id: customer.id, isActive: false });
+      const res = await settleAction(setCustomerActive({ id: customer.id, isActive: false }));
       if (res.ok) router.refresh();
       else setError(t(res.error as never));
     });

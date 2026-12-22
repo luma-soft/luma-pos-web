@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -352,7 +353,7 @@ export function InstalledAssetBatchCreate({
     }
     setBusy(true);
     setError("");
-    const result = await createInstalledAssetsBatch({
+    const result = await settleAction(createInstalledAssetsBatch({
       projectId,
       requestId,
       assets: drafts.map((draft) => ({
@@ -371,7 +372,7 @@ export function InstalledAssetBatchCreate({
         customerWarrantyEndsOn: warrantyEndsOn || null,
         note: note || undefined,
       })),
-    });
+    }));
     if (!result.ok) {
       setBusy(false);
       setError(t(result.error as never));

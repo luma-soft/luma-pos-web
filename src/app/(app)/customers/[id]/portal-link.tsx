@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link2, Loader2, MessageCircle } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { generatePortalToken } from "@/lib/actions/extras";
 import { sendCustomerPortalZalo } from "@/lib/actions/zalo";
 
@@ -19,7 +20,7 @@ export function PortalLink({ customerId, token, zaloConfigured }: { customerId: 
 
   async function generate() {
     setBusy(true);
-    const res = await generatePortalToken(customerId);
+    const res = await settleAction(generatePortalToken(customerId));
     setBusy(false);
     if (res.ok) router.refresh();
   }
@@ -35,7 +36,7 @@ export function PortalLink({ customerId, token, zaloConfigured }: { customerId: 
     if (!url || sendingZalo) return;
     setSendingZalo(true);
     setStatus("");
-    const res = await sendCustomerPortalZalo({ customerId, url });
+    const res = await settleAction(sendCustomerPortalZalo({ customerId, url }));
     setSendingZalo(false);
     setStatus(res.ok ? t("zalo.sent") : t(res.error as never));
   }

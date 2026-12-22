@@ -14,6 +14,7 @@ import {
   type CustomerReceivableActionsHandle,
 } from "@/components/partners/customer-receivable-actions";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { setCustomerActive } from "@/lib/actions/partners";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CustomerDebtLedgerRow, CustomerSalesHistoryRow } from "@/lib/data/partners";
@@ -250,7 +251,7 @@ export function MobileCustomerDetail({
   async function deactivate() {
     const ok = await dialog.confirm({ description: t("stop"), confirmLabel: t("stop"), variant: "warning" });
     if (!ok) return;
-    const result = await setCustomerActive({ id: customer.id, isActive: false });
+    const result = await settleAction(setCustomerActive({ id: customer.id, isActive: false }));
     if (result.ok) {
       onBack();
       router.refresh();

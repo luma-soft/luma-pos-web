@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
+import { settleAction } from "@/lib/settle-action";
 import { createCashTx } from "@/lib/actions/cashbook";
 import { createPortal } from "react-dom";
 import { usePhoneLayout } from "@/components/use-phone-layout";
@@ -39,7 +40,7 @@ export function CashTxForm() {
     if (amount <= 0 || !note.trim() || busy) return;
     setBusy(true);
     setError("");
-    const res = await createCashTx({ type, fund, amount, category, counterparty, note, occurredAt: documentTimePayload(occurredAt) });
+    const res = await settleAction(createCashTx({ type, fund, amount, category, counterparty, note, occurredAt: documentTimePayload(occurredAt) }));
     setBusy(false);
     if (res.ok) {
       setOpen(false);

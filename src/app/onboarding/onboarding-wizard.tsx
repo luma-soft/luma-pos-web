@@ -1,4 +1,5 @@
 "use client";
+import { settleAction } from "@/lib/settle-action";
 import { catalogTextByFlag, legacyTextByFlag } from "@/lib/i18n/catalog-text";
 
 import { useState, useTransition } from "react";
@@ -45,7 +46,7 @@ export function OnboardingWizard({ initial }: { initial: StoreSettings }) {
   function finish() {
     setErr("");
     start(async () => {
-      const res = await completeOnboarding(f);
+      const res = await settleAction(completeOnboarding(f));
       if (res.ok) router.push("/dashboard");
       else setErr(res.error);
     });

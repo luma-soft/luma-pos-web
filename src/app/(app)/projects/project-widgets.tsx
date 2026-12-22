@@ -1,4 +1,5 @@
 "use client";
+import { settleAction } from "@/lib/settle-action";
 import { legacyText } from "@/lib/i18n/catalog-text";
 
 import { useState } from "react";
@@ -102,7 +103,7 @@ export function ProjectQuickCreate({
     setBusy(true);
     setError("");
     const res = serviceMode
-      ? await createServiceProject({
+      ? await settleAction(createServiceProject({
           name,
           customerId: customerId || null,
           addressLine, addressProvinceCode, addressWardCode,
@@ -112,8 +113,8 @@ export function ProjectQuickCreate({
           note: note || undefined,
           status: completed ? "done" : "active",
           serviceStage: completed ? "completed" : "planning",
-        })
-      : await createProject({ name, customerId: customerId || null, addressLine, addressProvinceCode, addressWardCode });
+        }))
+      : await settleAction(createProject({ name, customerId: customerId || null, addressLine, addressProvinceCode, addressWardCode }));
     setBusy(false);
     if (res.ok) {
       setOpen(false); setName(""); setAddressLine(""); setAddressProvinceCode(""); setAddressWardCode(""); setStartsOn(""); setTargetEndsOn("");
@@ -250,7 +251,7 @@ export function ProjectToggle({ id, status }: { id: string; status: string }) {
       if (!approved) return;
     }
     setBusy(true);
-    const res = await toggleProjectStatus(id);
+    const res = await settleAction(toggleProjectStatus(id));
     setBusy(false);
     if (res.ok) {
       router.refresh();
@@ -361,7 +362,7 @@ export function ProjectEdit({
     }
     setBusy(true);
     setError("");
-    const res = await updateProject({
+    const res = await settleAction(updateProject({
       id: project.id,
       name,
       customerId: customerId || null,
@@ -377,7 +378,7 @@ export function ProjectEdit({
       targetEndsOn: isServiceProject ? targetEndsOn || null : undefined,
       siteContactName: isServiceProject ? project.siteContactName ?? undefined : undefined,
       siteContactPhone: isServiceProject ? project.siteContactPhone ?? undefined : undefined,
-    });
+    }));
     setBusy(false);
     if (res.ok) {
       setOpen(false);

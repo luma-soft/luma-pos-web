@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import Image from "next/image";
@@ -164,7 +165,7 @@ export function ServiceInstallationBatchCreate({
     setError("");
     requestIdRef.current ??= `installation-${project.id}-${crypto.randomUUID()}`;
     installedAtRef.current ??= new Date().toISOString();
-    const result = await saveServiceInstallationBatch({
+    const result = await settleAction(saveServiceInstallationBatch({
       projectId: project.id,
       jobId,
       requestId: requestIdRef.current,
@@ -188,7 +189,7 @@ export function ServiceInstallationBatchCreate({
         name: draft.product.name,
         model: draft.product.model || undefined,
       })),
-    });
+    }));
     setBusy(false);
     if (!result.ok) {
       setError(errorLabel(result.error));

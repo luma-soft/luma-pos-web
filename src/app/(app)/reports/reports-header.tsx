@@ -43,14 +43,15 @@ export function ReportsHeader({
           </div>
           {mobileFilter}
         </div>
-        <div className="-mx-ios-inset mt-1"><GroupTabs base={Routes.Reports} items={REPORT_TABS} preserveParams={REPORT_FILTER_PARAMS} edgeToEdge linkClassName="h-11" /></div>
+        <div className="mt-1"><GroupTabs base={Routes.Reports} items={REPORT_TABS} preserveParams={REPORT_FILTER_PARAMS} edgeToEdge={false} linkClassName="h-11" /></div>
       </div>
       <div className="hidden lg:block">
         <div className="flex min-h-[58px] items-center px-6 pt-2">
           <Text as="h1" weight="bold" className="text-2xl" text={title} />
         </div>
-        <div className="flex items-end justify-between px-6 pb-2">
-          <div className="min-w-0 flex-1 pr-6"><GroupTabs base={Routes.Reports} items={REPORT_TABS} preserveParams={REPORT_FILTER_PARAMS} /></div>
+        {/* Narrow windows: the actions wrap below, so no tab hides behind them. */}
+        <div className="flex flex-wrap items-end justify-between gap-y-2 px-6 pb-2">
+          <div className="min-w-fit flex-1 pr-6"><GroupTabs base={Routes.Reports} items={REPORT_TABS} preserveParams={REPORT_FILTER_PARAMS} /></div>
           <div className="flex shrink-0 items-center gap-3">{desktopActions}</div>
         </div>
       </div>

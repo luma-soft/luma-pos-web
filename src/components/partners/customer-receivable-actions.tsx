@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useState, useTransition, type Ref } from 
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { collectCustomerReceivable, createCustomerReceivableEntry } from "@/lib/actions/receivables";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -202,7 +203,7 @@ export function CustomerCollectDialog({ customerId, overview, error, onError, on
   function submit() {
     if (!valid || pending) return;
     startTransition(async () => {
-      const result = await (submitCollect ?? collectCustomerReceivable)({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), allocateToInvoices, clientRequestId });
+      const result = await settleAction((submitCollect ?? collectCustomerReceivable)({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), allocateToInvoices, clientRequestId }));
       if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể ghi nhận phiếu thu.");
       onClose();
       // The backend action does not revalidate; reload the ledger and balance.
@@ -291,7 +292,7 @@ function EntryDialog({ customerId, currentDebt, mode, error, onError, onClose }:
   const reasonRequired = mode === "discount";
   const reasonMissing = reasonRequired && !reason.trim();
   const valid = Boolean(occurredAt) && amount != null && !(mode === "adjust" ? amount === currentDebt : signedAmount === 0) && !reasonMissing && !pending;
-  function submit() { if (!valid || amount == null || !occurredAt) return; startTransition(async () => { const result = await createCustomerReceivableEntry({ customerId, ...(mode === "adjust" ? { targetDebt: amount } : { amount: signedAmount }), type, reason: reason.trim(), occurredAt: new Date(occurredAt).toISOString(), clientRequestId }); if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể tạo chứng từ."); onClose(); router.refresh(); }); }
+  function submit() { if (!valid || amount == null || !occurredAt) return; startTransition(async () => { const result = await settleAction(createCustomerReceivableEntry({ customerId, ...(mode === "adjust" ? { targetDebt: amount } : { amount: signedAmount }), type, reason: reason.trim(), occurredAt: new Date(occurredAt).toISOString(), clientRequestId })); if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể tạo chứng từ."); onClose(); router.refresh(); }); }
   if (phone) {
     const title = mode === "discount" ? "Chiết khấu thanh toán" : "Điều chỉnh công nợ";
     return <DebtSheet title={title} confirmLabel={mode === "discount" ? "Xác nhận" : "Lưu"} confirmDisabled={!valid} pending={pending} onConfirm={submit} onClose={onClose}>

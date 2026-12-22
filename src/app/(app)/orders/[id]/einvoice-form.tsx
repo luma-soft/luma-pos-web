@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { issueEInvoice } from "@/lib/actions/einvoice";
 import { NumberInput } from "@/components/ui/number-input";
 
@@ -21,13 +22,13 @@ export function EInvoiceForm({ orderId, defaultBuyer }: { orderId: string; defau
     if (!buyerName.trim() || busy) return;
     setBusy(true);
     setError("");
-    const res = await issueEInvoice({
+    const res = await settleAction(issueEInvoice({
       orderId,
       buyerName,
       buyerTaxCode: buyerTaxCode || undefined,
       vatRate,
       requestId: `web-einvoice-${orderId}`,
-    });
+    }));
     setBusy(false);
     if (res.ok) router.refresh();
     else setError(t(res.error as never));

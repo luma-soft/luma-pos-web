@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Check, Loader2, Play } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { formatCurrency, cn } from "@/lib/utils";
 import { openShift, closeShift } from "@/lib/actions/shifts";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -24,14 +25,14 @@ export function ShiftPanel({ open, openingFloat, expected, openedAt }: {
   function doOpen() {
     setErr("");
     start(async () => {
-      const res = await openShift(Number(floatVal) || 0);
+      const res = await settleAction(openShift(Number(floatVal) || 0));
       if (res.ok) { setFloatVal(""); router.refresh(); } else setErr(t(res.error as never));
     });
   }
   function doClose() {
     setErr("");
     start(async () => {
-      const res = await closeShift(countedNum);
+      const res = await settleAction(closeShift(countedNum));
       if (res.ok) { setCounted(""); router.refresh(); } else setErr(t(res.error as never));
     });
   }

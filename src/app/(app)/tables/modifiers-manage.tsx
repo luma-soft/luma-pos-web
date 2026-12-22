@@ -5,6 +5,7 @@ import { useState, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2, Pencil, Loader2, X, Check } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { cn, formatCurrency } from "@/lib/utils";
 import { saveModifierGroup, setModifierGroupActive, deleteModifierGroup } from "@/lib/actions/modifiers";
 import type { ModifierGroup } from "@/lib/data/modifiers";
@@ -42,12 +43,12 @@ export function ModifiersManage({ groups, categories }: { groups: ModifierGroup[
     const options = form.options.filter((o) => o.label.trim()).map((o) => ({ id: o.id, label: o.label.trim(), priceDelta: Number(o.priceDelta) || 0 }));
     if (!form.name.trim() || options.length === 0) { setErr(t("errors.invalidData")); return; }
     start(async () => {
-      const res = await saveModifierGroup(editId, { name: form.name, multi: form.multi, required: form.required, options, categoryIds: form.categoryIds, sortOrder: 0 });
+      const res = await settleAction(saveModifierGroup(editId, { name: form.name, multi: form.multi, required: form.required, options, categoryIds: form.categoryIds, sortOrder: 0 }));
       if (res.ok) { setOpen(false); router.refresh(); } else setErr(t(res.error as never));
     });
   }
-  function remove(id: string) { start(async () => { await deleteModifierGroup(id); router.refresh(); }); }
-  function toggle(id: string, v: boolean) { start(async () => { await setModifierGroupActive(id, v); router.refresh(); }); }
+  function remove(id: string) { start(async () => { await settleAction(deleteModifierGroup(id)); router.refresh(); }); }
+  function toggle(id: string, v: boolean) { start(async () => { await settleAction(setModifierGroupActive(id, v)); router.refresh(); }); }
 
   const setOpt = (i: number, patch: Partial<OptRow>) => setForm((f) => ({ ...f, options: f.options.map((o, x) => (x === i ? { ...o, ...patch } : o)) }));
   const catName = (id: string) => categories.find((c) => c.id === id)?.name ?? id;

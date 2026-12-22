@@ -2263,6 +2263,8 @@
       "receivables": "Công nợ phải thu",
       "payables": "Công nợ phải trả",
       "ordersCount": "{count} đơn hàng",
+      "customersCount": "{count} khách hàng",
+      "suppliersCount": "{count} nhà cung cấp",
       "purchasesCount": "{count} phiếu nhập",
       "cashMovement": "Dòng tiền",
       "cash": "Tiền mặt",
@@ -2723,7 +2725,9 @@
       "credit": "Ghi nợ",
       "card": "Quẹt thẻ",
       "vnpay": "VNPay",
-      "momo": "MoMo"
+      "momo": "MoMo",
+      "zalopay": "ZaloPay",
+      "exchange_credit": "Cấn trừ hàng đổi"
     },
     "errors": {
       "creditNeedsCustomer": "Ghi nợ cần chọn khách hàng có hồ sơ.",
@@ -2740,6 +2744,7 @@
       "refresh": "Làm mới giá để chọn lại",
       "reselect": "Đã yêu cầu làm mới dữ liệu giá. Chọn lại đơn vị hoặc bảng giá cho dòng cần cập nhật, rồi kiểm tra tổng tiền trước khi chốt lại. Giá nhập tay vẫn được giữ nguyên.",
       "refreshFailed": "Chưa tải được đầy đủ giá mới. Giỏ hàng vẫn được giữ; hãy kiểm tra kết nối và thử làm mới lại.",
+      "discontinued": "Đã ngừng bán: {names}. Hãy bỏ khỏi giỏ hàng rồi thanh toán lại.",
       "queued": "Có {count} đơn offline cần kiểm tra lại giá. Đơn được giữ lại, chưa đồng bộ thành công."
     },
     "sepay": {
@@ -2763,6 +2768,7 @@
       "manualConfirmed": "Đã xác nhận thủ công",
       "checkingHint": "Hải Đăng POS tự động kiểm tra giao dịch mới.",
       "confirmFailed": "Chưa xác nhận được chuyển khoản. Hãy thử lại.",
+      "saveAgain": "Lưu lại hóa đơn",
       "trackLater": "Theo dõi sau",
       "onlineRequired": "Thanh toán VietQR cần có kết nối mạng.",
       "createFailed": "Không tạo được thanh toán VietQR.",
@@ -3456,6 +3462,7 @@
     "internalUse": "Thời gian xuất"
   },
   "errors": {
+    "noConfirmation": "Chưa nhận được xác nhận từ máy chủ. Kiểm tra lại dữ liệu trước khi thử lần nữa.",
     "documentTimeFuture": "Thời gian chứng từ không được ở tương lai.",
     "unauthorized": "Phiên đăng nhập hết hạn — đăng nhập lại.",
     "invalidData": "Dữ liệu không hợp lệ.",
@@ -4537,6 +4544,7 @@
       "notFound": "Không tìm thấy phiếu nhập.",
       "notEditable": "Phiếu nhập này không thể sửa hoặc hủy.",
       "hasReturns": "Phiếu nhập đã phát sinh trả hàng nhà cung cấp, không thể sửa.",
+      "cancelHasReturns": "Phiếu nhập đã có phiếu trả hàng nhà cung cấp nên không thể hủy.",
       "alreadyCancelled": "Phiếu nhập đã hủy trước đó.",
       "costHistoryLocked": "Phiếu này đã dùng để chốt giá vốn cũ. Chỉ sửa được ghi chú, thông tin hóa đơn và thanh toán.",
       "costLedgerMismatch": "Tồn kho chưa khớp sổ tính giá vốn. Vui lòng đối soát biến động kho trước khi lưu phiếu."
@@ -4550,6 +4558,7 @@
     },
     "searchPlaceholder": "Tìm mã phiếu, nhà cung cấp...",
     "searchProduct": "Tìm hàng theo tên / mã (F3)",
+    "searchProductPhone": "Tìm hàng theo tên / mã",
     "invoiceNumber": "Số hóa đơn đầu vào",
     "invoiceNumberPlaceholder": "Nhập số hóa đơn...",
     "subtotal": "Tổng tiền hàng",
@@ -4579,6 +4588,7 @@
     "createTitle": "Trả hàng nhập",
     "searchPlaceholder": "Theo mã phiếu trả",
     "searchProduct": "Tìm hàng hóa theo mã hoặc tên (F3)",
+    "searchProductPhone": "Tìm hàng hóa theo mã hoặc tên",
     "empty": "Chưa có phiếu trả hàng nhập",
     "emptyHint": "Tạo phiếu trả hàng nhập để xuất trả hàng cho nhà cung cấp.",
     "unitLabel": "phiếu trả",

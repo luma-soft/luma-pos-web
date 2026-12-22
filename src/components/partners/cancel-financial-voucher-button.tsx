@@ -3,6 +3,7 @@
 import { useState, useTransition, useRef } from "react";
 import { Ban, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { settleAction } from "@/lib/settle-action";
 import { cancelCashTx } from "@/lib/actions/cashbook";
 import { cancelSupplierPayable, cancelSupplierPayableEntry } from "@/lib/actions/payables";
 import { cancelCustomerReceivable } from "@/lib/actions/receivables";
@@ -47,12 +48,12 @@ export function CancelFinancialVoucherButton(props: VoucherProps) {
     setError("");
     startTransition(async () => {
       const result = props.kind === "customer"
-        ? await cancelCustomerReceivable({ customerId: props.partyId, receiptId: props.receiptId, reason: reason.trim() })
+        ? await settleAction(cancelCustomerReceivable({ customerId: props.partyId, receiptId: props.receiptId, reason: reason.trim() }))
         : props.kind === "supplier"
-          ? await cancelSupplierPayable({ supplierId: props.partyId, receiptId: props.receiptId, reason: reason.trim() })
+          ? await settleAction(cancelSupplierPayable({ supplierId: props.partyId, receiptId: props.receiptId, reason: reason.trim() }))
           : props.kind === "supplierAdjustment"
-            ? await cancelSupplierPayableEntry({ supplierId: props.partyId, entryId: props.entryId, reason: reason.trim() })
-            : await cancelCashTx({ transactionId: props.transactionId, reason: reason.trim() });
+            ? await settleAction(cancelSupplierPayableEntry({ supplierId: props.partyId, entryId: props.entryId, reason: reason.trim() }))
+            : await settleAction(cancelCashTx({ transactionId: props.transactionId, reason: reason.trim() }));
 
       if (!result.ok) {
         setError(t.has(result.error) ? t(result.error as never) : t("financialVoucherCancellation.failed"));

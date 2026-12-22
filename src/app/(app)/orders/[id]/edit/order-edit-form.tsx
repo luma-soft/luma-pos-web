@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import { useCallback, useMemo, useState } from "react";
@@ -127,14 +128,14 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
     if (items.length === 0 || busy) return;
     setBusy(true);
     setError("");
-    const res = await updateOrder({
+    const res = await settleAction(updateOrder({
       orderId,
       projectName: projectName || undefined,
       note: note || undefined,
       discount,
       shippingFee,
       items: items.filter((l) => l.quantity > 0).map((line) => ({ ...line, manualUnitPrice: line.preDiscountUnitPrice ?? line.unitPrice })),
-    });
+    }));
     setBusy(false);
     if (res.ok) router.push(withListFilters(Routes.salesOrder(orderId, "completed")));
     else setError(t(res.error as never));

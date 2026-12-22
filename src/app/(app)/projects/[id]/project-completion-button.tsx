@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { Button } from "@/components/ui/button";
+import { settleAction } from "@/lib/settle-action";
 import { cn } from "@/lib/utils";
 import {
   completeServiceProjectManually,
@@ -29,7 +30,7 @@ export function useProjectCompletion(projectId: string, completed: boolean) {
       if (!accepted) return;
     }
     setBusy(true);
-    const result = await toggleProjectStatus(projectId);
+    const result = await settleAction(toggleProjectStatus(projectId));
     setBusy(false);
     if (result.ok) {
       router.refresh();
@@ -54,7 +55,7 @@ export function useProjectCompletion(projectId: string, completed: boolean) {
     });
     if (!accepted) return;
     setBusy(true);
-    const result = await completeServiceProjectManually({ id: projectId });
+    const result = await settleAction(completeServiceProjectManually({ id: projectId }));
     setBusy(false);
     if (result.ok) {
       router.refresh();

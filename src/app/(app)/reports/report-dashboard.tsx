@@ -500,8 +500,8 @@ function ScatterChart({ rows }: { rows: ReportsData["topProducts"] }) {
   const maxRevenue = Math.max(1, ...rows.map((row) => Math.abs(row.revenue)));
   return (
     <svg viewBox="0 0 420 260" role="img" aria-label={f.t("products.scatterAria")} className="h-56 w-full">
-      <line x1="35" y1="125" x2="405" y2="125" stroke="#cbd5e1" />
-      <line x1="35" y1="15" x2="35" y2="235" stroke="#cbd5e1" />
+      <line x1="35" y1="125" x2="405" y2="125" className="stroke-slate-300 dark:stroke-white/25" />
+      <line x1="35" y1="15" x2="35" y2="235" className="stroke-slate-300 dark:stroke-white/25" />
       <text x="30" y="24" textAnchor="end" fontSize="10" fill="#64748b">80%</text>
       <text x="30" y="129" textAnchor="end" fontSize="10" fill="#64748b">0%</text>
       <text x="30" y="234" textAnchor="end" fontSize="10" fill="#64748b">−80%</text>

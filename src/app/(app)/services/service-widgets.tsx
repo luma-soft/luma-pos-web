@@ -1,6 +1,7 @@
 "use client";
 
 import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load-more";
+import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { legacyText } from "@/lib/i18n/catalog-text";
 
@@ -523,7 +524,7 @@ export function ServiceJobQuickCreate({
     if (!projectId || !title.trim() || busy) return;
     setBusy(true);
     setError("");
-    const result = await createServiceJob({
+    const result = await settleAction(createServiceJob({
       projectId,
       serviceType: serviceType as "camera" | "electrical" | "plumbing",
       title,
@@ -531,7 +532,7 @@ export function ServiceJobQuickCreate({
       assignedTo: assignedTo || null,
       scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
       description: description || undefined,
-    });
+    }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -632,13 +633,13 @@ export function WarrantyClaimQuickCreate({
       scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
     };
     const result = initial
-      ? await updateWarrantyClaim({
+      ? await settleAction(updateWarrantyClaim({
           ...payload,
           claimId: initial.id,
           laborCharge: laborCharge ?? 0,
           materialCharge: materialCharge ?? 0,
-        })
-      : await createWarrantyClaim({ ...payload, projectId });
+        }))
+      : await settleAction(createWarrantyClaim({ ...payload, projectId }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -772,8 +773,8 @@ export function InstalledAssetQuickCreate({
       note: note || undefined,
     };
     const result = initial
-      ? await updateInstalledAsset({ ...payload, assetId: initial.id, status })
-      : await createInstalledAsset({ ...payload, projectId });
+      ? await settleAction(updateInstalledAsset({ ...payload, assetId: initial.id, status }))
+      : await settleAction(createInstalledAsset({ ...payload, projectId }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -996,7 +997,7 @@ export function ServiceChecklistEditor({
 
     setSaveError(false);
     // No connection and no offline queue: a thrown action call rolls back.
-    const result = await updateServiceChecklist(jobId, next).catch(() => null);
+    const result = await settleAction(updateServiceChecklist(jobId, next).catch(() => null));
     setBusyCode(null);
     if (result?.ok) router.refresh();
     else setItems(previous);
@@ -1084,7 +1085,7 @@ export function ServiceJobEdit({
     if (!title.trim() || busy) return;
     setBusy(true);
     setError("");
-    const result = await updateServiceJob({
+    const result = await settleAction(updateServiceJob({
       jobId: job.id,
       serviceType: serviceType as "camera" | "electrical" | "plumbing",
       title,
@@ -1094,7 +1095,7 @@ export function ServiceJobEdit({
       description: description || undefined,
       quoteOrderId: quoteOrderId || null,
       materialOrderId: materialOrderId || null,
-    });
+    }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -1193,14 +1194,14 @@ export function ServiceMaterialEditor({
     if (!jobId || !productId || !unitName.trim() || busy) return;
     setBusy(true);
     setError("");
-    const result = await saveServiceJobMaterial({
+    const result = await settleAction(saveServiceJobMaterial({
       jobId,
       productId,
       unitName,
       plannedQuantity: plannedQuantity ?? 0,
       usedQuantity: usedQuantity ?? 0,
       note: note || undefined,
-    });
+    }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -1302,7 +1303,7 @@ export function ServiceMaterialStockSync({
     if (!warehouseId || busy) return;
     setBusy(true);
     setError("");
-    const result = await syncServiceJobMaterialStock({ materialId: material.id, warehouseId });
+    const result = await settleAction(syncServiceJobMaterialStock({ materialId: material.id, warehouseId }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -1372,6 +1373,7 @@ export function ServiceMaterialReservation({
   };
   warehouses: WarehouseOption[];
 }) {
+  const dialog = useConfirmDialog();
   const t = useTranslations();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -1385,17 +1387,18 @@ export function ServiceMaterialReservation({
   async function reserve() {
     if (!warehouseId || !quantity || busy) return;
     setBusy(true);
-    const result = await reserveServiceJobMaterial({ materialId: material.id, warehouseId, quantity });
+    const result = await settleAction(reserveServiceJobMaterial({ materialId: material.id, warehouseId, quantity }));
     setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); }
+    if (result.ok) { setOpen(false); router.refresh(); } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
 
   async function release() {
     if (busy) return;
     setBusy(true);
-    const result = await releaseServiceJobMaterialReservations(material.id);
+    const result = await settleAction(releaseServiceJobMaterialReservations(material.id));
     setBusy(false);
     if (result.ok) router.refresh();
+    else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
 
   if (reservedQuantity > 0) {
@@ -1470,7 +1473,7 @@ export function ServiceCostEditor({
   async function submit() {
     if (!description.trim() || quantity == null || unitCost == null || busy) return;
     setBusy(true);
-    const result = await saveServiceCostEntry({
+    const result = await settleAction(saveServiceCostEntry({
       id: initial?.id ?? null,
       projectId,
       jobId: jobId || null,
@@ -1481,12 +1484,12 @@ export function ServiceCostEditor({
       staffId: staffId || null,
       incurredOn,
       note,
-    });
+    }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
       router.refresh();
-    }
+    } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
 
   async function remove() {
@@ -1499,12 +1502,12 @@ export function ServiceCostEditor({
     });
     if (!confirmed) return;
     setBusy(true);
-    const result = await deleteServiceCostEntry(initial.id);
+    const result = await settleAction(deleteServiceCostEntry(initial.id));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
       router.refresh();
-    }
+    } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
 
   return (
@@ -1577,7 +1580,7 @@ export function ServiceHandoverEditor({
   async function submit() {
     if (!title.trim() || busy) return;
     setBusy(true);
-    const result = await saveServiceHandoverDocument({
+    const result = await settleAction(saveServiceHandoverDocument({
       id: initial?.id ?? null,
       projectId,
       jobId: jobId || null,
@@ -1588,9 +1591,9 @@ export function ServiceHandoverEditor({
       signedBy,
       signedAt: signedAt || null,
       status: status as "draft" | "signed",
-    });
+    }));
     setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); }
+    if (result.ok) { setOpen(false); router.refresh(); } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
 
   async function remove() {
@@ -1598,9 +1601,9 @@ export function ServiceHandoverEditor({
     const confirmed = await dialog.confirm({ title: t("services.documents.delete"), description: t("services.documents.deleteConfirm"), confirmLabel: t("common.delete"), variant: "destructive" });
     if (!confirmed) return;
     setBusy(true);
-    const result = await deleteServiceHandoverDocument(initial.id);
+    const result = await settleAction(deleteServiceHandoverDocument(initial.id));
     setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); }
+    if (result.ok) { setOpen(false); router.refresh(); } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
 
   return (
@@ -1677,18 +1680,18 @@ export function ServiceMaintenanceEditor({
   async function submit() {
     if (!title.trim() || !intervalDays || !serviceType || busy) return;
     setBusy(true);
-    const result = await saveServiceMaintenancePlan({ id: initial?.id ?? null, projectId, assetId: assetId || null, serviceType: serviceType as "camera" | "electrical" | "plumbing", title, intervalDays, nextDueOn, assignedTo: assignedTo || null, isActive, note });
+    const result = await settleAction(saveServiceMaintenancePlan({ id: initial?.id ?? null, projectId, assetId: assetId || null, serviceType: serviceType as "camera" | "electrical" | "plumbing", title, intervalDays, nextDueOn, assignedTo: assignedTo || null, isActive, note }));
     setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); }
+    if (result.ok) { setOpen(false); router.refresh(); } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
   async function remove() {
     if (!initial || busy) return;
     const confirmed = await dialog.confirm({ title: t("services.maintenance.delete"), description: t("services.maintenance.deleteConfirm"), confirmLabel: t("common.delete"), variant: "destructive" });
     if (!confirmed) return;
     setBusy(true);
-    const result = await deleteServiceMaintenancePlan(initial.id);
+    const result = await settleAction(deleteServiceMaintenancePlan(initial.id));
     setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); }
+    if (result.ok) { setOpen(false); router.refresh(); } else await dialog.alert({ description: t(result.error as never), variant: "warning" });
   }
   return (
     <>
@@ -1729,7 +1732,7 @@ export function ServiceJobStatusAction({ jobId, status }: { jobId: string; statu
     if (value === status) return;
     setBusy(true);
     setError("");
-    const result = await transitionServiceJob({ jobId, status: value, note: note || undefined });
+    const result = await settleAction(transitionServiceJob({ jobId, status: value, note: note || undefined }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);
@@ -1797,12 +1800,12 @@ export function WarrantyClaimStatusAction({
     if (value === status) return;
     setBusy(true);
     setError("");
-    const result = await transitionWarrantyClaim({
+    const result = await settleAction(transitionWarrantyClaim({
       claimId,
       status: value,
       diagnosis: diagnosis || undefined,
       resolution: resolution || undefined,
-    });
+    }));
     setBusy(false);
     if (result.ok) {
       setOpen(false);

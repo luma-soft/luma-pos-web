@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Loader2, Trash2 } from "lucide-react";
 
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { deleteProject } from "@/lib/actions/extras";
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
@@ -29,7 +30,7 @@ export function useProjectDelete(projectId: string, projectName: string) {
     if (!confirmed) return;
 
     setBusy(true);
-    const result = await deleteProject(projectId);
+    const result = await settleAction(deleteProject(projectId));
     setBusy(false);
     if (result.ok) {
       window.dispatchEvent(new CustomEvent(PROJECT_DELETED_EVENT, {

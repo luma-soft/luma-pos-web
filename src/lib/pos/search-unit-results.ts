@@ -267,7 +267,8 @@ function expandUnitResults<TProduct extends PosSearchProductLike>(
     const seen = new Set<string>();
     const results: PosSearchUnitResult<TProduct>[] = [];
     const baseUnit = product.baseUnit.trim();
-    if (baseUnit && includeBase(product)) {
+    // Services may have no unit; they are still sold by their (blank) base unit.
+    if (includeBase(product)) {
       seen.add(baseUnit);
       results.push({ product, unitName: product.baseUnit, alternateUnit: null });
     }

@@ -110,6 +110,7 @@ import {
   SWITCHABLE_POS_DRAFT_KINDS,
   type SwitchablePosDraftKind,
 } from "@/lib/pos/draft-kind-switch";
+import { nextRequest, type UnansweredRequest } from "@/lib/pos/unanswered-request";
 import { buildPosOrderItemPayload } from "@/lib/pos/order-item-payload";
 import { PosMobileCheckout } from "@/components/pos/pos-mobile-checkout";
 import { PosPrintPreviewScreen } from "@/components/pos/pos-print-preview-screen";
@@ -141,6 +142,7 @@ import {
   prepareProductCatalogSearchIndex,
   searchProductCatalog,
   type ProductCatalogItem,
+  getCatalogWarehouseStock,
 } from "@/lib/product-catalog";
 import {
   PosAmountModeInput,
@@ -725,6 +727,7 @@ export function PosClient({
   const sepayReceived = sepayCheckout !== null && ["confirmed", "reconciled", "manual_confirmed"].includes(sepayCheckout.status);
   const sepaySetupAttemptRef = useRef(0);
   const sepayFinalizingRef = useRef<string | null>(null);
+  const unansweredRequestRef = useRef<UnansweredRequest | null>(null);
   const submitOrderRef = useRef<(
     mode: "sale" | "quote" | "booking",
     selectedPayMethod?: PayMethod,
@@ -1311,8 +1314,14 @@ export function PosClient({
     );
   }, [activeId]);
   // setter giữ nguyên chữ ký cũ để JSX bên dưới không phải đổi
-  const setCart = useCallback((v: CartLine[] | ((c: CartLine[]) => CartLine[])) =>
-    patchActive((inv) => ({ cart: typeof v === "function" ? v(inv.cart) : v })), [patchActive]);
+  const setCart = useCallback((v: CartLine[] | ((c: CartLine[]) => CartLine[])) => {
+    patchActive((inv) => ({ cart: typeof v === "function" ? v(inv.cart) : v }));
+    // The rejected cart is gone, so its price warning no longer applies.
+    if (pricingConflictId === activeId) {
+      setPricingConflictId(null);
+      setError("");
+    }
+  }, [activeId, patchActive, pricingConflictId]);
   const setProjectId = (v: string) => patchActive({ projectId: v });
   const setProjectName = (v: string) => patchActive({ projectName: v });
   const setDeliveryDate = (v: string) => patchActive({ deliveryDate: v });
@@ -1717,6 +1726,19 @@ export function PosClient({
     [data.priceBooks],
   );
   const catalogProducts = productCatalog.products;
+  /** Live stock for cart lines: a reopened cart keeps the product as it was when added. */
+  const currentStockById = useMemo(() => {
+    const stockById = new Map<string, number>();
+    const warehouseId = data.warehouse?.id;
+    if (!warehouseId || sourceInvoice) return stockById;
+    const cartIds = new Set(cart.map((line) => line.product.id));
+    for (const product of catalogProducts) {
+      if (cartIds.has(product.id) && !product.isVariantParent) {
+        stockById.set(product.id, getCatalogWarehouseStock(product, warehouseId));
+      }
+    }
+    return stockById;
+  }, [cart, catalogProducts, data.warehouse?.id, sourceInvoice]);
   // Inventory sync includes inactive/draft/archived products. POS must not
   // surface them as sale choices, even when their SKU or barcode matches.
   const sellableCatalogProducts = useMemo(
@@ -2226,7 +2248,7 @@ export function PosClient({
     const unitName = selectedUnitName == null
       ? defaultPosSellableUnitName(p.baseUnit, p.baseUnitDirectSale, p.units)
       : selectedUnitName;
-    if (!unitName || !isPosUnitSellable(p.baseUnit, p.baseUnitDirectSale, p.units, unitName)) {
+    if (unitName == null || !isPosUnitSellable(p.baseUnit, p.baseUnitDirectSale, p.units, unitName)) {
       setError(t("pos.errors.unitUnavailable"));
       return;
     }
@@ -2258,7 +2280,7 @@ export function PosClient({
     if (!canAddCatalogProducts) return;
     const safeQuantity = positiveQuantityOrDefault(quantity);
     const unitName = defaultPosSellableUnitName(p.baseUnit, p.baseUnitDirectSale, p.units);
-    if (!unitName) {
+    if (unitName == null) {
       setError(t("pos.errors.unitUnavailable"));
       return;
     }
@@ -2271,7 +2293,7 @@ export function PosClient({
     setCart((c) => {
       return upsertPosCartLine<CartLine>(
         c,
-        (line) => line.product.id === p.id && (line.priceBook ?? priceBook) === selectedPrice.priceBookId,
+        (line) => line.product.id === p.id && line.unitName === unit.unitName && (line.priceBook ?? priceBook) === selectedPrice.priceBookId,
         () => ({
           key: `${p.id}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
           product: p,
@@ -2778,6 +2800,27 @@ export function PosClient({
     }
   }
 
+  /** Current catalog rows of the cart; products no longer for sale are returned by name. */
+  async function loadCurrentCartProducts() {
+    const selectedProducts = [...new Map(cart.map((line) => [line.product.id, line.product])).values()];
+    const discontinued: string[] = [];
+    // Cart products may be outside the first 200 POS products. Search each exact SKU.
+    const matched = await Promise.all(selectedProducts.map(async (product) => {
+      const matches = flattenProducts(await searchPosProducts(product.sku));
+      const fresh = matches.find((candidate) => candidate.id === product.id);
+      // An edited or merged invoice may keep products that are no longer sold.
+      if (!fresh && !sourceInvoice) discontinued.push(productDisplayName(product));
+      return fresh;
+    }));
+    return { rows: matched.filter((row): row is NonNullable<typeof row> => row != null), discontinued };
+  }
+
+  /** A discontinued line is rejected like a price change; say which line has to go. */
+  async function explainPricingConflict() {
+    const { discontinued } = await loadCurrentCartProducts().catch(() => ({ discontinued: [] as string[] }));
+    if (discontinued.length > 0) setError(t("pos.pricingConflict.discontinued", { names: discontinued.join(", ") }));
+  }
+
   async function submitOrder(
     mode: "sale" | "quote" | "booking",
     selectedPayMethod = payMethod,
@@ -2825,9 +2868,8 @@ export function PosClient({
       : sourceInvoice?.id && (sourceInvoice.mode === "edit" || sourceInvoice.mode === "draft_edit" || sourceInvoice.mode === "copy")
         ? { mode: sourceInvoice.mode, orderId: sourceInvoice.id }
         : undefined;
-    const payload = {
+    const content = {
       mode: submitMode,
-      clientId: makeClientId(), // khử trùng khi đồng bộ offline
       posDraftId: invoices.some((invoice) => invoice.id === activeId && (invoice.heldAt || serverDraftIdsRef.current.has(activeId)))
         ? activeId
         : undefined,
@@ -2866,6 +2908,9 @@ export function PosClient({
       },
       ...(isCheckoutMode && settlement.excess > 0 ? { editExcess: settlement.excessChoice } : {}),
     };
+    const request = nextRequest(unansweredRequestRef.current, [activeId, content], makeClientId);
+    unansweredRequestRef.current = request;
+    const payload = { ...content, clientId: request.clientId };
     setSubmittingMode(submitMode);
     setError("");
     setPricingConflictId(null);
@@ -2910,6 +2955,7 @@ export function PosClient({
       submittedPayload,
       relayCompatible ? createOrderThroughSyncRelay : createOrder,
     );
+    if (res.kind !== "connection-failed") unansweredRequestRef.current = null;
     if (res.kind === "created") {
       if (directOutboxLocalId) {
         await removeOutbox(storageScope, directOutboxLocalId);
@@ -3011,7 +3057,10 @@ export function PosClient({
       } else {
         setError(t(res.error));
       }
-      if (res.error === "pos.errors.pricingChanged") setPricingConflictId(activeId);
+      if (res.error === "pos.errors.pricingChanged") {
+        setPricingConflictId(activeId);
+        void explainPricingConflict();
+      }
     } else {
       if (selectedPayMethod === "bank_transfer") {
         setSubmittingMode(null);
@@ -3044,7 +3093,7 @@ export function PosClient({
     }
     setError("");
     setPayMethod(method);
-    if (method === "bank_transfer" && isInvoiceDraft) {
+    if (method === "bank_transfer" && isInvoiceDraft && !(isPaidInvoiceEdit && amountDue <= 0)) {
       await startSepayCheckout();
     }
   }
@@ -3073,23 +3122,18 @@ export function PosClient({
   async function refreshCheckoutPricing() {
     if (refreshingPricing || pricingRoutePending || submitting || !navigator.onLine) return;
     const draftId = activeId;
-    const selectedProducts = [...new Map(cart.map((line) => [line.product.id, line.product])).values()];
     setRefreshingPricing(true);
     try {
-      // Cart products may be outside the first 200 POS products. Search each exact SKU.
-      const rows = await Promise.all(selectedProducts.map(async (product) => {
-        const matches = flattenProducts(await searchPosProducts(product.sku));
-        const fresh = matches.find((candidate) => candidate.id === product.id);
-        if (!fresh) throw new Error("PRODUCT_UNAVAILABLE");
-        return fresh;
-      }));
+      const { rows, discontinued } = await loadCurrentCartProducts();
       setInvoices((list) => list.map((invoice) => invoice.id === draftId
         ? { ...invoice, cart: rehydrateCartProducts(invoice.cart, rows) }
         : invoice));
       void productCatalog.refresh();
       // Fetch current price-book definitions without remounting the cart.
       startPricingRefresh(() => router.refresh());
-      setError(t("pos.pricingConflict.reselect"));
+      setError(discontinued.length > 0
+        ? t("pos.pricingConflict.discontinued", { names: discontinued.join(", ") })
+        : t("pos.pricingConflict.reselect"));
     } catch {
       setError(t("pos.pricingConflict.refreshFailed"));
     } finally {
@@ -3115,20 +3159,24 @@ export function PosClient({
     setSubmittingMode("return");
     setError("");
     try {
-      const res = await createPosReturn({
+      const content = {
         orderId: isReturnInvoiceDraft ? returnOrderId : undefined,
         customerId: customerId || null,
         warehouseId: data.warehouse.id,
         priceBookId: priceBook || null,
         reason: "other",
-        refundMethod: payMethod === "credit" ? "debt_deduct" : payMethod,
+        refundMethod: payMethod === "credit" ? "debt_deduct" as const : payMethod,
         note: orderNote || undefined,
         occurredAt: documentTimeDate(saleTime),
         items: cart.filter((l) => l.quantity > 0).map((l) => ({
           ...buildPosOrderItemPayload(l),
           restock: true,
         })),
-      });
+      };
+      const request = nextRequest(unansweredRequestRef.current, [activeId, content], makeClientId);
+      unansweredRequestRef.current = request;
+      const res = await createPosReturn({ ...content, clientId: request.clientId });
+      unansweredRequestRef.current = null;
       if (res.ok) {
         void productCatalog.refresh();
         const printJob = buildPrintJob({
@@ -3151,9 +3199,6 @@ export function PosClient({
   }
 
   const submitActiveDraft = () => {
-    if (!isReturnDraft && isInvoiceDraft && payMethod === "bank_transfer") {
-      return startSepayCheckout();
-    }
     return isReturnDraft
       ? submitReturn()
       : submitOrder(isQuoteDraft ? "quote" : isBookingDraft ? "booking" : "sale");
@@ -3395,7 +3440,8 @@ export function PosClient({
           const belowPurchasePrice = !isReturnDraft && isSellPriceBelowPurchase(eff.price, purchaseUnitPrice);
           const stockManaged = isProductStockManaged(l.product.categoryName);
           const ordered = orderedBaseQuantityByProduct.get(l.product.id) ?? 0;
-          const stockInsufficient = exceedsAvailableStock(stockManaged, Number(l.product.stock), ordered + Number(l.product.booked), isReturnDraft);
+          const lineStock = currentStockById.get(l.product.id) ?? Number(l.product.stock);
+          const stockInsufficient = exceedsAvailableStock(stockManaged, lineStock, ordered + Number(l.product.booked), isReturnDraft);
           const unitOptions = buildPosUnitOptions(l.product.baseUnit, l.product.units, {
             baseUnitDirectSale: l.product.baseUnitDirectSale,
             selectedUnitName: l.unitName,
@@ -3456,9 +3502,9 @@ export function PosClient({
                           <span className="ml-1.5 inline-flex rounded-full bg-ios-orange/12 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-ios-orange">{t("pos.quickLine.badge")}</span>
                         )}
                       </FitText>
-                      <span className={cn("mt-1 block text-[13px]", stockManaged && Number(l.product.stock) <= 0 ? "text-ios-red" : "text-ios-label-secondary")}>
+                      <span className={cn("mt-1 block text-[13px]", stockManaged && lineStock <= 0 ? "text-ios-red" : "text-ios-label-secondary")}>
                         {stockManaged
-                          ? t("mobile.pos.stock", { stock: formatNumber(Number(l.product.stock) / (l.unitMultiplier || 1)), unit: l.unitName })
+                          ? t("mobile.pos.stock", { stock: formatNumber(lineStock / (l.unitMultiplier || 1)), unit: l.unitName })
                           : (l.product.sku ?? "")}
                       </span>
                       {linePriceBookName && (
@@ -3506,13 +3552,14 @@ export function PosClient({
                   <FitText className="block min-w-0 flex-1 truncate text-right text-[15px] font-bold tabular-nums" minScale={0.85}>{formatCurrency(posLineTotal(l.quantity, eff.price))}</FitText>
                 </div>
               </div>
-              <div className="hidden items-center gap-2 px-3 py-2 lg:flex">
+              {/* Below 1440px the name keeps its own line; the controls wrap under it. */}
+              <div className="hidden items-center gap-2 px-3 py-2 lg:flex max-[1439px]:flex-wrap max-[1439px]:justify-end max-[1439px]:gap-y-1">
                 <span className="w-5 text-center text-xs text-slate-400 shrink-0 tabular-nums">{idx + 1}</span>
                 <button disabled={isCameraQuoteDraft} onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))} className="text-slate-400 hover:text-er shrink-0 disabled:cursor-not-allowed disabled:opacity-40">
                   <Trash2 className="w-4 h-4" />
                 </button>
                 <span className="w-24 text-sm text-slate-400 shrink-0 truncate">{l.product.sku ?? ""}</span>
-                <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                <div className="min-w-0 flex-1 flex items-center gap-1.5 max-[1439px]:basis-[calc(100%-11rem)]">
                   <button
                     draggable
                     onDragStart={(e) => {
@@ -3574,7 +3621,7 @@ export function PosClient({
                   />
                   {stockManaged && (
                     <PosStockQuantityTooltip
-                      stock={Number(l.product.stock)}
+                      stock={lineStock}
                       ordered={ordered}
                       reserved={Number(l.product.booked)}
                       unit={l.unitName}
@@ -3611,15 +3658,15 @@ export function PosClient({
                 // A return line shows the sold quantity below its stepper.
                 // Reserve that vertical space here instead of making the stepper
                 // wrapper taller, which would misalign it with the unit picker.
-                isReturnDraft ? "mt-2" : "-mt-2",
+                isReturnDraft ? "mt-2" : "-mt-2 max-[1439px]:mt-0",
               )}>
                 <span className="w-5 shrink-0" />
                 <span className="w-4 shrink-0" />
-                <span className="w-24 shrink-0" />
+                <span className="w-24 shrink-0 max-[1439px]:hidden" />
                 <div className={cn(
                   "min-w-0 flex flex-1 items-start gap-1.5",
                   // Keep a line note clear of the returned-quantity suffix.
-                  isReturnDraft ? "pr-[21.5rem]" : "pr-[17rem]",
+                  isReturnDraft ? "min-[1440px]:pr-[21.5rem]" : "min-[1440px]:pr-[17rem]",
                 )}>
                   <span className="w-3.5 shrink-0" />
                   <textarea
@@ -3655,7 +3702,7 @@ export function PosClient({
                     onQuantityChange: (quantity) => setQty(l.key, quantity),
                     stockSummary: stockManaged
                       ? t("mobile.pos.stockSummary", {
-                        stock: formatNumber(Number(l.product.stock) / (l.unitMultiplier || 1)),
+                        stock: formatNumber(lineStock / (l.unitMultiplier || 1)),
                         booked: formatNumber(Number(l.product.booked) / (l.unitMultiplier || 1)),
                         ordered: formatNumber(ordered / (l.unitMultiplier || 1)),
                         unit: l.unitName,
@@ -4014,6 +4061,7 @@ export function PosClient({
               closeLabel={t("common.close")}
               debounceMs={PRODUCT_SEARCH_DEBOUNCE_MS}
               className="flex-1"
+              surfaceClassName="lg:min-w-[520px]"
               inputClassName="max-lg:h-14 max-lg:rounded-2xl max-lg:border-ios-stroke/50 max-lg:pl-12 max-lg:text-[17px] max-lg:placeholder:text-ios-label-secondary"
               renderItem={(result) => {
                 const p = result.product;
@@ -4619,6 +4667,9 @@ export function PosClient({
           checkout={sepayCheckout}
           amount={sepayCheckout?.amount ?? sepayCheckoutAmount}
           loading={sepayCheckoutLoading}
+          saving={sepayFinalizing}
+          error={error || null}
+          onSave={() => { if (sepayCheckout) void finalizeSepayCheckout(sepayCheckout); }}
           onManualConfirm={confirmSepayPaymentManually}
           onClose={closeSepayCheckout}
         />
@@ -4789,12 +4840,18 @@ function SepayCheckoutModal({
   checkout,
   amount,
   loading,
+  saving,
+  error,
+  onSave,
   onManualConfirm,
   onClose,
 }: {
   checkout: SepayCheckout | null;
   amount: number;
   loading: boolean;
+  saving: boolean;
+  error: string | null;
+  onSave: () => void;
   onManualConfirm: () => Promise<string | null>;
   onClose: () => void;
 }) {
@@ -4902,6 +4959,15 @@ function SepayCheckoutModal({
             )}
           </div>
 
+          {/* Money arrived but the invoice was not saved: keep the payment and save again. */}
+          {confirmed && !saving && error && (
+            <div className="space-y-3 sm:col-span-2">
+              <div role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</div>
+              <button type="button" onClick={onSave} className="min-h-11 w-full rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+                {t("pos.sepay.saveAgain")}
+              </button>
+            </div>
+          )}
           <button className={cn(
             "sm:col-span-2 min-h-11 w-full rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-surface-2",
             confirmed ? "bg-surface-2" : "bg-surface"

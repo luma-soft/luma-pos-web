@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CreditCard, Loader2, MessageCircle, Split, X, XCircle } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { addPayment, cancelOrder } from "@/lib/actions/orders";
 import { sendOrderInvoiceZalo } from "@/lib/actions/zalo";
 import { unmergeOrder } from "@/lib/actions/order-edit";
@@ -33,7 +34,7 @@ export function UnmergeOrderButton({ orderId, sourceCodes }: { orderId: string; 
     });
     if (!confirmed) return;
     setBusy(true);
-    const result = await unmergeOrder(orderId);
+    const result = await settleAction(unmergeOrder(orderId));
     setBusy(false);
     if (!result.ok) {
       await dialog.alert({ description: tRoot.has(result.error) ? tRoot(result.error as never) : t("errors.failed"), variant: "destructive" });
@@ -108,7 +109,7 @@ export function OrderActions({ orderId, hasCustomer = false, amountPaid = 0, set
     const choice = await askSettlement();
     if (!choice) return;
     setBusy(true);
-    const res = await cancelOrder(orderId, choice);
+    const res = await settleAction(cancelOrder(orderId, choice));
     setBusy(false);
     if (res.ok) router.refresh();
     else await dialog.alert({ description: t(res.error as never), variant: "destructive" });
@@ -136,7 +137,7 @@ export function SendOrderZaloButton({ orderId }: { orderId: string }) {
     setBusy(true);
     setStatus("");
     const url = typeof window === "undefined" ? undefined : `${window.location.origin}${Routes.salesOrder(orderId, "completed")}`;
-    const res = await sendOrderInvoiceZalo({ orderId, url });
+    const res = await settleAction(sendOrderInvoiceZalo({ orderId, url }));
     setBusy(false);
     setStatus(res.ok ? t("zalo.sent") : t(res.error as never));
   }
@@ -171,6 +172,8 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  // One id per opened form: sending again after a lost response cannot record the money twice.
+  const [clientRequestId, setClientRequestId] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
   const layer = useModalLayer({ open, onEscape: () => setOpen(false), elementRef: dialogRef });
 
@@ -212,13 +215,14 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
     if (amount <= 0 || amount > remaining || busy) return;
     setBusy(true);
     setError("");
-    const res = await (submitPayment ?? addPayment)({
+    const res = await settleAction((submitPayment ?? addPayment)({
       orderId,
       amount,
       method,
       reference: reference || undefined,
       note: note || undefined,
-    });
+      clientRequestId,
+    }));
     setBusy(false);
     if (res.ok) {
       setReference("");
@@ -241,6 +245,8 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
         type="button"
         onClick={() => {
           setError("");
+          setAmount(remaining);
+          setClientRequestId(`web-invoice-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`);
           setOpen(true);
         }}
         className={cn(buttonVariants({ variant: "outline", size: "sm" }), modalActionSizeClassName, "bg-white dark:bg-surface")}

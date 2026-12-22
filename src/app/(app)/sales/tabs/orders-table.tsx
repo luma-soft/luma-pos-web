@@ -11,6 +11,7 @@ import {
   stopRowToggle,
   type DataTableColumn,
 } from "@/components/data-table";
+import { settleAction } from "@/lib/settle-action";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { OrderListRow } from "@/lib/data/orders";
 import {
@@ -357,7 +358,7 @@ export function OrdersTable({
     if (!confirmed) return;
 
     startCancelTransition(async () => {
-      const result = await cancelOrders(ids);
+      const result = await settleAction(cancelOrders(ids));
       if (!result.ok) {
         await dialog.alert({
           description: t(result.error as never),

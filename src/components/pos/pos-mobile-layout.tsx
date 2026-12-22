@@ -63,7 +63,7 @@ export function PosCartScrollSurface({
   return (
     <div
       className={cn(
-        "flex h-full min-h-0 w-full shrink-0 flex-col overflow-y-auto overscroll-contain border-t border-border bg-surface transition-colors lg:h-auto lg:w-[560px] lg:overflow-hidden lg:border-l lg:border-t-0",
+        "flex h-full min-h-0 w-full shrink-0 flex-col overflow-y-auto overscroll-contain border-t border-border bg-surface transition-colors lg:h-auto lg:w-[clamp(420px,42vw,560px)] lg:overflow-hidden lg:border-l lg:border-t-0",
         className,
       )}
       {...props}

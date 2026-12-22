@@ -20,6 +20,7 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { NumberInput } from "@/components/ui/number-input";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { Button } from "@/components/ui/button";
+import { usePhoneLayout } from "@/components/use-phone-layout";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
@@ -277,6 +278,7 @@ export function PurchaseForm({
 }) {
   const storageScope = useTenantClientScope();
   const catalog = useProductCatalog();
+  const phone = usePhoneLayout();
   const t = useTranslations();
   const router = useRouter();
   const returnAfterSave = useReturnAfterSave();
@@ -722,7 +724,7 @@ export function PurchaseForm({
                   line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),
                 )}
                 keepOpenOnSelect
-                placeholder={t("purchases.searchProduct")}
+                placeholder={t(phone ? "purchases.searchProductPhone" : "purchases.searchProduct")}
                 mobileFullScreen={{
                   title: t("mobile.pos.productSearchTitle"),
                   subtitle: t("mobile.pos.productSearchSubtitle"),

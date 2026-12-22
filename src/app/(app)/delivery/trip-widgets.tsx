@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, Plus, X } from "lucide-react";
+import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { createTrip, markStopDelivered, startTrip } from "@/lib/actions/delivery";
 
 export function TripCreate({ orders }: { orders: { id: string; label: string }[] }) {
@@ -21,7 +23,7 @@ export function TripCreate({ orders }: { orders: { id: string; label: string }[]
     if (!vehicle.trim() || !driver.trim() || selected.length === 0 || busy) return;
     setBusy(true);
     setError("");
-    const res = await createTrip({ vehicle, driver, orderIds: selected });
+    const res = await settleAction(createTrip({ vehicle, driver, orderIds: selected }));
     setBusy(false);
     if (res.ok) {
       setOpen(false); setVehicle(""); setDriver(""); setSelected([]);
@@ -74,10 +76,11 @@ export function TripCreate({ orders }: { orders: { id: string; label: string }[]
 export function TripStart({ tripId }: { tripId: string }) {
   const t = useTranslations();
   const router = useRouter();
+  const dialog = useConfirmDialog();
   const [busy, setBusy] = useState(false);
   return (
     <button
-      onClick={async () => { setBusy(true); const r = await startTrip(tripId); setBusy(false); if (r.ok) router.refresh(); }}
+      onClick={async () => { setBusy(true); const r = await settleAction(startTrip(tripId)); setBusy(false); if (r.ok) router.refresh(); else await dialog.alert({ description: t(r.error as never), variant: "warning" }); }}
       disabled={busy}
       className="min-h-11 rounded-lg bg-primary-600 px-3 text-xs font-medium text-white disabled:opacity-50 min-w-11"
     >
@@ -89,10 +92,11 @@ export function TripStart({ tripId }: { tripId: string }) {
 export function StopActions({ stopId }: { stopId: string }) {
   const t = useTranslations();
   const router = useRouter();
+  const dialog = useConfirmDialog();
   const [busy, setBusy] = useState(false);
   return (
     <button
-      onClick={async () => { setBusy(true); const r = await markStopDelivered(stopId); setBusy(false); if (r.ok) router.refresh(); }}
+      onClick={async () => { setBusy(true); const r = await settleAction(markStopDelivered(stopId)); setBusy(false); if (r.ok) router.refresh(); else await dialog.alert({ description: t(r.error as never), variant: "warning" }); }}
       disabled={busy}
       className="min-h-11 whitespace-nowrap rounded-lg border border-emerald-300 px-3 text-xs font-medium text-ok disabled:opacity-50 hover:bg-emerald-50 dark:border-emerald-800 dark:hover:bg-emerald-950/40 min-w-11"
     >

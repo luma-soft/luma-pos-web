@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, XCircle } from "lucide-react";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { cancelPurchase } from "@/lib/actions/purchases";
 import { cn } from "@/lib/utils";
 import { modalActionSizeClassName } from "@/components/ui/button-variants";
@@ -32,7 +33,7 @@ export function PurchaseCancelButton({
     });
     if (!ok) return;
     setBusy(true);
-    const res = await cancelPurchase(purchaseId);
+    const res = await settleAction(cancelPurchase(purchaseId));
     setBusy(false);
     if (res.ok) router.refresh();
     else await dialog.alert({ description: t(res.error as never), variant: "destructive" });

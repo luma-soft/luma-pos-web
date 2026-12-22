@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { balanceStocktake, cancelStocktake } from "@/lib/actions/stocktakes";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +27,7 @@ export function StocktakeRowActions({ id, status, canCancelBalanced = false, pro
     });
     if (!ok) return;
     setBusy("balance");
-    const res = await balanceStocktake(id);
+    const res = await settleAction(balanceStocktake(id));
     setBusy(null);
     if (res.ok) router.refresh();
     else await dialog.alert({ description: t(res.error as never), variant: "destructive" });
@@ -41,7 +42,7 @@ export function StocktakeRowActions({ id, status, canCancelBalanced = false, pro
     });
     if (!ok) return;
     setBusy("cancel");
-    const res = await cancelStocktake(id);
+    const res = await settleAction(cancelStocktake(id));
     setBusy(null);
     if (res.ok) router.refresh();
     else await dialog.alert({ description: t(res.error as never), variant: "destructive" });

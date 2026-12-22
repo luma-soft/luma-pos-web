@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { FitText } from "@/components/fit-text";
 import {
@@ -2250,7 +2251,7 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
     if (pending) return;
     setError("");
     startTransition(async () => {
-      const res = await setCameraMaterial({ productId: product.id, enabled: !cameraMaterials });
+      const res = await settleAction(setCameraMaterial({ productId: product.id, enabled: !cameraMaterials }));
       if (res.ok) clearExpandedAndRefresh();
       else showError(t(res.error as never));
     });
@@ -2294,7 +2295,7 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
     if (!ok) return;
     setError("");
     startTransition(async () => {
-      const res = await deleteProduct(product.id);
+      const res = await settleAction(deleteProduct(product.id));
       if (res.ok) {
         await catalog.refresh();
         clearExpandedAndRefresh();
@@ -2319,10 +2320,10 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
     if (!ok) return;
     setError("");
     startTransition(async () => {
-      const res = await setProductActive({
+      const res = await settleAction(setProductActive({
         productId: product.id,
         isActive: nextActive,
-      });
+      }));
       if (res.ok) router.refresh();
       else showError(t(res.error as never));
     });

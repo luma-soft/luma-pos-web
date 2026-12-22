@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
 import { productDisplayName } from "@/lib/products/variant-presentation";
@@ -261,13 +262,13 @@ const btnF = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 roun
 const searchableTouch = "[&>button]:h-11 lg:[&>button]:h-10 max-lg:[&>button]:h-12 max-lg:[&>button]:rounded-[12px] max-lg:[&>button]:border-ios-stroke/40 max-lg:[&>button]:px-4 max-lg:[&>button]:text-[17px]";
 
 async function readSettingsBankAccounts() {
-  const result = await loadSettingsPaymentBankAccounts();
+  const result = await settleAction(loadSettingsPaymentBankAccounts());
   if (!result.ok) throw new Error(result.error);
   return result.data;
 }
 
 async function readSettingsAiUsage() {
-  const result = await loadSettingsAiUsage();
+  const result = await settleAction(loadSettingsAiUsage());
   if (!result.ok) throw new Error(result.error);
   return result.data;
 }
@@ -454,7 +455,7 @@ function StoreSection({ L, store, canManage }: { L: boolean; store: StoreSetting
     }
     setAddressError("");
     start(async () => {
-      const res = await updateStoreSettings(form);
+      const res = await settleAction(updateStoreSettings(form));
       if (res.ok) { setDirty(false); setSaved(true); }
       else setAddressError(settingsTextByFlag(L, "storeAddress.saveFailed"));
     });
@@ -512,6 +513,8 @@ function PosSettingsSection({ L, prefs, canManage }: { L: boolean; prefs: StoreP
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [saveError, setSaveError] = useState("");
+  const tRoot = useTranslations();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((p) => ({ ...p, [k]: v }));
     setDirty(true);
@@ -519,7 +522,8 @@ function PosSettingsSection({ L, prefs, canManage }: { L: boolean; prefs: StoreP
   };
   function save() {
     start(async () => {
-      const r = await updateStorePrefs({ pos: form });
+      const r = await settleAction(updateStorePrefs({ pos: form }));
+      setSaveError(r.ok ? "" : tRoot(r.error as never));
       if (r.ok) {
         setDirty(false);
         setSaved(true);
@@ -539,7 +543,7 @@ function PosSettingsSection({ L, prefs, canManage }: { L: boolean; prefs: StoreP
           checked={form.showProjectFields}
           onChange={canManage ? (v) => set("showProjectFields", v) : undefined}
         />
-        <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} />
+        <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} error={saveError} />
       </div>
     </Card>
   );
@@ -778,7 +782,7 @@ function CameraQuoteSettingsSection({
 
   function save() {
     start(async () => {
-      const result = await updateCameraQuoteSettings(form);
+      const result = await settleAction(updateCameraQuoteSettings(form));
       if (!result.ok) {
         setError(t("errors.save"));
         return;
@@ -1655,8 +1659,10 @@ function HardwareSection({ L, prefs, canManage }: { L: boolean; prefs: StorePref
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [saveError, setSaveError] = useState("");
+  const tRoot = useTranslations();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((p) => ({ ...p, [k]: v })); setDirty(true); setSaved(false); };
-  function save() { start(async () => { const r = await updateStorePrefs({ hardware: form }); if (r.ok) { setDirty(false); setSaved(true); } }); }
+  function save() { start(async () => { const r = await settleAction(updateStorePrefs({ hardware: form })); setSaveError(r.ok ? "" : tRoot(r.error as never)); if (r.ok) { setDirty(false); setSaved(true); } }); }
 
   return (
     <>
@@ -1669,7 +1675,7 @@ function HardwareSection({ L, prefs, canManage }: { L: boolean; prefs: StorePref
           <CtrlRow title={settingsTextByFlag(L, "legacy.1aa189ecc1cc")} checked={form.autoPrint} onChange={canManage ? (v) => set("autoPrint", v) : undefined} />
           <CtrlRow title={settingsTextByFlag(L, "legacy.47e373cda842")} checked={form.openDrawer} onChange={canManage ? (v) => set("openDrawer", v) : undefined} />
           <div className="flex items-center gap-2"><Link href="/settings/print" className={btnS}><Printer className="w-3 h-3" />{settingsTextByFlag(L, "legacy.06d544b44c79")}</Link></div>
-          <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} />
+          <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} error={saveError} />
         </div>
       </Card>
     </>
@@ -1711,6 +1717,8 @@ function PaymentsSection({
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [saveError, setSaveError] = useState("");
+  const tRoot = useTranslations();
   const [sepayNotificationsEnabled, setSepayNotificationsEnabled] = useState(prefs.sepayNotificationsEnabled);
   const [notificationError, setNotificationError] = useState("");
   const [notificationPending, startNotificationTransition] = useTransition();
@@ -1718,7 +1726,8 @@ function PaymentsSection({
   const toggle = (id: keyof typeof pm) => { if (!canManage) return; setPm((p) => ({ ...p, [id]: !p[id] })); setDirty(true); setSaved(false); };
   function save() {
     start(async () => {
-      const r = await updateStorePrefs({ payments: { ...pm, sepayNotificationsEnabled } });
+      const r = await settleAction(updateStorePrefs({ payments: { ...pm, sepayNotificationsEnabled } }));
+      setSaveError(r.ok ? "" : tRoot(r.error as never));
       if (r.ok) { setDirty(false); setSaved(true); }
     });
   }
@@ -1728,7 +1737,7 @@ function PaymentsSection({
     setSepayNotificationsEnabled(next);
     setNotificationError("");
     startNotificationTransition(async () => {
-      const result = await updateSepayPaymentNotificationsEnabled(next);
+      const result = await settleAction(updateSepayPaymentNotificationsEnabled(next));
       if (!result.ok) {
         setSepayNotificationsEnabled(previous);
         setNotificationError(t("toggleSaveError"));
@@ -1757,7 +1766,7 @@ function PaymentsSection({
               );
             })}
           </div>
-          <div className="px-4.5 pb-4"><SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} /></div>
+          <div className="px-4.5 pb-4"><SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} error={saveError} /></div>
         </Card>
       )}
       {tab === "accounts" && (
@@ -1909,7 +1918,7 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
   };
   const saveAccount = () => {
     start(async () => {
-      const res = await savePaymentBankAccount(form);
+      const res = await settleAction(savePaymentBankAccount(form));
       if (res.ok) {
         setMessage(t("saved"));
         setFormOpen(false);
@@ -1921,13 +1930,13 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
   };
   const toggleEnabled = (id: string, enabled: boolean) => {
     start(async () => {
-      const res = await setPaymentBankAccountEnabled(id, enabled);
+      const res = await settleAction(setPaymentBankAccountEnabled(id, enabled));
       setMessage(res.ok ? t("saved") : t("saveError"));
     });
   };
   const makeDefault = (id: string) => {
     start(async () => {
-      const res = await setDefaultPaymentBankAccount(id);
+      const res = await settleAction(setDefaultPaymentBankAccount(id));
       setMessage(res.ok ? t("saved") : t("saveError"));
     });
   };
@@ -1935,7 +1944,7 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
     const ok = await dialog.confirm({ description: t("deleteConfirm", { account: account.accountNumber }), variant: "destructive" });
     if (!ok) return;
     start(async () => {
-      const res = await deletePaymentBankAccount(account.id);
+      const res = await settleAction(deletePaymentBankAccount(account.id));
       setMessage(res.ok ? t("deleted") : t("deleteError"));
       if (form.id === account.id) reset();
     });
@@ -2260,7 +2269,7 @@ function TaxSection({ L, prefs, canManage }: { L: boolean; prefs: StorePrefs["ta
   }
   function save() {
     start(async () => {
-      const r = await updateStorePrefs({ tax: form });
+      const r = await settleAction(updateStorePrefs({ tax: form }));
       if (r.ok) {
         setDirty(false);
         setSaved(true);
@@ -2450,6 +2459,8 @@ function NotificationsSection({
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [saveError, setSaveError] = useState("");
+  const tRoot = useTranslations();
   const mark = () => { setDirty(true); setSaved(false); };
   type TK =
     | "lowStock"
@@ -2468,7 +2479,7 @@ function NotificationsSection({
     | "qrPaymentException";
   const setType = (k: TK, v: boolean) => { setForm((p) => ({ ...p, [k]: v })); mark(); };
   const setChannel = (k: string, v: boolean) => { setForm((p) => ({ ...p, channels: { ...p.channels, [k]: v } })); mark(); };
-  function save() { start(async () => { const r = await updateStorePrefs({ notifications: form }); if (r.ok) { setDirty(false); setSaved(true); } }); }
+  function save() { start(async () => { const r = await settleAction(updateStorePrefs({ notifications: form })); setSaveError(r.ok ? "" : tRoot(r.error as never)); if (r.ok) { setDirty(false); setSaved(true); } }); }
 
   const types: { k: TK; title: string; desc: string }[] = [
     { k: "lowStock", title: settingsTextByFlag(L, "legacy.b9b474ebb698"), desc: settingsTextByFlag(L, "legacy.0bcb37916708") },
@@ -2517,7 +2528,7 @@ function NotificationsSection({
           })}
         </div>
       </Card>
-      <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} />
+      <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage={canManage} onSave={save} error={saveError} />
     </>
   );
 }
@@ -2589,7 +2600,7 @@ function ShopeeSettingsSection({ L, prefs, canEdit }: { L: boolean; prefs: Store
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => { setForm((p) => ({ ...p, [key]: value })); mark(); };
   function save() {
     start(async () => {
-      const res = await updateShopeeSettings({ ...form, clearPartnerKey });
+      const res = await settleAction(updateShopeeSettings({ ...form, clearPartnerKey }));
       if (res.ok) {
         setPartnerKeySet(clearPartnerKey ? false : partnerKeySet || Boolean(form.partnerKey.trim()));
         setForm((p) => ({ ...p, partnerKey: "" }));
@@ -2716,13 +2727,13 @@ function ZaloSection({ L, prefs, canEdit }: { L: boolean; prefs: StorePrefs["zal
   const channelReady = isZnsMode ? znsReady : connected;
   function save() {
     start(async () => {
-      const res = await updateZaloSettings({
+      const res = await settleAction(updateZaloSettings({
         ...form,
         clearAppSecret: clearSecret.appSecret,
         clearAccessToken: clearSecret.accessToken,
         clearRefreshToken: clearSecret.refreshToken,
         clearWebhookSecret: clearSecret.webhookSecret,
-      });
+      }));
       if (res.ok) {
         setSecretSet({
           appSecret: clearSecret.appSecret ? false : secretSet.appSecret || Boolean(form.appSecret.trim()),
@@ -2848,7 +2859,7 @@ function AiSection({ L, prefs, canEdit, usage }: { L: boolean; prefs: StorePrefs
   async function runProviderTest(kind: AiProviderTestKind) {
     setTesting(kind);
     setTestError("");
-    const res = await testAiProvider({ ...form, clearOpenaiApiKey }, kind).catch(() => null);
+    const res = await settleAction(testAiProvider({ ...form, clearOpenaiApiKey }, kind).catch(() => null));
     if (res?.ok) {
       setTestResult(res.data);
     } else {
@@ -2859,7 +2870,7 @@ function AiSection({ L, prefs, canEdit, usage }: { L: boolean; prefs: StorePrefs
   }
   function save() {
     start(async () => {
-      const res = await updateAiSettings({ ...form, clearOpenaiApiKey });
+      const res = await settleAction(updateAiSettings({ ...form, clearOpenaiApiKey }));
       if (res.ok) {
         setOpenaiApiKeySet(clearOpenaiApiKey ? false : openaiApiKeySet || Boolean(form.openaiApiKey.trim()));
         setForm((p) => ({ ...p, openaiApiKey: "" }));

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { ChefHat, Check, Clock, CheckCheck } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { cn } from "@/lib/utils";
 import { setTicketItemStatus, serveTicket } from "@/lib/actions/kitchen";
 import type { KdsItemStatus } from "@/lib/data/kitchen";
@@ -62,8 +63,8 @@ export function KdsBoard({ tickets }: { tickets: Ticket[] }) {
     };
   }, [refreshTickets]);
 
-  function advance(itemId: string, status: KdsItemStatus) { start(async () => { await setTicketItemStatus(itemId, status); void refreshTickets(); }); }
-  function serveAll(ticketId: string) { start(async () => { await serveTicket(ticketId); void refreshTickets(); }); }
+  function advance(itemId: string, status: KdsItemStatus) { start(async () => { await settleAction(setTicketItemStatus(itemId, status)); void refreshTickets(); }); }
+  function serveAll(ticketId: string) { start(async () => { await settleAction(serveTicket(ticketId)); void refreshTickets(); }); }
 
   if (activeTickets.length === 0) {
     return <div className="bg-surface border border-dashed border-border rounded-card p-16 text-center text-slate-400"><ChefHat className="w-10 h-10 mx-auto mb-3 opacity-60" /><p className="font-medium">{t("kds.empty")}</p></div>;

@@ -82,7 +82,7 @@ function YAxis({ ticks, y, format }: { ticks: number[]; y: (value: number) => nu
     <g>
       {ticks.map((tick) => (
         <g key={tick}>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? "#cbd5e1" : "#e5e7eb"} strokeWidth="1" />
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} className={tick === 0 ? "stroke-slate-300 dark:stroke-white/25" : "stroke-slate-200 dark:stroke-white/10"} strokeWidth="1" />
           <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="#64748b">{format(tick)}</text>
         </g>
       ))}
@@ -198,7 +198,7 @@ export function OrderTrendChart({ rows }: { rows: ReportDay[] }) {
         onPointerLeave={hover.onPointerLeave}
       >
         <YAxis ticks={orders.ticks} y={orders.y} format={(value) => labels.number(value, 0)} />
-        {hover.index != null && <rect x={xOf(hover.index) - slot / 2} y={PAD.top} width={slot} height={PLOT_H} fill="#f1f5f9" />}
+        {hover.index != null && <rect x={xOf(hover.index) - slot / 2} y={PAD.top} width={slot} height={PLOT_H} className="fill-slate-100 dark:fill-white/[0.06]" />}
         {current.map((bucket, index) => {
           const completed = Math.max(0, bucket.orderCount - bucket.returnedOrders);
           const base = orders.y(0);

@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { settleAction } from "@/lib/settle-action";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { updateProductTaxActivities } from "@/lib/actions/accounting";
 
@@ -20,7 +21,7 @@ export function TaxClassificationEditor({ products, activities }: { products: Pr
     setMessage("");
     startTransition(async () => {
       const changed = products.filter((item) => (values[item.id] || null) !== item.taxActivityId).map((item) => ({ productId: item.id, activityId: values[item.id] || null }));
-      const result = await updateProductTaxActivities(changed);
+      const result = await settleAction(updateProductTaxActivities(changed));
       setMessage(result.ok ? `Đã lưu phân loại cho ${changed.length} sản phẩm.` : result.error);
     });
   }

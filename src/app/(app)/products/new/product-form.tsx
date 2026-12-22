@@ -2,6 +2,7 @@
 
 import { usePhoneLayout } from "@/components/use-phone-layout";
 
+import { settleAction } from "@/lib/settle-action";
 import { isPriceBookReadOnly } from "@/lib/pricing/system-price-books";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -403,10 +404,10 @@ export function NewProductForm({
     const deferProductDetailRefresh = isModal && closeNavigation === "back"
       && doneHref.startsWith("/products/") && submitIntent === "save";
     if (values.variantGroupId || values.variantChildren.length > 0) {
-      const result = await saveProductVariantGroup(values, {
+      const result = await settleAction(saveProductVariantGroup(values, {
         deferInventoryRefresh: isModal,
         deferProductDetailRefresh,
-      });
+      }));
       if (!result.ok) { form.setError("root", { message: result.error }); return; }
       if (isModal && !createdProductReturnTo) {
         scheduleAppDataRefreshOnReturn(Routes.Inventory);
@@ -470,8 +471,8 @@ export function NewProductForm({
         deferProductDetailRefresh,
       };
       const res = stockOnly
-        ? await updateProductStock({ id: productId, stockAdjustment }, refreshOptions)
-        : await updateProduct({
+        ? await settleAction(updateProductStock({ id: productId, stockAdjustment }, refreshOptions))
+        : await settleAction(updateProduct({
           id: productId,
           productKind: values.productKind,
           sku: values.sku?.trim() || "",
@@ -505,7 +506,7 @@ export function NewProductForm({
           dimUnit: dimensionsEdited ? values.dimUnit : undefined,
           minLevel: values.minLevel,
           stockAdjustment,
-        }, refreshOptions);
+        }, refreshOptions));
       if (res.ok) {
         if (isModal) {
           scheduleAppDataRefreshOnReturn(Routes.Inventory);
@@ -527,7 +528,7 @@ export function NewProductForm({
       form.setError("root", { message: res.error });
       return;
     }
-    const res = await createProduct(values);
+    const res = await settleAction(createProduct(values));
     if (res.ok) {
       if (submitIntent === "sameType") {
         resetForNextProduct();
@@ -1545,7 +1546,7 @@ function BasicInfoSection({
                 label: c.name,
               }))}
               onCreate={async (name) => {
-                const r = await createCategory(name);
+                const r = await settleAction(createCategory(name));
                 if (r.ok) {
                   setExtraCats((x) => [...x, r.data]);
                   return r.data.id;
@@ -1565,7 +1566,7 @@ function BasicInfoSection({
               label: b.name,
             }))}
             onCreate={async (name) => {
-              const r = await createBrand(name);
+              const r = await settleAction(createBrand(name));
               if (r.ok) {
                 setExtraBrands((x) => [...x, r.data]);
                 return r.data.id;

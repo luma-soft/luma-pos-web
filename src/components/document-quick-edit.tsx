@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, Pencil, X } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { updateDocumentQuickInfo, type QuickEditDocumentInput, type QuickEditDocumentKind } from "@/lib/actions/document-quick-edit";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { toLocalDateTimeValue } from "@/components/document-time-field";
@@ -24,7 +25,7 @@ function useQuickEditSave(onSaved?: () => void) {
   async function save(input: QuickEditDocumentInput) {
     if (busy) return false;
     setBusy(true);
-    const result = await updateDocumentQuickInfo(input);
+    const result = await settleAction(updateDocumentQuickInfo(input));
     setBusy(false);
     if (!result.ok) {
       await dialog.alert({ description: t(result.error as never), variant: "destructive" });

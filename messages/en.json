@@ -2263,6 +2263,8 @@
       "receivables": "Receivables",
       "payables": "Payables",
       "ordersCount": "{count} orders",
+      "customersCount": "{count} customers",
+      "suppliersCount": "{count} suppliers",
       "purchasesCount": "{count} purchases",
       "cashMovement": "Cash movement",
       "cash": "Cash",
@@ -2723,7 +2725,9 @@
       "credit": "On credit",
       "card": "Card",
       "vnpay": "VNPay",
-      "momo": "MoMo"
+      "momo": "MoMo",
+      "zalopay": "ZaloPay",
+      "exchange_credit": "Exchange credit"
     },
     "errors": {
       "creditNeedsCustomer": "Credit sales require a saved customer.",
@@ -2740,6 +2744,7 @@
       "refresh": "Refresh prices to reselect",
       "reselect": "A pricing refresh was requested. Reselect the unit or price book for affected lines, then review the total before submitting again. Manually entered prices are unchanged.",
       "refreshFailed": "Could not load all current prices. Your cart is preserved; check your connection and try refreshing again.",
+      "discontinued": "No longer for sale: {names}. Remove them from the cart, then check out again.",
       "queued": "{count} offline orders need a pricing review. They are preserved and have not synced successfully."
     },
     "sepay": {
@@ -2763,6 +2768,7 @@
       "manualConfirmed": "Manually confirmed",
       "checkingHint": "Hải Đăng POS is checking for new transactions automatically.",
       "confirmFailed": "The transfer could not be confirmed. Try again.",
+      "saveAgain": "Save invoice again",
       "trackLater": "Check later",
       "onlineRequired": "VietQR payment requires an online connection.",
       "createFailed": "Could not create VietQR payment.",
@@ -3456,6 +3462,7 @@
     "internalUse": "Issued at"
   },
   "errors": {
+    "noConfirmation": "No confirmation from the server. Check the data before trying again.",
     "documentTimeFuture": "Document time cannot be in the future.",
     "unauthorized": "Session expired — please sign in again.",
     "invalidData": "Invalid data.",
@@ -4537,6 +4544,7 @@
       "notFound": "Purchase receipt not found.",
       "notEditable": "This purchase receipt cannot be edited or cancelled.",
       "hasReturns": "This purchase receipt has a completed supplier return and cannot be edited.",
+      "cancelHasReturns": "This purchase receipt has a completed supplier return and cannot be cancelled.",
       "alreadyCancelled": "This purchase receipt was already cancelled.",
       "costHistoryLocked": "This receipt is included in a closed historical cost balance. Only notes, invoice details and payments can be changed.",
       "costLedgerMismatch": "Stock does not match the cost ledger. Reconcile stock movements before saving this receipt."
@@ -4549,7 +4557,8 @@
       "note": "Note"
     },
     "searchPlaceholder": "Search code, supplier...",
-    "searchProduct": "Search products by name / code",
+    "searchProduct": "Search products by name / code (F3)",
+    "searchProductPhone": "Search products by name / code",
     "invoiceNumber": "Input invoice number",
     "invoiceNumberPlaceholder": "Enter invoice no...",
     "subtotal": "Goods total",
@@ -4579,6 +4588,7 @@
     "createTitle": "Purchase return",
     "searchPlaceholder": "By return code",
     "searchProduct": "Search products by code or name (F3)",
+    "searchProductPhone": "Search products by code or name",
     "empty": "No purchase returns yet",
     "emptyHint": "Create a purchase return to send goods back to a supplier.",
     "unitLabel": "returns",

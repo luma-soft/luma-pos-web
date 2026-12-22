@@ -8,6 +8,7 @@ import { MobileActionSheet } from "@/components/mobile-detail-nav";
 import { MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { settleAction } from "@/lib/settle-action";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { DataTableShell, stopRowToggle, type DataTableColumn } from "@/components/data-table";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ export function CategoriesManager({ categories: initial, parentOptions: initialP
     const n = name.trim();
     if (!n) return;
     setCats((cs) => cs.map((c) => c.id === id ? { ...c, name: n } : c.parentId === id ? { ...c, parentName: n } : c));
-    const res = await updateCategory(id, { name: n });
+    const res = await settleAction(updateCategory(id, { name: n }));
     if (!res.ok) setError(t(res.error as never));
     else setParentOptions((options) => options.map((option) => option.id === id ? { ...option, name: n } : option));
   }
@@ -76,7 +77,7 @@ export function CategoriesManager({ categories: initial, parentOptions: initialP
   async function remove(id: string) {
     setError("");
     setBusy(id);
-    const res = await deleteCategory(id);
+    const res = await settleAction(deleteCategory(id));
     setBusy(null);
     if (res.ok) {
       setCats((cs) => cs.filter((c) => c.id !== id).map((c) => (c.parentId === id ? { ...c, parentId: null, parentName: null } : c)));
@@ -89,7 +90,7 @@ export function CategoriesManager({ categories: initial, parentOptions: initialP
     if (!n) return;
     setCreating(true);
     setError("");
-    const res = await createCategoryNode({ name: n, parentId: newParent || null });
+    const res = await settleAction(createCategoryNode({ name: n, parentId: newParent || null }));
     setCreating(false);
     if (res.ok) {
       const parentName = roots.find((root) => root.id === newParent)?.name ?? null;

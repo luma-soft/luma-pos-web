@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { NumberInput } from "@/components/ui/number-input";
+import { settleAction } from "@/lib/settle-action";
 import { createOtherTaxObligation } from "@/lib/actions/accounting";
 
 export function OtherTaxForm() {
@@ -17,7 +18,7 @@ export function OtherTaxForm() {
     <form className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget);
       startTransition(async () => {
-        const result = await createOtherTaxObligation({ occurredOn: form.get("occurredOn"), taxType: form.get("taxType"), description: form.get("description"), reference: form.get("reference"), payableAmount: Number(form.get("payableAmount")), paidAmount: Number(form.get("paidAmount")), dueOn: form.get("dueOn") });
+        const result = await settleAction(createOtherTaxObligation({ occurredOn: form.get("occurredOn"), taxType: form.get("taxType"), description: form.get("description"), reference: form.get("reference"), payableAmount: Number(form.get("payableAmount")), paidAmount: Number(form.get("paidAmount")), dueOn: form.get("dueOn") }));
         if (result.ok) { setOpen(false); setMessage(""); } else setMessage(result.error);
       });
     }}>

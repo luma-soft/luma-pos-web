@@ -18,6 +18,7 @@ import { Combobox } from "@/components/combobox";
 import { MobileDetailHeader } from "@/components/mobile-detail-header";
 import { MobileFormLineCard, TouchTargetToggle } from "@/components/mobile-ui";
 import { Button } from "@/components/ui/button";
+import { usePhoneLayout } from "@/components/use-phone-layout";
 import { Textarea } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -73,6 +74,7 @@ function productToLine(product: PurchaseReturnProductRow): Line {
 }
 
 export function PurchaseReturnForm({ options, initial, initialPurchase }: { options: PurchaseFormOptions; initial?: NonNullable<Awaited<ReturnType<typeof getPurchaseReturn>>>; initialPurchase?: NonNullable<Awaited<ReturnType<typeof getPurchase>>> | null }) {
+  const phone = usePhoneLayout();
   const t = useTranslations();
   const router = useRouter();
   const catalog = useProductCatalog();
@@ -384,7 +386,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                 isItemSelected={(result) => lines.some((line) =>
                   line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),
                 )}
-                placeholder={t("purchaseReturns.searchProduct")}
+                placeholder={t(phone ? "purchaseReturns.searchProductPhone" : "purchaseReturns.searchProduct")}
                 mobileFullScreen={{
                   title: t("mobile.pos.productSearchTitle"),
                   subtitle: t("mobile.pos.productSearchSubtitle"),

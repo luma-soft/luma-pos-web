@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button, Form, FormField, Heading, Input, Textarea } from "@/components/ui";
+import { settleAction } from "@/lib/settle-action";
 import { createSupplier, updateSupplier } from "@/lib/actions/partners";
 import { createSupplierSchema, type CreateSupplierInput, type CreateSupplierOutput } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
@@ -57,8 +58,8 @@ export function SupplierCreateForm({
 
   async function onSubmit(values: CreateSupplierOutput) {
     const res = editingId
-      ? await updateSupplier({ id: editingId, ...values })
-      : await createSupplier(values);
+      ? await settleAction(updateSupplier({ id: editingId, ...values }))
+      : await settleAction(createSupplier(values));
     if (res.ok) {
       onCreated({
         id: editingId ?? (res.data as { id: string }).id,

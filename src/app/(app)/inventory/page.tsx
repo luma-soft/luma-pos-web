@@ -61,7 +61,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <Text as="h1" weight="bold" className="text-xl tracking-[-0.01em] lg:text-[17px]" text={t("nav.groups.inventory")} />
           </div>
         </div>
-        <div className="overflow-x-auto px-4 sm:px-6 lg:pb-2"><InventoryNavigation activeTab={tab} /></div>
+        <div className="overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:pb-2 [&::-webkit-scrollbar]:hidden"><InventoryNavigation activeTab={tab} /></div>
       </div>
 
       <InventoryTabErrorBoundary tabTitle={tabTitle}>

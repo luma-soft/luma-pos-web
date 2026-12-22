@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, Check } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { updateSupplier } from "@/lib/actions/partners";
 import { Routes } from "@/lib/routes";
 import { MobileDetailHeader } from "@/components/mobile-detail-header";
@@ -33,10 +34,10 @@ export function SupplierDetailClient({ supplier, purchases }: { supplier: Suppli
 
   async function save() {
     setSaving(true); setError(""); setSaved(false);
-    const res = await updateSupplier({
+    const res = await settleAction(updateSupplier({
       id: supplier.id, name: name.trim(), phone, email, address,
       addressLine, addressProvinceCode, addressWardCode, taxCode, note,
-    });
+    }));
     setSaving(false);
     if (res.ok) { setSaved(true); router.refresh(); setTimeout(() => setSaved(false), 2500); }
     else setError(t(res.error));

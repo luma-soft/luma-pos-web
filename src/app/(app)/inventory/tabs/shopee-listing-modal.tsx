@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { legacyTextByFlag } from "@/lib/i18n/catalog-text";
 
@@ -130,7 +131,7 @@ export function ShopeeListingModal({ product, closeHref }: { product: ProductDet
     setError("");
     setMessage("");
     startAi(async () => {
-      const res = await generateShopeeListingAiFill({ productId: product.id, preserve: Object.fromEntries(editedFields.map((key) => [key, form[key as keyof FormState]])) });
+      const res = await settleAction(generateShopeeListingAiFill({ productId: product.id, preserve: Object.fromEntries(editedFields.map((key) => [key, form[key as keyof FormState]])) }));
       if (!res.ok) {
         setError(res.error);
         return;
@@ -161,8 +162,8 @@ export function ShopeeListingModal({ product, closeHref }: { product: ProductDet
     setMessage("");
     start(async () => {
       const res = action === "publish"
-        ? await publishShopeeListing(payload("publish"))
-        : await saveShopeeListingDraft(payload("draft"));
+        ? await settleAction(publishShopeeListing(payload("publish")))
+        : await settleAction(saveShopeeListingDraft(payload("draft")));
       if (!res.ok) {
         setError(res.error);
         return;

@@ -198,7 +198,7 @@ function initialContextFromParams(params: PosSearchParams): PosInitialContext | 
       const itemProductId = typeof item.productId === "string" ? item.productId : "";
       const unitName = typeof item.unitName === "string" ? item.unitName.trim() : "";
       const quantity = Number(item.quantity);
-      if (!UUID_RE.test(itemProductId) || !unitName || !Number.isFinite(quantity) || quantity <= 0) return [];
+      if (!UUID_RE.test(itemProductId) || !Number.isFinite(quantity) || quantity <= 0) return [];
       return [{ productId: itemProductId, unitName, quantity }];
     } catch {
       return [];
@@ -294,7 +294,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
     {/* Phones: no title bar, like the native Sales tab; content starts below the status bar. */}
     <div className="h-full flex flex-col max-lg:pt-[env(safe-area-inset-top)]">
       {/* top bar gọn — thay cho sidebar admin (giống KiotViet) */}
-      <header className="hidden shrink-0 h-[58px] px-4 sm:px-6 lg:flex items-center justify-between bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <header className="hidden shrink-0 h-[58px] px-4 sm:px-6 lg:flex items-center justify-between bg-surface border-b border-border">
         <Link
           href={Routes.Home}
           className="flex items-center gap-2.5 min-w-0 rounded-lg pr-2 transition hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"

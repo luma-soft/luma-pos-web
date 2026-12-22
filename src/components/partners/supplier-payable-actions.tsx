@@ -2,6 +2,7 @@
 
 import { useImperativeHandle, useMemo, useState, useTransition, type Ref } from "react";
 import { Pencil, WalletCards } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { createSupplierPayableEntry, paySupplierPayable } from "@/lib/actions/payables";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -156,7 +157,7 @@ function SupplierPaymentDialog({
     if (!valid || pending) return;
     setError("");
     startTransition(async () => {
-      const result = await paySupplierPayable({
+      const result = await settleAction(paySupplierPayable({
         supplierId,
         amount,
         method,
@@ -165,7 +166,7 @@ function SupplierPaymentDialog({
         allocations: allocations.filter((row) => row.amount > 0),
         allocateToPurchases,
         clientRequestId,
-      });
+      }));
       if (!result.ok) {
         setError("Không thể ghi nhận thanh toán. Vui lòng kiểm tra số tiền, phân bổ và quyền thao tác.");
         return;
@@ -322,13 +323,13 @@ function SupplierAdjustmentDialog({
     const targetDebt = amount;
     setError("");
     startTransition(async () => {
-      const result = await createSupplierPayableEntry({
+      const result = await settleAction(createSupplierPayableEntry({
         supplierId,
         targetDebt,
         reason: reason.trim(),
         occurredAt: new Date(occurredAt).toISOString(),
         clientRequestId,
-      });
+      }));
       if (!result.ok) {
         setError("Không thể điều chỉnh công nợ. Thao tác này yêu cầu quyền quản lý.");
         return;

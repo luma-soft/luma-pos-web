@@ -466,9 +466,9 @@ input[type="number"] {
     height: 100dvh;
     transform: translateX(-100%);
     transition: transform 0.22s ease;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.18);
   }
-  [data-mobilenav="open"] .app-sidebar { transform: translateX(0); }
+  /* Shadow only while open: the closed drawer sits at the edge and would shade the page. */
+  [data-mobilenav="open"] .app-sidebar { transform: translateX(0); box-shadow: 0 10px 40px rgba(0,0,0,0.18); }
   [data-mobilenav="open"] .mobile-nav-backdrop { display: block; }
 }
 
@@ -656,4 +656,30 @@ select:not([multiple]):not(.ui-select) {
 [role="dialog"][tabindex="-1"]:focus,
 [role="alertdialog"][tabindex="-1"]:focus {
   outline: none;
+}
+
+/* ============================================
+   Dark mode: accent-tinted chips, tabs, buttons and grey text that only define
+   light colours. Surfaces that stay white (print previews, price lists) keep theirs.
+   ============================================ */
+@layer utilities {
+  [data-mode="dark"] :is(.bg-primary-50, .bg-primary-100):not([class*="dark:bg-"], .bg-white *) {
+    background-color: color-mix(in oklab, var(--primary-500) 16%, transparent);
+  }
+  [data-mode="dark"] :is(.text-primary-700, .text-primary-800, .text-primary-900):not([class*="dark:text-"], .bg-white, .bg-white *, .bg-slate-50, .bg-slate-50 *, .bg-slate-100, .bg-slate-100 *) {
+    color: var(--primary-400);
+  }
+  [data-mode="dark"] :is(.bg-primary-50, .bg-primary-100):is(.text-primary-600, .text-primary-700, .text-primary-800, .text-primary-900):not([class*="dark:text-"], .bg-white *) {
+    color: var(--primary-300);
+  }
+  /* Dark grey text written for light surfaces only. */
+  [data-mode="dark"] :is(.text-slate-600, .text-slate-700):not([class*="dark:text-"], .bg-white, .bg-white *, .bg-slate-50, .bg-slate-50 *, .bg-slate-100, .bg-slate-100 *) {
+    color: var(--color-slate-400);
+  }
+  [data-mode="dark"] :is(.text-slate-800, .text-slate-900, .text-slate-950):not([class*="dark:text-"], .bg-white, .bg-white *, .bg-slate-50, .bg-slate-50 *, .bg-slate-100, .bg-slate-100 *) {
+    color: var(--foreground);
+  }
+  [data-mode="dark"] :is(.bg-primary-50, .bg-primary-100):is(.border-primary-100, .border-primary-200, .border-primary-300):not([class*="dark:border-"], .bg-white *) {
+    border-color: color-mix(in oklab, var(--primary-500) 40%, transparent);
+  }
 }

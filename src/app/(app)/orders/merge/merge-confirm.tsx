@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, GitMerge, Pencil } from "lucide-react";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
 import { mergeOrders } from "@/lib/actions/order-edit";
@@ -32,7 +33,7 @@ export function MergeConfirm({ ids, disabled }: { ids: string[]; disabled: boole
 
     setBusy(true);
     setError("");
-    const res = await mergeOrders(ids);
+    const res = await settleAction(mergeOrders(ids));
     setBusy(false);
     if (res.ok) router.push(withListFilters(Routes.salesOrder(res.data.id, "completed")));
     else setError(t(res.error as never));

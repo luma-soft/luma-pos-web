@@ -1,6 +1,6 @@
 "use client";
 
-import { type ClipboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ClipboardEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { commitSuccessfulMutation } from "@/lib/sync/confirmed-mutation";
@@ -70,6 +70,9 @@ function serverSessions(value: unknown, defaultTitle: string): AiSessionSummary[
   });
 }
 
+const EMPTY_MESSAGES: Msg[] = [];
+const subscribeNever = () => () => {};
+
 export function useAssistantState(surface: AssistantSurface): AssistantController {
   const router = useRouter();
   const t = useTranslations();
@@ -80,6 +83,7 @@ export function useAssistantState(surface: AssistantSurface): AssistantControlle
   const chatHistoryKey = tenantStorageKey(`luma-ai-chat-history:${surface}`, storageScope);
   const sessionPresetKey = tenantStorageKey(`luma-ai-session-action-preset:${surface}`, storageScope);
   const [input, setInput] = useState("");
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const [msgs, setMsgs] = useState<Msg[]>(() => readChatHistory(chatHistoryKey));
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<AiSessionSummary[]>([]);
@@ -540,7 +544,8 @@ export function useAssistantState(surface: AssistantSurface): AssistantControlle
     addFiles,
     removeAttachment,
     handlePaste,
-    msgs,
+    // Server HTML has no saved chat; show it only once React has hydrated.
+    msgs: hydrated ? msgs : EMPTY_MESSAGES,
     sessions,
     sessionId,
     sessionError,

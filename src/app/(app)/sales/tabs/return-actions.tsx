@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, Pencil, Printer, X, XCircle } from "lucide-react";
 import { MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
+import { settleAction } from "@/lib/settle-action";
 import { cancelReturn, updateReturnMetadata } from "@/lib/actions/returns";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { Button } from "@/components/ui/button";
@@ -49,10 +50,10 @@ export function ReturnActions({
   async function saveEdit() {
     if (busy) return;
     setBusy("edit");
-    const result = await updateReturnMetadata(returnId, {
+    const result = await settleAction(updateReturnMetadata(returnId, {
       reason: selectedReason as (typeof REASONS)[number],
       note: draftNote,
-    });
+    }));
     setBusy(null);
     if (!result.ok) {
       await dialog.alert({ description: t(result.error as never), variant: "destructive" });
@@ -72,7 +73,7 @@ export function ReturnActions({
     });
     if (!confirmed) return;
     setBusy("cancel");
-    const result = await cancelReturn(returnId);
+    const result = await settleAction(cancelReturn(returnId));
     setBusy(null);
     if (!result.ok) {
       await dialog.alert({ description: t(result.error as never), variant: "destructive" });

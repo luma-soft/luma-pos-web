@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Calculator, Check, ChevronDown, Loader2, Pencil, Plus, X } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { cn } from "@/lib/utils";
 import { DataTableShell, stopRowToggle, type DataTableColumn } from "@/components/data-table";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -320,7 +321,7 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
 
   async function addMobileBook(name: string) {
     setError("");
-    const res = await createPriceBook(name);
+    const res = await settleAction(createPriceBook(name));
     if (!res.ok) {
       setError(t(res.error as never));
       return false;
@@ -342,7 +343,7 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     const name = newName.trim();
     if (!name) { setCreating(false); return; }
     setError("");
-    const res = await createPriceBook(name);
+    const res = await settleAction(createPriceBook(name));
     if (res.ok) {
       setBooks((b) => [...b, { id: res.data.id, name: res.data.name, isDefault: false, sortOrder: b.length }]);
       setRows((rs) => rs.map((r) => ({ ...r, prices: { ...r.prices, [res.data.id]: null } })));
@@ -358,7 +359,7 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     const n = name.trim();
     if (!n) return;
     setBooks((b) => b.map((x) => (x.id === id ? { ...x, name: n } : x)));
-    const res = await renamePriceBook(id, n);
+    const res = await settleAction(renamePriceBook(id, n));
     if (!res.ok) setError(t(res.error as never));
   }
 
@@ -366,7 +367,7 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     const book = books.find((item) => item.id === id);
     if (!book || isSystemPriceBook(book)) return;
     setError("");
-    const res = await deletePriceBook(id);
+    const res = await settleAction(deletePriceBook(id));
     if (res.ok) {
       setBooks((b) => b.filter((x) => x.id !== id));
       setRows((rs) => rs.map((r) => { const p = { ...r.prices }; delete p[id]; return { ...r, prices: p }; }));

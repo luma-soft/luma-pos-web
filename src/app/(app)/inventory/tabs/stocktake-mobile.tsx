@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { ProductRecordLink } from "@/components/product-record-link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -100,7 +101,7 @@ export function MobileStocktakeDetail({
 
   async function balance() {
     if (!await dialog.confirm({ description: tRoot("stocktakes.balanceConfirm"), confirmLabel: t("balance"), variant: "warning" })) return;
-    const result = await balanceStocktake(id);
+    const result = await settleAction(balanceStocktake(id));
     if (!result.ok) return void dialog.alert({ description: tRoot(result.error as never), variant: "destructive" });
     router.refresh();
   }
@@ -111,7 +112,7 @@ export function MobileStocktakeDetail({
       confirmLabel: t("cancel"),
       variant: "destructive",
     })) return;
-    const result = await cancelStocktake(id);
+    const result = await settleAction(cancelStocktake(id));
     if (!result.ok) return void dialog.alert({ description: tRoot(result.error as never), variant: "destructive" });
     onBack();
     router.refresh();

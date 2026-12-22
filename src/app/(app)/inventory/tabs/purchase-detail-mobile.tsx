@@ -2,6 +2,7 @@
 
 import { FitText } from "@/components/fit-text";
 import { ProductRecordLink } from "@/components/product-record-link";
+import { settleAction } from "@/lib/settle-action";
 import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -44,7 +45,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
       variant: "destructive",
     });
     if (!ok) return;
-    const result = await cancelPurchase(purchase.id);
+    const result = await settleAction(cancelPurchase(purchase.id));
     if (result.ok) router.refresh();
     else await dialog.alert({ description: tRoot(result.error as never), variant: "destructive" });
   }

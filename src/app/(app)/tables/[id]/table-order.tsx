@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -143,7 +144,7 @@ export function TableOrder({
     const fresh = cart.filter((i) => !i.sent);
     if (fresh.length === 0) return;
     start(async () => {
-      const res = await sendToKitchen(id);
+      const res = await settleAction(sendToKitchen(id));
       if (!res.ok) { setErr(t(res.error as never)); return; }
       printTicket(name, fresh, t);
       setCart((c) => c.map((i) => (i.sent ? i : { ...i, sent: true })));
@@ -154,7 +155,7 @@ export function TableOrder({
     setErr("");
     const lineIds = split && selected.length ? selected : undefined;
     start(async () => {
-      const res = await checkoutTable(id, method, lineIds);
+      const res = await settleAction(checkoutTable(id, method, lineIds));
       if (res.ok) {
         void catalog.refresh();
         router.push("/tables");
@@ -162,7 +163,7 @@ export function TableOrder({
       else setErr(t(res.error as never));
     });
   }
-  function close() { start(async () => { await closeTable(id); router.push("/tables"); }); }
+  function close() { start(async () => { await settleAction(closeTable(id)); router.push("/tables"); }); }
   function moveOrder() {
     if (!moveTargetId) return;
     setErr("");

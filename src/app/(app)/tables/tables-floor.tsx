@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Settings2, Trash2, Loader2, GitMerge, X } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { formatCurrency, cn } from "@/lib/utils";
 import { openTable, createTable, deleteTable, mergeTables } from "@/lib/actions/tables";
 import type { TableRow } from "@/lib/data/tables";
@@ -27,16 +28,16 @@ export function TablesFloor({ tables, canManage }: { tables: TableRow[]; canMana
       setSelected((s) => (s.includes(tb.id) ? s.filter((x) => x !== tb.id) : [...s, tb.id]));
       return;
     }
-    start(async () => { if (tb.status === "free") await openTable(tb.id); router.push(`/tables/${tb.id}`); });
+    start(async () => { if (tb.status === "free") await settleAction(openTable(tb.id)); router.push(`/tables/${tb.id}`); });
   }
   function add() {
     if (!newName.trim()) return;
-    start(async () => { await createTable(newName, newZone); setNewName(""); router.refresh(); });
+    start(async () => { await settleAction(createTable(newName, newZone)); setNewName(""); router.refresh(); });
   }
   function doMerge() {
     if (selected.length < 2) return;
     const [target, ...rest] = selected;
-    start(async () => { await mergeTables(target, rest); setSelected([]); setMergeMode(false); router.refresh(); });
+    start(async () => { await settleAction(mergeTables(target, rest)); setSelected([]); setMergeMode(false); router.refresh(); });
   }
 
   const targetName = selected.length ? tables.find((x) => x.id === selected[0])?.name : "";
@@ -84,7 +85,7 @@ export function TablesFloor({ tables, canManage }: { tables: TableRow[]; canMana
                   {sel && <span className="absolute top-2 right-2 w-5 h-5 grid place-items-center rounded-full bg-white text-primary-700 text-[11px] font-bold">{selIdx === 0 ? "★" : selIdx + 1}</span>}
                   {manage && !mergeMode && (
                     <button
-                      onClick={() => start(async () => { await deleteTable(tb.id); router.refresh(); })}
+                      onClick={() => start(async () => { await settleAction(deleteTable(tb.id)); router.refresh(); })}
                       aria-label={`${t("common.delete")} ${tb.name}`}
                       className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-xl text-slate-400 hover:bg-surface-2 hover:text-er"
                     >

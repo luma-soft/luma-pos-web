@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { matchesSearchTokens } from "@/lib/normalize";
 
 import { useMemo, useState } from "react";
@@ -49,12 +50,12 @@ export function PortalClient({ token, customerName, customerType, products }: Pr
     if (lines.length === 0 || busy) return;
     setBusy(true);
     setError("");
-    const res = await createPortalOrder({
+    const res = await settleAction(createPortalOrder({
       token,
       projectName: projectName || undefined,
       note: note || undefined,
       items: lines.map(([productId, quantity]) => ({ productId, quantity })),
-    });
+    }));
     setBusy(false);
     if (res.ok) {
       setDoneCode(res.data.code);

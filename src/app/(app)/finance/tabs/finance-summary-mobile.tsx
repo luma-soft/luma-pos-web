@@ -82,8 +82,8 @@ export function FinanceSummaryMobile() {
             <div className="grid grid-cols-2 gap-2">
               {tile(t("revenue"), compactMoney(data.summary.revenue), t("recognized"), TrendingUp, "text-ios-accent", "bg-ios-accent/[0.08]")}
               {tile(t("cost"), compactMoney(data.summary.cost), t("fromOrderLines"), Package, "text-ios-orange", "bg-ios-orange/[0.08]")}
-              {tile(t("receivables"), compactMoney(data.receivables.unpaid), t("ordersCount", { count: data.receivables.count }), CircleUserRound, "text-ios-accent", "bg-ios-accent/[0.08]")}
-              {tile(t("payables"), compactMoney(data.payables.unpaid), t("purchasesCount", { count: data.payables.count }), Landmark, "text-ios-red", "bg-ios-red/[0.08]")}
+              {tile(t("receivables"), compactMoney(data.receivables.unpaid), t("customersCount", { count: data.receivables.count }), CircleUserRound, "text-ios-accent", "bg-ios-accent/[0.08]")}
+              {tile(t("payables"), compactMoney(data.payables.unpaid), t("suppliersCount", { count: data.payables.count }), Landmark, "text-ios-red", "bg-ios-red/[0.08]")}
             </div>
           </section>
           <section>

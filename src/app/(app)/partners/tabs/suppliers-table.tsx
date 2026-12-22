@@ -1,5 +1,6 @@
 "use client";
 
+import { settleAction } from "@/lib/settle-action";
 import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load-more";
 import { usePhoneLayout } from "@/components/use-phone-layout";
@@ -280,7 +281,7 @@ export function SuppliersTable({
 
     setSaving(true);
     setSaveError("");
-    const result = await updateSupplier({
+    const result = await settleAction(updateSupplier({
       id: preview.data.supplier.id,
       name: draft.name.trim(),
       phone: draft.phone,
@@ -291,7 +292,7 @@ export function SuppliersTable({
       addressWardCode: draft.addressWardCode,
       taxCode: draft.taxCode,
       note: draft.note,
-    });
+    }));
     setSaving(false);
 
     if (!result.ok) {

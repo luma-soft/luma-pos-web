@@ -10,6 +10,7 @@ import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { mobileLedgerDateTime } from "@/components/partners/partner-mobile-ledger";
 import { LabeledRow, MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
+import { settleAction } from "@/lib/settle-action";
 import { approveInternalUse, deleteInternalUse } from "@/lib/actions/internal-use";
 import { internalUseReasonLabel } from "@/lib/inventory/internal-use-reason";
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
@@ -63,7 +64,7 @@ export function MobileInternalUseDetail({ row, capabilities, onBack }: { row: In
 
   async function complete() {
     if (!await dialog.confirm({ title: t("completeTitle", { code: row.code }), description: t("completeMessage"), confirmLabel: t("complete") })) return;
-    const result = await approveInternalUse(row.id);
+    const result = await settleAction(approveInternalUse(row.id));
     if (!result.ok) return void dialog.alert({ description: tRoot(result.error as never), variant: "destructive" });
     void catalog.refresh();
     router.refresh();
@@ -72,7 +73,7 @@ export function MobileInternalUseDetail({ row, capabilities, onBack }: { row: In
   async function remove() {
     const issued = row.status !== "draft" && row.status !== "pending";
     if (!await dialog.confirm({ title: t("deleteTitle", { code: row.code }), description: t(issued ? "deleteIssued" : "deleteUnissued"), confirmLabel: t("delete"), variant: "destructive" })) return;
-    const result = await deleteInternalUse(row.id);
+    const result = await settleAction(deleteInternalUse(row.id));
     if (!result.ok) return void dialog.alert({ description: tRoot(result.error as never), variant: "destructive" });
     void catalog.refresh();
     onBack();

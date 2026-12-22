@@ -1,6 +1,7 @@
 "use client";
 
 import { FitText } from "@/components/fit-text";
+import { settleAction } from "@/lib/settle-action";
 import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { ProductRecordLink } from "@/components/product-record-link";
 import { useRouter } from "next/navigation";
@@ -105,7 +106,7 @@ export function MobilePurchaseReturnDetail({
       variant: "destructive",
     });
     if (!ok) return;
-    const result = await deletePurchaseReturn(row.id);
+    const result = await settleAction(deletePurchaseReturn(row.id));
     if (!result.ok) {
       await dialog.alert({ description: tRoot(result.error as never), variant: "destructive" });
       return;

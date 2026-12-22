@@ -1,6 +1,7 @@
 "use client";
 
 import { MobileFormHeader, mobileFormSectionTitle } from "@/components/mobile-form-header";
+import { settleAction } from "@/lib/settle-action";
 import { cn } from "@/lib/utils";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -54,11 +55,11 @@ export function CustomerEdit({ customer, open: controlledOpen, onOpenChange, hid
 
   async function save() {
     setSaving(true); setError("");
-    const res = await updateCustomer({
+    const res = await settleAction(updateCustomer({
       id: customer.id, name: name.trim(), phone, zaloUserId, email, address,
       addressLine, addressProvinceCode, addressWardCode, type,
       taxCode, debtLimit: Number(debtLimit) || 0, note,
-    });
+    }));
     setSaving(false);
     if (res.ok) { setOpen(false); router.refresh(); }
     else setError(t(res.error));

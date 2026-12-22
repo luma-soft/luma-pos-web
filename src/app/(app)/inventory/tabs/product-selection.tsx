@@ -24,6 +24,7 @@ import {
   ShoppingCart,
   Trash2,
 } from "lucide-react";
+import { settleAction } from "@/lib/settle-action";
 import { Routes } from "@/lib/routes";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import {
@@ -174,8 +175,8 @@ export function ProductBulkActions() {
     if (!confirmed) return;
     startTransition(async () => {
       const result = isActive
-        ? await bulkResumeSellingProducts(targetIds)
-        : await bulkStopSellingProducts(targetIds);
+        ? await settleAction(bulkResumeSellingProducts(targetIds))
+        : await settleAction(bulkStopSellingProducts(targetIds));
       if (!result.ok) {
         await dialog.alert({
           description: t(result.error as never),
@@ -201,7 +202,7 @@ export function ProductBulkActions() {
     });
     if (!confirmed) return;
     startTransition(async () => {
-      const result = await bulkDeleteProducts(ids);
+      const result = await settleAction(bulkDeleteProducts(ids));
       if (!result.ok) {
         await dialog.alert({
           description: t(result.error as never),

@@ -13,6 +13,7 @@ import {
   type SupplierPayableOverview,
 } from "@/components/partners/supplier-payable-actions";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
+import { settleAction } from "@/lib/settle-action";
 import { deleteSupplier } from "@/lib/actions/partners";
 import { cn, formatCurrency } from "@/lib/utils";
 import { LumaWebPicker } from "@/app/(app)/sales/tabs/filter-drawer-shared";
@@ -164,7 +165,7 @@ export function MobileSupplierDetail({
     });
     if (!ok) return;
     setDeleting(true);
-    const result = await deleteSupplier(summary.id);
+    const result = await settleAction(deleteSupplier(summary.id));
     setDeleting(false);
     if (result.ok) {
       onBack();
