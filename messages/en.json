@@ -5162,6 +5162,7 @@
     "deliverTo": "Deliver to",
     "grandTotal": "GRAND TOTAL",
     "paid": "Paid",
+    "deductedCredit": "Returns/credit deducted",
     "remaining": "Remaining",
     "customerDebtBefore": "Previous customer debt",
     "customerDebtAfter": "Remaining customer debt",

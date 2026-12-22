@@ -30,7 +30,11 @@ export default async function PrintPurchasePage({ params, searchParams }: Props)
 
   const total = Number(po.total);
   const paid = Number(po.amountPaid);
-  const owed = Math.max(0, total - paid);
+  // Received purchases owe what the supplier debt screen shows (net of returns
+  // and supplier credit); drafts have no debt yet.
+  const received = Boolean(po.supplierId) && ["received", "returned"].includes(po.status);
+  const owed = received ? Number(po.payableRemaining) : Math.max(0, total - paid);
+  const deductedCredit = Math.max(0, total - paid - owed);
 
   return (
     <>
@@ -67,6 +71,7 @@ export default async function PrintPurchasePage({ params, searchParams }: Props)
           grandTotal={total}
           afterTotals={[
             ...(template.options.showDebt ? [{ label: t("purchases.amountPaid"), value: paid }] : []),
+            ...(template.options.showDebt && deductedCredit > 0 ? [{ label: t("print.deductedCredit"), value: deductedCredit }] : []),
             ...(template.options.showDebt && owed > 0 ? [{ label: t("purchases.cols.owed"), value: owed, bold: true }] : []),
           ]}
           inWordsLabel={t("print.inWords")}

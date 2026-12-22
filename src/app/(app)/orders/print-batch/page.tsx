@@ -54,7 +54,9 @@ export default async function PrintBatchPage({ searchParams }: Props) {
   const invoicePages = orders.map((order) => {
     const total = Number(order.total);
     const paid = Number(order.amountPaid);
-    const remaining = Number(order.outstanding);
+    // Same figure as the invoice detail and debt payment screens.
+    const remaining = Number(order.amountDue);
+    const deductedCredit = Math.max(0, total - paid - remaining);
     const paymentQr = buildPrintPaymentQr({
       enabled: template.options.showPaymentQr,
       alwaysShow: template.options.alwaysShowPaymentQr,
@@ -109,6 +111,7 @@ export default async function PrintBatchPage({ searchParams }: Props) {
           paymentQr={paymentQr}
           afterTotals={[
             ...(template.options.showDebt ? [{ label: t("print.paid"), value: paid }] : []),
+            ...(template.options.showDebt && deductedCredit > 0 ? [{ label: t("print.deductedCredit"), value: deductedCredit }] : []),
             ...(template.options.showDebt && remaining > 0 ? [{ label: t("print.remaining"), value: remaining, bold: true }] : []),
             ...(template.options.showCustomerDebtBalance && order.customerId ? [
               { label: t("print.customerDebtBefore"), value: Number(order.customerDebt ?? 0) - orderDebtEffect(order) },
