@@ -46,6 +46,19 @@ export function libraryImageDisplayUrl(item: MediaLibraryItem) {
   return item.url;
 }
 
+/**
+ * Addresses the PDF reader can fetch from this page. The store Mac's signed
+ * links carry the public address, but their token works on any address of the
+ * server, so they become same-origin; other storage goes through the API.
+ */
+export function libraryPdfUrls(item: Pick<MediaLibraryItem, "id" | "url">) {
+  const download = `/api/mobile/library?download=${encodeURIComponent(item.id)}`;
+  const signed = URL.canParse(item.url) ? new URL(item.url) : null;
+  return signed?.pathname === "/api/media/local/download"
+    ? [`${signed.pathname}${signed.search}`, download]
+    : [download];
+}
+
 export function formatLibraryBytes(bytes: number, locale: string) {
   const units = ["B", "KB", "MB", "GB", "TB"];
   const index =

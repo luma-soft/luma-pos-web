@@ -6,6 +6,7 @@ import { LoaderCircle, Minus, Plus } from "lucide-react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PDF_CHUNK_BYTES, openPdfSource } from "./pdf-source";
 import {
   PDF_MAX_ZOOM,
   PDF_MIN_ZOOM,
@@ -18,26 +19,54 @@ import {
 
 const PAGE_GAP = 12;
 const RENDER_DELAY_MS = 120;
+const PDF_AUTO_FETCH_BYTES = 40 * 1024 * 1024;
 
-async function openPdf(url: string) {
+async function openPdf(urls: readonly string[], { signal, onProgress, onFailure }: {
+  signal: AbortSignal;
+  onProgress: (loaded: number, total: number) => void;
+  /** A later piece of the file could not be loaded. */
+  onFailure: () => void;
+}) {
   // The legacy build also runs on the older Safari versions still on phones.
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const [pdfjs, source] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    openPdfSource(urls, { signal, onProgress }),
+  ]);
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
     import.meta.url,
   ).toString();
-  return pdfjs.getDocument({
-    url,
+  const assets = {
     cMapUrl: "/pdfjs/cmaps/",
     standardFontDataUrl: "/pdfjs/standard_fonts/",
     wasmUrl: "/pdfjs/wasm/",
     iccUrl: "/pdfjs/iccs/",
+  };
+  if (source.kind === "whole") return pdfjs.getDocument({ ...assets, data: source.data });
+  const range = new pdfjs.PDFDataRangeTransport(source.length, source.first);
+  range.requestDataRange = (begin, end) => {
+    source.read(begin, end).then(
+      (chunk) => {
+        if (!signal.aborted) range.onDataRange(begin, chunk);
+      },
+      () => {
+        if (!signal.aborted) onFailure();
+      },
+    );
+  };
+  return pdfjs.getDocument({
+    ...assets,
+    range,
+    rangeChunkSize: PDF_CHUNK_BYTES,
+    disableStream: true,
+    // Very long files stay out of the phone's memory; pages load when reached.
+    disableAutoFetch: source.length > PDF_AUTO_FETCH_BYTES,
   });
 }
 
 type LoadState =
   | { status: "loading"; percent: number | null }
-  | { status: "ready"; document: PDFDocumentProxy; sizes: PdfPageSize[] }
+  | { status: "ready"; document: PDFDocumentProxy; firstSize: PdfPageSize }
   | { status: "error"; reason: "load" | "password" };
 
 /** Where a point of the document must stay on screen while the zoom changes. */
@@ -48,19 +77,19 @@ type ZoomAnchor = { page: number; x: number; y: number; clientX: number; clientY
  * and phones (iOS Safari shows only the first page of an embedded PDF, Android
  * Chrome none). Zoom: buttons, Ctrl/⌘ + wheel, pinch and double tap.
  */
-export function PdfViewer({ url, title, sizeBytes = 0, className }: {
-  url: string;
+export function PdfViewer({ urls, title, sizeBytes = 0, className }: {
+  /** Equivalent addresses of the file, best first. Read once: remount (`key`) for another file. */
+  urls: readonly string[];
   title: string;
   /** Known file size, for the progress shown while the server sends none. */
   sizeBytes?: number;
   className?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
-  // A new file or a retry starts from a clean reader.
   return (
     <PdfReader
-      key={`${url}#${attempt}`}
-      url={url}
+      key={attempt}
+      urls={urls}
       title={title}
       sizeBytes={sizeBytes}
       className={className}
@@ -69,14 +98,16 @@ export function PdfViewer({ url, title, sizeBytes = 0, className }: {
   );
 }
 
-function PdfReader({ url, title, sizeBytes, className, onRetry }: {
-  url: string;
+function PdfReader({ urls: currentUrls, title, sizeBytes, className, onRetry }: {
+  urls: readonly string[];
   title: string;
   sizeBytes: number;
   className?: string;
   onRetry: () => void;
 }) {
   const t = useTranslations("pdfViewer");
+  // Signed links change whenever the item is resolved again; keep reading.
+  const [urls] = useState(currentUrls);
   const [state, setState] = useState<LoadState>({ status: "loading", percent: null });
   const [viewportWidth, setViewportWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -87,45 +118,34 @@ function PdfReader({ url, title, sizeBytes, className, onRetry }: {
   const anchorRef = useRef<ZoomAnchor | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     let task: PDFDocumentLoadingTask | null = null;
+    const fail = (reason: "load" | "password") => {
+      if (!signal.aborted) setState({ status: "error", reason });
+    };
     void (async () => {
       try {
-        task = await openPdf(url);
-        if (cancelled) return void task.destroy();
-        task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
-          const percent = pdfLoadPercent(loaded, total || sizeBytes);
-          if (!cancelled) setState((current) => current.status === "loading" ? { status: "loading", percent } : current);
-        };
+        task = await openPdf(urls, {
+          signal,
+          onProgress: (loaded, total) => {
+            if (!signal.aborted) setState({ status: "loading", percent: pdfLoadPercent(loaded, total || sizeBytes) });
+          },
+          onFailure: () => fail("load"),
+        });
+        if (signal.aborted) return void task.destroy();
         const pdf = await task.promise;
-        const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
-        if (cancelled) return;
-        // Show page 1 at once; the other pages borrow its size until measured.
-        const firstSize = { width: first.width, height: first.height };
-        const sizes = Array.from({ length: pdf.numPages }, () => firstSize);
-        setState({ status: "ready", document: pdf, sizes });
-        const measured = [...sizes];
-        for (let index = 1; index < pdf.numPages; index += 1) {
-          const { width, height } = (await pdf.getPage(index + 1)).getViewport({ scale: 1 });
-          if (cancelled) return;
-          measured[index] = { width, height };
-        }
-        if (measured.some((size) => size.width !== firstSize.width || size.height !== firstSize.height)) {
-          setState({ status: "ready", document: pdf, sizes: measured });
-        }
+        const { width, height } = (await pdf.getPage(1)).getViewport({ scale: 1 });
+        if (!signal.aborted) setState({ status: "ready", document: pdf, firstSize: { width, height } });
       } catch (error) {
-        if (cancelled) return;
-        const password = error instanceof Error && error.name === "PasswordException";
-        setState((current) => current.status === "ready"
-          ? current
-          : { status: "error", reason: password ? "password" : "load" });
+        fail(error instanceof Error && error.name === "PasswordException" ? "password" : "load");
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
       void task?.destroy();
     };
-  }, [url, sizeBytes]);
+  }, [urls, sizeBytes]);
 
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -249,10 +269,8 @@ function PdfReader({ url, title, sizeBytes, className, onRetry }: {
     };
   }, [anchorAt, ready, zoomTo]);
 
-  // 100% fits the widest page to the reader, so no page ever needs sideways scrolling.
-  const widest = ready ? Math.max(...state.sizes.map((size) => size.width)) : 0;
-  const fitScale = widest > 0 ? Math.max(0, viewportWidth - PAGE_GAP * 2) / widest : 0;
-  const scale = fitScale * zoom;
+  // Every page fits the reader's width at 100%, portrait and landscape alike.
+  const pageWidth = Math.max(0, viewportWidth - PAGE_GAP * 2) * zoom;
   const total = ready ? state.document.numPages : 0;
   const control = "grid size-9 place-items-center rounded-full outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-40";
 
@@ -268,20 +286,20 @@ function PdfReader({ url, title, sizeBytes, className, onRetry }: {
         onDoubleClick={(event) => zoomTo(zoomRef.current > 1.01 ? 1 : 2.5, anchorAt(event.clientX, event.clientY))}
         className="h-full touch-pan-x touch-pan-y overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
       >
-        {state.status === "ready" && scale > 0 && (
+        {state.status === "ready" && pageWidth > 0 && (
           <div
             ref={contentRef}
             className="flex w-fit min-w-full flex-col items-center"
             style={{ gap: PAGE_GAP, padding: PAGE_GAP, paddingBottom: 72 }}
           >
-            {state.sizes.map((size, index) => (
+            {Array.from({ length: total }, (_, index) => (
               <PdfPage
                 key={index}
                 document={state.document}
                 pageNumber={index + 1}
                 label={t("page", { page: index + 1, total })}
-                size={size}
-                scale={scale}
+                firstSize={state.firstSize}
+                width={pageWidth}
                 scrollRef={scrollRef}
               />
             ))}
@@ -326,17 +344,19 @@ function PdfReader({ url, title, sizeBytes, className, onRetry }: {
 }
 
 /** One page: drawn only near the visible area, so long catalogs stay light on phones. */
-function PdfPage({ document: pdf, pageNumber, label, size, scale, scrollRef }: {
+function PdfPage({ document: pdf, pageNumber, label, firstSize, width, scrollRef }: {
   document: PDFDocumentProxy;
   pageNumber: number;
   label: string;
-  size: PdfPageSize;
-  scale: number;
+  firstSize: PdfPageSize;
+  width: number;
   scrollRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [near, setNear] = useState(false);
+  // Page 1's shape stands in until this page has been read.
+  const [size, setSize] = useState(firstSize);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -356,8 +376,14 @@ function PdfPage({ document: pdf, pageNumber, label, size, scale, scrollRef }: {
     const draw = async () => {
       const page = await pdf.getPage(pageNumber);
       if (cancelled) return;
-      const css = page.getViewport({ scale });
-      const viewport = page.getViewport({ scale: scale * pdfCanvasScale(css.width, css.height, window.devicePixelRatio) });
+      const natural = page.getViewport({ scale: 1 });
+      setSize((current) => current.width === natural.width && current.height === natural.height
+        ? current
+        : { width: natural.width, height: natural.height });
+      const scale = width / natural.width;
+      const viewport = page.getViewport({
+        scale: scale * pdfCanvasScale(width, natural.height * scale, window.devicePixelRatio),
+      });
       const canvas = window.document.createElement("canvas");
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
@@ -380,7 +406,7 @@ function PdfPage({ document: pdf, pageNumber, label, size, scale, scrollRef }: {
       clearTimeout(timer);
       render?.cancel();
     };
-  }, [near, pageNumber, pdf, scale]);
+  }, [near, pageNumber, pdf, width]);
 
   // Give the memory back once the page is far away or the reader closes.
   useEffect(() => {
@@ -398,7 +424,7 @@ function PdfPage({ document: pdf, pageNumber, label, size, scale, scrollRef }: {
       aria-label={label}
       data-page={pageNumber}
       className="shrink-0 bg-white shadow-e1"
-      style={{ width: size.width * scale, height: size.height * scale }}
+      style={{ width, height: size.height * (width / size.width) }}
     />
   );
 }

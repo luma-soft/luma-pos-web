@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { libraryImageDisplayUrl } from "./library-utils";
+import { libraryImageDisplayUrl, libraryPdfUrls } from "./library-utils";
 
 const image = {
   id: "source:camera-one",
@@ -21,4 +21,11 @@ test("an existing browser-compatible thumbnail remains preferred", () => {
     ...image,
     thumbnailUrl: "https://media.example/thumbnail.webp",
   })).toBe("https://media.example/thumbnail.webp");
+});
+
+test("PDFs are read from this server, through the signed link when it is ours", () => {
+  const download = "/api/mobile/library?download=source%3Aone";
+  expect(libraryPdfUrls({ id: "source:one", url: "https://pos.example/api/media/local/download?token=a.b" }))
+    .toEqual(["/api/media/local/download?token=a.b", download]);
+  expect(libraryPdfUrls({ id: "source:one", url: "https://bucket.example/file.pdf?sig=1" })).toEqual([download]);
 });

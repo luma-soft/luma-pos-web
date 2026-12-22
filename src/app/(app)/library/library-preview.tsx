@@ -23,7 +23,7 @@ import type { MediaFileMetadata } from "@/lib/media/file-metadata-types";
 import type { MediaLibraryItem } from "@/lib/media/library-types";
 import { cn } from "@/lib/utils";
 import { LibraryDialog } from "./library-dialog";
-import { formatLibraryBytes, libraryCanDelete, libraryCanExtractMetadata, libraryImageDisplayUrl, libraryItemSizeKnown, libraryItemSourcePreset, libraryItemUploadedAt, libraryRequest } from "./library-utils";
+import { formatLibraryBytes, libraryCanDelete, libraryCanExtractMetadata, libraryImageDisplayUrl, libraryItemSizeKnown, libraryItemSourcePreset, libraryItemUploadedAt, libraryPdfUrls, libraryRequest } from "./library-utils";
 
 export function LibraryPreview({
   item,
@@ -84,10 +84,10 @@ export function LibraryPreview({
     setFailed(false);
     setAttempt((value) => value + 1);
   };
-  // The app's own address: the storage link may point at another host.
   const pdfViewer = pdf && resolved && !failed && (
     <PdfViewer
-      url={`/api/mobile/library?download=${encodeURIComponent(item.id)}`}
+      key={item.id}
+      urls={libraryPdfUrls(resolved)}
       title={resolved.title}
       sizeBytes={resolved.sizeBytes}
     />
