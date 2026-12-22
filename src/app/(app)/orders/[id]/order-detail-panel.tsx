@@ -67,6 +67,10 @@ export async function OrderDetailPanel({
   const effectiveTaxRate = taxableBase > 0
     ? Math.round((taxAmount / taxableBase) * 10_000) / 100
     : null;
+  // Cancelled return slips stay listed, but nothing was returned by them.
+  const completedReturns = order.returns.filter((row) => row.status !== "cancelled").length;
+  // Returns imported from KiotViet have no reason.
+  const returnReason = (reason: string | null) => reason ? t(`returns.reasons.${reason}` as never) : null;
   const isQuote = order.status === "quote";
   const isBooking = order.status === "confirmed";
   const cancelled = order.status === "cancelled" || order.status === "merged";
@@ -230,10 +234,10 @@ export async function OrderDetailPanel({
             )}
             <FitText className="ml-auto block min-w-0 shrink truncate text-right text-[20px] font-bold tabular-nums text-ios-accent" minScale={0.7}>{formatCurrency(total)}</FitText>
           </div>
-          {(mergedSource && order.replacedByOrderId) || order.returns.length > 0 ? (
+          {(mergedSource && order.replacedByOrderId) || completedReturns > 0 ? (
             <div className="mt-2 flex flex-wrap gap-3 text-[15px] font-semibold">
               {mergedSource && order.replacedByOrderId && <Link href={Routes.order(order.replacedByOrderId)} className="text-ios-accent">Xem đơn gộp</Link>}
-              {order.returns.length > 0 && <Link href="#order-returns-mobile" className="text-ios-orange">Đã trả hàng ({order.returns.length})</Link>}
+              {completedReturns > 0 && <Link href="#order-returns-mobile" className="text-ios-orange">Đã trả hàng ({completedReturns})</Link>}
             </div>
           ) : null}
         </section>
@@ -306,8 +310,12 @@ export async function OrderDetailPanel({
               {order.returns.map((row) => (
                 <div key={row.id} className="flex items-start justify-between gap-3 py-3 text-[15px]">
                   <div className="min-w-0">
-                    <Link href={`/sales?tab=returns&expandedReturn=${encodeURIComponent(row.id)}`} className="font-semibold text-ios-accent">{row.code}</Link>
-                    <div className="mt-0.5 text-[13px] text-ios-label-secondary">{mobileDocumentTimestamp(row.createdAt, locale)} · {t(`returns.reasons.${row.reason}` as never)}</div>
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <Link href={`/sales?tab=returns&expandedReturn=${encodeURIComponent(row.id)}`} className="font-semibold text-ios-accent">{row.code}</Link>
+                      {row.status === "cancelled" && <span className="rounded-full bg-ios-red/12 px-2 py-0.5 text-[11px] font-semibold text-ios-red">{t("returns.status.cancelled")}</span>}
+                    </div>
+                    <div className="mt-0.5 text-[13px] text-ios-label-secondary">{mobileDocumentTimestamp(row.createdAt, locale)}</div>
+                    <div className="mt-0.5 text-[13px] text-ios-label-secondary">{[t(`returns.refundMethods.${row.refundMethod}` as never), returnReason(row.reason)].filter(Boolean).join(" · ")}</div>
                   </div>
                   <FitText className={cn("block max-w-[50%] shrink-0 truncate font-semibold tabular-nums", row.status === "cancelled" ? "text-ios-label-tertiary line-through" : "text-ios-red")} minScale={0.75}>- {formatCurrency(Number(row.totalRefund))}</FitText>
                 </div>
@@ -362,9 +370,9 @@ export async function OrderDetailPanel({
                 Xem đơn gộp
               </Link>
             )}
-            {order.returns.length > 0 && (
+            {completedReturns > 0 && (
               <Link href="#order-returns" className="inline-flex rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn hover:underline">
-                Đã trả hàng ({order.returns.length})
+                Đã trả hàng ({completedReturns})
               </Link>
             )}
             {showOpenAction && (
@@ -527,7 +535,7 @@ export async function OrderDetailPanel({
                       <div className={cn("shrink-0 font-semibold tabular-nums", row.status === "cancelled" ? "text-slate-400 line-through" : "text-er")}>- {formatCurrency(Number(row.totalRefund))}</div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
-                      <span className="break-words">{t(`returns.reasons.${row.reason}` as never)}</span>
+                      <span className="break-words">{returnReason(row.reason)}</span>
                       <span className="break-words text-right">{t(`returns.refundMethods.${row.refundMethod}` as never)}</span>
                     </div>
                     <PrintTemplateMenu
@@ -549,7 +557,7 @@ export async function OrderDetailPanel({
                           {row.status === "cancelled" && <span className="ml-2 rounded-full bg-er-soft px-2 py-0.5 text-[11px] font-semibold text-er">{t("returns.status.cancelled")}</span>}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-slate-500">{formatDate(row.createdAt)}</td>
-                        <td className="px-3 py-3 text-slate-500">{t(`returns.reasons.${row.reason}` as never)}</td>
+                        <td className="px-3 py-3 text-slate-500">{returnReason(row.reason)}</td>
                         <td className="px-3 py-3">{t(`returns.refundMethods.${row.refundMethod}` as never)}</td>
                         <td className={cn("px-3 py-3 text-right tabular-nums font-semibold", row.status === "cancelled" ? "text-slate-400 line-through" : "text-er")}>- {formatCurrency(Number(row.totalRefund))}</td>
                         <td className="px-3 py-3 text-right">

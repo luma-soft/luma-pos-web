@@ -140,3 +140,22 @@ describe("order detail amount due", () => {
     expect(html).toContain(money(2640132));
   });
 });
+
+describe("order detail returns", () => {
+  const row = { id: "return-1", code: "TH-1", status: "completed", reason: null, refundMethod: "debt_deduct", totalRefund: "304000", createdAt: new Date("2026-11-02T00:00:00Z") };
+  const phonePart = (html) => html.slice(html.indexOf('id="order-returns-mobile"'), html.indexOf("max-lg:hidden", html.indexOf('id="order-returns-mobile"')));
+
+  test("a return without a reason shows how it was refunded and no message key", async () => {
+    const html = await renderPanel({ returns: [row] });
+    expect(html).not.toContain("returns.reasons");
+    expect(html).toContain("Đã trả hàng (1)");
+    expect(phonePart(html)).toContain(messages.returns.refundMethods.debt_deduct);
+  });
+
+  test("a cancelled return is marked on phones and does not count as returned", async () => {
+    const html = await renderPanel({ returns: [{ ...row, status: "cancelled", reason: "other" }] });
+    expect(html).not.toContain("Đã trả hàng (");
+    expect(phonePart(html)).toContain(messages.returns.status.cancelled);
+    expect(phonePart(html)).toContain(messages.returns.reasons.other);
+  });
+});
