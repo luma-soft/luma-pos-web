@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
 import { collectCustomerReceivable, createCustomerReceivableEntry } from "@/lib/actions/receivables";
 import { MoneyInput } from "@/components/ui/money-input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 import { LumaActionMenu } from "@/components/ui/action-menu";
 import {
   DebtBalanceSummary,
@@ -41,6 +43,8 @@ type Overview = CustomerReceivableOverview;
 type Mode = "collect" | "adjust" | "discount" | "qr";
 export type CustomerReceivableMode = Mode;
 export type CustomerReceivableActionsHandle = { open: (mode: Mode) => void };
+
+const UNALLOCATED_NOTE = "Khoản thu chỉ trừ vào tổng công nợ, không ghi thanh toán cho hóa đơn nào.";
 
 const requestId = (prefix: string) => `${prefix}:${crypto.randomUUID()}`;
 function localDateTimeValue(date: Date) {
@@ -177,20 +181,28 @@ export function CustomerCollectDialog({ customerId, overview, error, onError, on
   const [occurredAt, setOccurredAt] = useState(() => localDateTimeValue(new Date()));
   const [bankAccountId, setBankAccountId] = useState(() => overview?.bankAccounts.find((account) => account.isDefault)?.id ?? overview?.bankAccounts[0]?.id ?? "");
   const [allocations, setAllocations] = useState<Array<{ orderId: string; amount: number }>>(() => (overview?.invoices ?? []).map((invoice) => ({ orderId: invoice.id, amount: 0 })));
+  const [allocateToInvoices, setAllocateToInvoices] = useState(true);
   const [pending, startTransition] = useTransition();
   const [clientRequestId] = useState(() => requestId("web-receivable"));
   const allocationTotal = useMemo(() => allocations.reduce((sum, row) => sum + row.amount, 0), [allocations]);
   const overAllocated = allocationTotal > amount + 0.01;
   const valid = Boolean(overview && amount > 0 && occurredAt && allocationTotal <= amount + 0.01 && (method !== "bank_transfer" || bankAccountId));
-  function setPaymentAmount(value: number) {
-    setAmount(value);
+  function allocate(value: number) {
     const automatic = autoAllocatePayment(value, overview?.invoices ?? []);
     setAllocations(automatic.map((row) => ({ orderId: row.id, amount: row.amount })));
+  }
+  function setPaymentAmount(value: number) {
+    setAmount(value);
+    allocate(allocateToInvoices ? value : 0);
+  }
+  function toggleAllocation(next: boolean) {
+    setAllocateToInvoices(next);
+    allocate(next ? amount : 0);
   }
   function submit() {
     if (!valid || pending) return;
     startTransition(async () => {
-      const result = await (submitCollect ?? collectCustomerReceivable)({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), clientRequestId });
+      const result = await (submitCollect ?? collectCustomerReceivable)({ customerId, amount, method, bankAccountId: method === "bank_transfer" ? bankAccountId : null, occurredAt: new Date(occurredAt).toISOString(), allocations: allocations.filter((row) => row.amount > 0), allocateToInvoices, clientRequestId });
       if (!result.ok) return onError(t.has(result.error) ? t(result.error as never) : "Không thể ghi nhận phiếu thu.");
       onClose();
       // The backend action does not revalidate; reload the ledger and balance.
@@ -213,18 +225,27 @@ export function CustomerCollectDialog({ customerId, overview, error, onError, on
         </DebtSheetSection>
         <DebtSheetSection title="Phân bổ hóa đơn">
           {overview.invoices.length === 0 && <DebtSheetNote>Không có hóa đơn còn nợ; khoản thu sẽ được ghi nhận là tiền khách trả trước.</DebtSheetNote>}
-          {overview.invoices.map((invoice, index) => (
+          {overview.invoices.length > 0 && (
+            <div className="flex min-h-11 items-center justify-between gap-3 text-[17px]">
+              <span>Phân bổ vào hóa đơn</span>
+              <Toggle checked={allocateToInvoices} onChange={toggleAllocation} disabled={pending} aria-label="Phân bổ vào hóa đơn" />
+            </div>
+          )}
+          {overview.invoices.length > 0 && !allocateToInvoices && <DebtSheetNote>{UNALLOCATED_NOTE}</DebtSheetNote>}
+          {allocateToInvoices && overview.invoices.map((invoice, index) => (
             <DebtSheetAllocationRow key={invoice.id} code={invoice.code} remaining={invoice.remaining} value={allocations[index]?.amount ?? 0} disabled={pending} onChange={(value) => setAllocations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, amount: value } : row))} />
           ))}
-          <DebtSheetRow label="Tổng đã phân bổ" value={allocationTotal} />
-          <DebtSheetRow label="Khách trả trước" value={prepayment} />
+          {allocateToInvoices && <>
+            <DebtSheetRow label="Tổng đã phân bổ" value={allocationTotal} />
+            <DebtSheetRow label="Khách trả trước" value={prepayment} />
+          </>}
           {allocationTotal > amount + 0.01 && <DebtSheetNote tone="error">Số tiền phân bổ phải nằm trong dư nợ từng hóa đơn và không vượt số tiền thu.</DebtSheetNote>}
         </DebtSheetSection>
       </>}
     </DebtSheet>;
   }
   return <PartnerDebtDialog title="Thanh toán công nợ" onClose={onClose} footer={overview ? <>
-    <p className={cn("text-xs", overAllocated ? "text-er" : "text-slate-500")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Khách trả trước: ${formatCurrency(amount - allocationTotal)}` : ""}{overAllocated ? " — không được vượt số tiền thanh toán." : ""}</p>
+    {allocateToInvoices && <p className={cn("text-xs", overAllocated ? "text-er" : "text-slate-500")}>Tổng phân bổ: {formatCurrency(allocationTotal)}{amount > allocationTotal ? ` · Khách trả trước: ${formatCurrency(amount - allocationTotal)}` : ""}{overAllocated ? " — không được vượt số tiền thanh toán." : ""}</p>}
     {error && <p className="text-sm text-er">{error}</p>}
     <DebtDialogFooter onCancel={onClose} onConfirm={submit} confirmLabel={pending ? "Đang ghi nhận..." : "Xác nhận thanh toán"} disabled={!valid || pending} />
   </> : undefined}>
@@ -234,7 +255,26 @@ export function CustomerCollectDialog({ customerId, overview, error, onError, on
       <label className="block text-sm font-medium">Số tiền thanh toán<MoneyInput value={amount} min={0} onChange={(value) => setPaymentAmount(value ?? 0)} className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-right" /><span className="mt-1 block text-xs text-slate-500">Có thể thanh toán vượt dư nợ để ghi nhận khách trả trước.</span></label>
       <div><div className="mb-1.5 text-sm font-medium">Phương thức thanh toán</div><div className="grid grid-cols-2">{(["cash", "bank_transfer"] as const).map((value) => <button key={value} type="button" onClick={() => setMethod(value)} className={cn("min-h-11 border px-3 py-2 text-sm first:rounded-l-lg last:rounded-r-lg", method === value ? "border-primary-600 bg-primary-600 text-white" : "border-border", "min-w-11 lg:min-w-0")}>{value === "cash" ? "Tiền mặt" : "Chuyển khoản"}</button>)}</div></div>
       {method === "bank_transfer" && <div className="space-y-1.5"><label htmlFor="customer-payment-bank-account" className="block text-sm font-medium">Số tài khoản</label>{overview.bankAccounts.length > 0 ? <Select id="customer-payment-bank-account" aria-label="Số tài khoản" value={bankAccountId} onValueChange={setBankAccountId} options={overview.bankAccounts.map((account) => ({ value: account.id, label: `${account.bankCode} · ${account.accountNumber}`, description: account.accountName }))} rootClassName="w-full" /> : <p className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-slate-500">Chưa có tài khoản đang hoạt động. Hãy thêm tài khoản trong Cài đặt trước khi ghi nhận chuyển khoản.</p>}</div>}
-      <div className="flex min-h-0 flex-col !shrink"><div className="mb-1.5 shrink-0 text-sm font-medium">Phân bổ hóa đơn</div>{overview.invoices.length > 0 && <p aria-hidden={amount > 0} className={cn("mb-1.5 shrink-0 text-xs text-slate-500", amount > 0 && "invisible")}>Nhập tổng tiền thanh toán trước để bật phân bổ hóa đơn.</p>}<div className="min-h-28 space-y-2 overflow-auto rounded-lg border border-border p-2">{overview.invoices.length === 0 ? <p className="p-2 text-sm text-slate-500">Không có hóa đơn còn nợ; khoản thu sẽ được ghi nhận chưa phân bổ.</p> : overview.invoices.map((invoice, index) => <div key={invoice.id} className="flex items-center justify-between gap-3 text-sm"><span>{invoice.code}<span className="ml-2 text-slate-400">còn {formatCurrency(invoice.remaining)}</span></span><MoneyInput value={allocations[index]?.amount ?? 0} min={0} max={invoice.remaining} disabled={amount <= 0 || pending} onChange={(value) => setAllocations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, amount: value ?? 0 } : row))} className="w-32 rounded border border-border px-2 py-1 text-right disabled:cursor-not-allowed disabled:opacity-50" /></div>)}</div></div>
+      <div className="flex min-h-0 flex-col !shrink">
+        {overview.invoices.length === 0 ? <>
+          <div className="mb-1.5 shrink-0 text-sm font-medium">Phân bổ hóa đơn</div>
+          <p className="rounded-lg border border-border p-4 text-sm text-slate-500">Không có hóa đơn còn nợ; khoản thu sẽ được ghi nhận chưa phân bổ.</p>
+        </> : <>
+          <label className="mb-1.5 flex w-fit shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
+            <Checkbox checked={allocateToInvoices} disabled={pending} onChange={(event) => toggleAllocation(event.target.checked)} />
+            Phân bổ vào hóa đơn
+          </label>
+          {!allocateToInvoices ? <p className="text-xs text-slate-500">{UNALLOCATED_NOTE}</p> : <>
+            <p aria-hidden={amount > 0} className={cn("mb-1.5 shrink-0 text-xs text-slate-500", amount > 0 && "invisible")}>Nhập tổng tiền thanh toán trước để bật phân bổ hóa đơn.</p>
+            <div className="min-h-28 space-y-2 overflow-auto rounded-lg border border-border p-2">
+              {overview.invoices.map((invoice, index) => <div key={invoice.id} className="flex items-center justify-between gap-3 text-sm">
+                <span>{invoice.code}<span className="ml-2 text-slate-400">còn {formatCurrency(invoice.remaining)}</span></span>
+                <MoneyInput value={allocations[index]?.amount ?? 0} min={0} max={invoice.remaining} disabled={amount <= 0 || pending} onChange={(value) => setAllocations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, amount: value ?? 0 } : row))} className="w-32 rounded border border-border px-2 py-1 text-right disabled:cursor-not-allowed disabled:opacity-50" />
+              </div>)}
+            </div>
+          </>}
+        </>}
+      </div>
     </div>}
   </PartnerDebtDialog>;
 }
