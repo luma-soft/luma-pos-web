@@ -6,6 +6,7 @@ import { IntlClientProvider } from "@/i18n/intl-client-provider";
 import { getTheme, getMode } from "@/lib/theme/cookie";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
+import { PageScrollbarWidth } from "@/components/page-scrollbar-width";
 import { ConfirmDialogProvider } from "@/components/confirm-dialog-provider";
 import { DismissKeyboardOnOutsidePress } from "@/components/dismiss-keyboard-on-outside-press";
 import { DATA_TABLE_FILL_INIT } from "@/lib/data-table-fill";
@@ -56,6 +57,7 @@ export default async function RootLayout({
         <Script id="data-table-fill-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: DATA_TABLE_FILL_INIT }} />
         <ServiceWorkerRegister />
         <SafariChromeColorSync />
+        <PageScrollbarWidth />
         <IntlClientProvider locale={locale} timeZone={timeZone} messages={clientMessages(messages)}>
           <DismissKeyboardOnOutsidePress />
           <ConfirmDialogProvider>{children}</ConfirmDialogProvider>

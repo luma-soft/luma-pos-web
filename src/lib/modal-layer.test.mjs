@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 const listeners = new Set();
-const body = { style: { overflow: "" } };
+const bodyAttributes = new Set();
+const body = {
+  style: { overflow: "" },
+  toggleAttribute: (name, on) => { if (on) bodyAttributes.add(name); else bodyAttributes.delete(name); },
+};
 
 beforeEach(() => {
   listeners.clear();
   body.style.overflow = "";
+  bodyAttributes.clear();
   Object.assign(globalThis, {
     document: { body, querySelectorAll: () => [] },
     window: {
@@ -146,11 +151,14 @@ describe("scroll lock", () => {
     const a = pushModalLayer({ lockScroll: true });
     const b = pushModalLayer({ lockScroll: true });
     expect(body.style.overflow).toBe("hidden");
+    expect(bodyAttributes.has("data-scroll-locked")).toBe(true);
 
     a.release();
     expect(body.style.overflow).toBe("hidden");
+    expect(bodyAttributes.has("data-scroll-locked")).toBe(true);
     b.release();
     expect(body.style.overflow).toBe("auto");
+    expect(bodyAttributes.has("data-scroll-locked")).toBe(false);
     expect(getScrollLockCount()).toBe(0);
     expect(getModalLayerCount()).toBe(0);
   });

@@ -59,6 +59,8 @@ export function lockBodyScroll(): () => void {
   if (scrollLocks === 0) {
     savedBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // globals.css pads the body by the scrollbar's width while this is set.
+    document.body.toggleAttribute("data-scroll-locked", true);
   }
   scrollLocks += 1;
   let released = false;
@@ -66,7 +68,9 @@ export function lockBodyScroll(): () => void {
     if (released) return;
     released = true;
     scrollLocks = Math.max(0, scrollLocks - 1);
-    if (scrollLocks === 0) document.body.style.overflow = savedBodyOverflow;
+    if (scrollLocks > 0) return;
+    document.body.style.overflow = savedBodyOverflow;
+    document.body.toggleAttribute("data-scroll-locked", false);
   };
 }
 

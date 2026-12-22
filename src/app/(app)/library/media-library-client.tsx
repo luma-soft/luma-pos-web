@@ -540,7 +540,7 @@ export function MediaLibraryClient({
         </div>
       </div>
       {selectedIds.size > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 px-3">
+        <div className="fixed left-0 right-(--scroll-lock-gutter) bottom-4 z-40 px-3">
           <div className="mx-auto flex max-w-2xl items-center gap-1 rounded-2xl border border-border bg-surface/95 p-2 shadow-e2 backdrop-blur">
             <Button
               variant="ghost"

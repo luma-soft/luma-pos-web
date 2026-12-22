@@ -279,9 +279,21 @@ html {
 /* Scroll lock that holds from the server-rendered HTML: a modal opened from the
    URL (e.g. the purchase detail after saving) must not paint with the page
    scrollbar and then widen when the JS lock runs after hydration. The JS lock
-   in lib/modal-layer stays for counting nested layers. */
-body:has([data-scroll-lock]) {
+   in lib/modal-layer stays for counting nested layers.
+   Hiding the scrollbar widens the page, so the body is padded by the width it
+   took (measured by PageScrollbarWidth) and the content behind stays put. Page
+   elements fixed to the right edge add --scroll-lock-gutter to their offset. */
+body {
+  --scroll-lock-gutter: 0px;
+}
+body:has([data-scroll-lock]),
+body[data-scroll-locked] {
+  --scroll-lock-gutter: var(--page-scrollbar-width, 0px);
   overflow: hidden;
+  padding-right: var(--scroll-lock-gutter);
+}
+@media print {
+  html { --page-scrollbar-width: 0px !important; }
 }
 
 /* Keyboard focus stays visible for non-form controls. Form controls communicate

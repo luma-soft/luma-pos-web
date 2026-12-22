@@ -119,7 +119,7 @@ export function AiAssistantLauncher({ surface = "web" }: { surface?: AssistantSu
             isPos
               ? "bottom-2 pb-[env(safe-area-inset-bottom)]"
               : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]",
-            "lg:inset-auto lg:top-4 lg:right-4 lg:bottom-4 lg:w-[min(640px,calc(100vw-2rem))] lg:rounded-card",
+            "lg:inset-auto lg:top-4 lg:right-[calc(1rem+var(--scroll-lock-gutter))] lg:bottom-4 lg:w-[min(640px,calc(100vw-2rem))] lg:rounded-card",
             "lg:h-auto lg:pb-0 lg:[&_button]:min-h-0 lg:[&_button]:min-w-0",
             isPos && "lg:top-16 lg:bottom-4"
           )}
@@ -163,7 +163,7 @@ export function AiAssistantLauncher({ surface = "web" }: { surface?: AssistantSu
         "hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         !fabPosition && (isPos
           ? "left-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] lg:left-auto lg:right-5 lg:bottom-5"
-          : "right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-5")
+          : "right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:right-[calc(1.25rem+var(--scroll-lock-gutter))] lg:bottom-5")
       )}
       aria-label={t("ai.launcherTitle")}
       title={t("ai.launcherTitle")}
