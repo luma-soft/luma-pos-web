@@ -12,6 +12,19 @@ export function isPdfFile(file: { mimeType: string; fileName: string }) {
   return ["", "application/octet-stream"].includes(mimeType) && /\.pdf$/i.test(file.fileName.trim());
 }
 
+/**
+ * Addresses the PDF reader can fetch from this page, best first. The store
+ * Mac's signed links carry the public address, but their token works on any
+ * address of the server, so they become same-origin; other storage goes
+ * through `relayUrl`, the API address that sends the file itself.
+ */
+export function pdfSourceUrls(signedUrl: string | null | undefined, relayUrl: string) {
+  const signed = signedUrl && URL.canParse(signedUrl) ? new URL(signedUrl) : null;
+  return signed?.pathname === "/api/media/local/download"
+    ? [`${signed.pathname}${signed.search}`, relayUrl]
+    : [relayUrl];
+}
+
 export function clampPdfZoom(zoom: number) {
   if (!Number.isFinite(zoom)) return 1;
   return Math.min(PDF_MAX_ZOOM, Math.max(PDF_MIN_ZOOM, zoom));

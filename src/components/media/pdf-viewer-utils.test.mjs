@@ -7,6 +7,7 @@ import {
   isPdfFile,
   pdfCanvasScale,
   pdfLoadPercent,
+  pdfSourceUrls,
   steppedPdfZoom,
 } from "./pdf-viewer-utils";
 
@@ -42,4 +43,12 @@ test("load progress is hidden while the size is unknown", () => {
 
 test("public/pdfjs matches the installed pdfjs-dist (run `bun run pdfjs:assets`)", () => {
   expect(outdatedPdfjsAssets()).toEqual([]);
+});
+
+test("the reader loads the store's own signed link first and any other storage through the API", () => {
+  const relay = "/api/file?content=1";
+  expect(pdfSourceUrls("https://pos.example/api/media/local/download?token=a.b", relay))
+    .toEqual(["/api/media/local/download?token=a.b", relay]);
+  expect(pdfSourceUrls("https://bucket.example/file.pdf?sig=1", relay)).toEqual([relay]);
+  expect(pdfSourceUrls(undefined, relay)).toEqual([relay]);
 });

@@ -37,11 +37,13 @@ import { RowPreviewModal } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
+import { isPdfFile } from "@/components/media/pdf-viewer-utils";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { MediaFileMetadata } from "@/lib/media/file-metadata-types";
 import { ProjectImageViewport } from "./project-image-viewport";
 import { ProjectFileInfo } from "./project-file-info";
+import { ProjectPdfPreview } from "./project-pdf-preview";
 import { useAppDataRevision } from "@/components/app-data-sync-provider";
 
 export type ProjectMediaKind = "photos" | "documents";
@@ -316,6 +318,12 @@ export function moveProjectMediaPickerTabFocus(
 
 export function projectMediaDownloadUrl(projectId: string, attachmentId: string) {
   const params = new URLSearchParams({ attachmentId, download: "1" });
+  return `/api/mobile/services/projects/${encodeURIComponent(projectId)}/attachments?${params.toString()}`;
+}
+
+/** Same-origin address that sends the file itself, for the PDF reader. */
+export function projectMediaContentUrl(projectId: string, attachmentId: string) {
+  const params = new URLSearchParams({ attachmentId, content: "1" });
   return `/api/mobile/services/projects/${encodeURIComponent(projectId)}/attachments?${params.toString()}`;
 }
 
@@ -938,6 +946,7 @@ function ProjectMediaPanelBody({
   const [selectedPhase, setSelectedPhase] = useState<string>("all");
   const [selectedKind, setSelectedKind] = useState<ProjectMediaKind>("photos");
   const [imagePreview, setImagePreview] = useState<ProjectMediaItem | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<ProjectMediaItem | null>(null);
   const [imagePreviewRevision, setImagePreviewRevision] = useState(0);
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const [uploaderOpen, setUploaderOpen] = useState(false);
@@ -953,7 +962,7 @@ function ProjectMediaPanelBody({
   const inputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const uploaderFocusRootRef = useRef<HTMLDivElement>(null);
-  const imageFocusRootRef = useRef<HTMLDivElement>(null);
+  const previewFocusRootRef = useRef<HTMLDivElement>(null);
   const [localRequestCoordinator] = useState<ProjectMediaRequestCoordinator>(() => ({
       mutationRevision: { current: 0 },
       requestSequence: { current: 0 },
@@ -1047,12 +1056,12 @@ function ProjectMediaPanelBody({
   }, [openUploadSignal?.sequence]);
 
   useEffect(() => {
-    if (!uploaderOpen && !imagePreview) return;
+    if (!uploaderOpen && !imagePreview && !pdfPreview) return;
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
     const restoreParentDialog = suspendParentProjectMediaDialog(panelRef.current);
-    const focusRoot = imagePreview ? imageFocusRootRef.current : uploaderFocusRootRef.current;
+    const focusRoot = imagePreview || pdfPreview ? previewFocusRootRef.current : uploaderFocusRootRef.current;
     const childDialog = focusRoot?.closest('[role="dialog"][aria-modal="true"]');
 
     function focusableElements() {
@@ -1083,7 +1092,7 @@ function ProjectMediaPanelBody({
       restoreParentDialog();
       if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
-  }, [uploaderOpen, imagePreview]);
+  }, [uploaderOpen, imagePreview, pdfPreview]);
 
   const filterOptions = useMemo(() => {
     const allowed = phaseFilter
@@ -1224,7 +1233,8 @@ function ProjectMediaPanelBody({
   async function openFresh(item: ProjectMediaItem) {
     setBusyIds((current) => new Set(current).add(item.id));
     const image = item.mimeType.toLowerCase().startsWith("image/");
-    const preview = image ? null : window.open("about:blank", "_blank");
+    const pdf = !image && isPdfFile(item);
+    const preview = image || pdf ? null : window.open("about:blank", "_blank");
     if (preview) preview.opener = null;
     try {
       const refreshed = await refreshItems(true);
@@ -1233,7 +1243,8 @@ function ProjectMediaPanelBody({
       if (image) {
         setImagePreview(resolved);
         setImagePreviewRevision((revision) => revision + 1);
-      } else navigateProjectMediaPreview(preview, resolved.signedUrl);
+      } else if (pdf) setPdfPreview(resolved);
+      else navigateProjectMediaPreview(preview, resolved.signedUrl);
     } catch {
       preview?.close();
       setListError(t("openError"));
@@ -1360,7 +1371,7 @@ function ProjectMediaPanelBody({
             <p className="min-w-0 truncate text-xs text-slate-500" title={imagePreview.caption ?? undefined}>{imagePreview.caption || t(`phases.${imagePreview.phase}`)} · {formatProjectMediaBytes(imagePreview.sizeBytes)}</p>
             <Button type="button" variant="ghost" size="sm" aria-label={t("downloadFile", { fileName: imagePreview.fileName })} onClick={() => downloadFresh(imagePreview)}><Download className="h-4 w-4" /></Button>
           </div>}>
-          <div ref={imageFocusRootRef} className="flex h-full min-h-0 flex-col lg:flex-row">
+          <div ref={previewFocusRootRef} className="flex h-full min-h-0 flex-col lg:flex-row">
             <div className="min-h-0 min-w-0 flex-1">
               <ProjectImageViewport key={imagePreviewRevision} url={projectMediaImageUrl(imagePreview, "full") ?? imagePreview.signedUrl} fileName={imagePreview.fileName} onRetry={() => void openFresh(imagePreview)} />
             </div>
@@ -1369,6 +1380,18 @@ function ProjectMediaPanelBody({
             </aside>
           </div>
         </RowPreviewModal>, document.body)}
+
+      {pdfPreview && typeof document !== "undefined" && createPortal(
+        <ProjectPdfPreview
+          item={pdfPreview}
+          contentUrl={projectMediaContentUrl(projectId, pdfPreview.id)}
+          downloadUrl={projectMediaDownloadUrl(projectId, pdfPreview.id)}
+          subtitle={`${t(`phases.${pdfPreview.phase}`)} · ${formatProjectMediaBytes(pdfPreview.sizeBytes)}`}
+          canManage={canManage}
+          focusRootRef={previewFocusRootRef}
+          onDownload={() => downloadFresh(pdfPreview)}
+          onClose={() => setPdfPreview(null)}
+        />, document.body)}
 
       {uploaderOpen && typeof document !== "undefined" && createPortal(<RowPreviewModal
         open={uploaderOpen}
