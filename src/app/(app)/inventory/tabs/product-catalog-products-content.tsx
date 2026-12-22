@@ -13,7 +13,7 @@ import { parsePageSize } from "@/lib/pagination";
 import { parsePriceComparisonParams } from "@/lib/pricing/price-comparison";
 import { parseProductListSort } from "@/lib/inventory/product-list-policy";
 import { Routes } from "@/lib/routes";
-import { exploreProductCatalog, productCatalogMatches, visibleProductSelections } from "@/lib/product-catalog-explorer";
+import { exploreProductCatalog, productCatalogMatches, productListView, visibleProductSelections } from "@/lib/product-catalog-explorer";
 import { ProductCatalogSwitcher } from "./product-catalog-switcher";
 import { InventoryFilterDrawer } from "./inventory-filter-drawer";
 import { InstantProductSearch } from "./instant-product-search";
@@ -56,7 +56,7 @@ export function ProductCatalogProductsContent({ showPriceComparison, cameraMater
 
   const filterValues = useMemo(() => Object.fromEntries(new URLSearchParams(filterKey).entries()), [filterKey]);
   const status = readStatus(params.get("status"));
-  const view = params.get("view") === "flat" ? "flat" : "grouped";
+  const view = productListView(params.get("view") === "flat" ? "flat" : "grouped", query);
   const priceComparison = useMemo(
     () => showPriceComparison ? parsePriceComparisonParams(new URLSearchParams(filterKey)) : {},
     [filterKey, showPriceComparison],
@@ -79,7 +79,7 @@ export function ProductCatalogProductsContent({ showPriceComparison, cameraMater
       ? params.get("stock") as "instock" | "low" | "out"
       : undefined,
     status,
-    view: view === "flat" ? "flat" as const : "grouped" as const,
+    view,
     sort: parseProductListSort(params.get("sort"), catalog.defaultSort),
     page: effectivePage,
     pageSize: effectivePageSize,
@@ -182,7 +182,6 @@ export function ProductCatalogProductsContent({ showPriceComparison, cameraMater
       <ProductsTable
         rows={result.rows}
         grouped={view === "grouped" && !cameraMaterials}
-        queryOverride={query}
         resetScrollKey={[query, params.get("category"), params.get("brandId"), params.get("supplierId"), params.get("productKind"), params.get("stock"), params.get("sort"), status, view, page, pageSize].join("\u0000")}
         selectionEnabled={!cameraMaterials}
         empty={(

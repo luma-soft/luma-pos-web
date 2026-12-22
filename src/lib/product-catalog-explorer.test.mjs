@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { exploreProductCatalog, getInventorySearchableProducts, visibleProductSelections } from "./product-catalog-explorer";
+import {
+  exploreProductCatalog, getInventorySearchableProducts, productCatalogMatches, productListView, visibleProductSelections,
+} from "./product-catalog-explorer";
 
 function product(overrides = {}) {
   return {
@@ -55,7 +57,7 @@ function product(overrides = {}) {
   };
 }
 
-test("groups legacy related products locally and filters on matching members", () => {
+test("groups legacy related products locally and separates them while searching", () => {
   const root = product({ id: "root", sku: "ROOT", name: "Ống PVC", relatedProductId: null });
   const member = product({
     id: "member", sku: "PVC-110", name: "Ống PVC 110",
@@ -63,20 +65,71 @@ test("groups legacy related products locally and filters on matching members", (
     variantGroupId: "root", variantGroupKind: "related", variantName: "110",
   });
 
-  const result = exploreProductCatalog([root, member], [], {
-    query: "PVC 110",
+  const browsed = exploreProductCatalog([root, member], [], {
     categoryId: "pipes",
     view: "grouped",
     status: "active",
     page: 1,
     pageSize: 20,
   });
+  expect(browsed.total).toBe(1);
+  expect(browsed.rows[0].id).toBe("root");
+  expect(browsed.rows[0].variantGroup?.kind).toBe("related");
+  expect(browsed.rows[0].variantGroup?.members.map((row) => row.id)).toEqual(["member"]);
+  expect(browsed.rows[0].variantGroup?.count).toBe(1);
 
-  expect(result.total).toBe(1);
-  expect(result.rows[0].id).toBe("root");
-  expect(result.rows[0].variantGroup?.kind).toBe("related");
-  expect(result.rows[0].variantGroup?.members.map((row) => row.id)).toEqual(["member"]);
-  expect(result.rows[0].variantGroup?.count).toBe(1);
+  const searched = exploreProductCatalog([root, member], [], { query: "PVC 110", view: "grouped", status: "active" });
+  expect(searched.rows.map((row) => row.id)).toEqual(["member"]);
+  expect(searched.total).toBe(1);
+});
+
+test("search lists one row per SKU and matches codes only where a code is meant", () => {
+  const family = { variantGroupId: "coupling-20", variantGroupKind: "related" };
+  const catalog = [
+    product({ id: "coupling-20", sku: "SP000300", name: "Măng Sông Tiền Phong", specs: { SIZE: ["20"] }, lastSoldAt: "2026-12-01T00:00:00.000Z", ...family }),
+    product({ id: "coupling-34", sku: "SP000120", name: "Măng Sông Tiền Phong", specs: { SIZE: ["34"] }, lastSoldAt: "2026-12-02T00:00:00.000Z", ...family }),
+    // Found by the name of its family, like the rows the group used to hold.
+    product({ id: "renamed", sku: "SP000500", name: "Nối thẳng 42", lastSoldAt: null, ...family }),
+    product({ id: "camera", sku: "DH-F4C-PV", name: "Camera Imou", brandName: "Dahua", specs: { __supplierNote: "mang song" }, units: [{ unitName: "Thùng", sku: null, barcode: null }] }),
+    product({ id: "tile", sku: "SP000600", name: "Gạch Lâm Hưng 30*60" }),
+    product({ id: "card", sku: "", name: "Thẻ nhớ Lexar", isVariantParent: true }),
+    product({ id: "card-64", sku: "SP000400", name: "Thẻ nhớ Lexar", parentProductId: "card", variantName: "64GB" }),
+    product({ id: "card-128", sku: "SP000401", name: "Thẻ nhớ Lexar", parentProductId: "card", variantName: "128GB" }),
+  ];
+  const ids = (query) => {
+    const result = exploreProductCatalog(catalog, [], { query, view: "grouped", sort: "recent_sales", pageSize: 50 });
+    expect(result.total).toBe(result.rows.length);
+    expect(productCatalogMatches(catalog, [], { query, view: "grouped" })).toBe(result.total);
+    return result.rows.map((row) => row.id);
+  };
+
+  expect(ids("mang song 20")).toEqual(["coupling-20"]);
+  expect(ids("mang song")).toEqual(["coupling-34", "coupling-20", "renamed"]);
+  expect(ids("mang song 42")).toEqual(["renamed"]);
+  expect(ids("the nho").toSorted()).toEqual(["card-128", "card-64"]);
+  expect(ids("128gb lexar")).toEqual(["card-128"]);
+  expect(ids("camera thung")).toEqual(["camera"]);
+  expect(ids("dahua")).toEqual(["camera"]);
+  expect(ids("gach 3060")).toEqual(["tile"]);
+  // "lam hung" holds "mhu" only across its two words.
+  expect(ids("mhu")).toEqual([]);
+  expect(ids("0120")).toEqual(["coupling-34"]);
+  expect(ids("DH-F4C-PV")).toEqual(["camera"]);
+  expect(ids("mang song sp000120")).toEqual(["coupling-34"]);
+  expect(ids("mang song 0120")).toEqual([]);
+  expect(ids("--")).toEqual([]);
+
+  const pages = [1, 2, 3].map((page) => exploreProductCatalog(catalog, [], { query: "sp000", page, pageSize: 2 }));
+  expect(new Set(pages.flatMap((page) => page.rows.map((row) => row.id))).size).toBe(6);
+  expect(pages[0].total).toBe(6);
+  expect(pages[0].pageCount).toBe(3);
+});
+
+test("the list keeps its view until something is searched", () => {
+  expect(productListView("grouped", "")).toBe("grouped");
+  expect(productListView(undefined, "  ")).toBe("grouped");
+  expect(productListView("flat", "")).toBe("flat");
+  expect(productListView("grouped", "ong 21")).toBe("flat");
 });
 
 test("ranks the complete local candidate set before pagination", () => {
@@ -160,7 +213,7 @@ test("reuses the Inventory searchable view while excluding variant parent placeh
   expect(getInventorySearchableProducts(noParents)).toBe(noParents);
 });
 
-test("group SKU counts and expanded rows use active search and filters", () => {
+test("group SKU counts and expanded rows use active filters", () => {
   const parent = product({ id: "parent", sku: "GROUP", isVariantParent: true });
   const active = product({
     id: "active", sku: "TILE-1", parentProductId: "parent",
@@ -185,12 +238,14 @@ test("group SKU counts and expanded rows use active search and filters", () => {
   expect(activeResult.rows[0].childCount).toBe(1);
   expect(activeResult.rows[0].children.map((row) => row.id)).toEqual(["active"]);
 
-  const stoppedResult = exploreProductCatalog(catalog, [], {
-    status: "inactive", query: "TILE-2", view: "grouped",
-  });
+  const stoppedResult = exploreProductCatalog(catalog, [], { status: "inactive", view: "grouped" });
   expect(stoppedResult.total).toBe(1);
   expect(stoppedResult.rows[0].variantGroup?.count).toBe(1);
   expect(stoppedResult.rows[0].variantGroup?.members.map((row) => row.id)).toEqual(["stopped"]);
+
+  const searchedStopped = exploreProductCatalog(catalog, [], { status: "inactive", query: "TILE-2", view: "grouped" });
+  expect(searchedStopped.total).toBe(1);
+  expect(searchedStopped.rows.map((row) => row.id)).toEqual(["stopped"]);
 
   const flatResult = exploreProductCatalog(catalog, [], {
     status: "active", brandId: "brand-a", view: "flat",

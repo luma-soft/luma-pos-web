@@ -4,7 +4,6 @@ import { settleAction } from "@/lib/settle-action";
 import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { FitText } from "@/components/fit-text";
 import {
-  matchesInventoryProductSearch,
   matchesProductVariant,
   productDisplayName,
   productVariantLabel,
@@ -309,14 +308,12 @@ function groupActionHref(groupId: string, action: "copy" | "groupAdd" | "groupEd
 export function ProductsTable({
   rows,
   resetScrollKey,
-  queryOverride,
   selectionEnabled = true,
   grouped = true,
   empty,
 }: {
   rows: ProductListResult["rows"];
   resetScrollKey?: string | number;
-  queryOverride?: string;
   selectionEnabled?: boolean;
   grouped?: boolean;
   empty?: ReactNode;
@@ -332,7 +329,6 @@ export function ProductsTable({
   // Phones enter selection mode with a long press, as on iOS; desktop keeps checkboxes.
   const [mobileSelecting, setMobileSelecting] = useState(false);
   const mobileSelection = selectionEnabled && mobileSelecting;
-  const query = queryOverride ?? params.get("q") ?? "";
   const expansionStorageKey = `luma:products:variants:${resetScrollKey ?? "default"}`;
 
   useEffect(() => {
@@ -350,11 +346,7 @@ export function ProductsTable({
   }, [expansionStorageKey]);
 
   const groupOf = (product: ProductRow) => grouped ? product.variantGroup : undefined;
-  const isExpanded = (product: ProductRow) => {
-    const group = groupOf(product);
-    return expandedGroups[product.id]
-      ?? Boolean(query.trim() && group?.members.some((member) => matchesInventoryProductSearch(member, query)));
-  };
+  const isExpanded = (product: ProductRow) => expandedGroups[product.id] ?? false;
   function matchesStatus(member: ProductRow) {
     const status = params.get("status") || "active";
     return productMatchesSelectionStatus(member, status as "active" | "inactive" | "draft" | "archived" | "all");
@@ -378,11 +370,7 @@ export function ProductsTable({
   }
 
   function membersFor(product: ProductRow) {
-    const group = groupOf(product);
-    let members = (group?.members ?? []).filter(matchesStatus);
-    if (query.trim()) {
-      members = members.filter((member) => matchesInventoryProductSearch(member, query));
-    }
+    const members = (groupOf(product)?.members ?? []).filter(matchesStatus);
     return { members: allVariants[product.id] ? members : members.slice(0, 8), total: members.length };
   }
 

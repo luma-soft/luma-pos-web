@@ -7,6 +7,7 @@ import type { ProductListResult } from "@/lib/data/products";
 import { sortVariantMembers, variantPriceRange } from "@/lib/products/variant-presentation";
 import type { PriceComparison } from "@/lib/pricing/price-comparison";
 import { compareProductsBySort, DEFAULT_PRODUCT_SORT, sortProductsBySort, type ProductSort } from "@/lib/product-sort-policy";
+import { normalizeSearch, searchTokens } from "@/lib/normalize";
 
 export type ProductExplorerFilters = PriceComparison & {
   query?: string;
@@ -249,6 +250,66 @@ function getWarehouseView(warehouses: readonly ProductCatalogWarehouse[]) {
   return view;
 }
 
+/** Codes are mostly digits: a short word such as the size "20" would also hit SP000120. */
+const MIN_CODE_WORD_LENGTH = 5;
+/** From here on, a word also matches text written with separators: "3060" finds "30*60". */
+const MIN_COMPACT_WORD_LENGTH = 4;
+type InventorySearchFields = { name: string; text: string; compactText: string; codes: string };
+const inventorySearchFields = new WeakMap<ProductCatalogItem, InventorySearchFields>();
+
+function normalizeCode(value: string | null | undefined) {
+  return normalizeSearch(value ?? "").replace(/[^a-z0-9]/g, "");
+}
+
+function getInventorySearchFields(product: ProductCatalogItem) {
+  const cached = inventorySearchFields.get(product);
+  if (cached) return cached;
+  const publicSpecs = product.specs && typeof product.specs === "object" && !Array.isArray(product.specs)
+    ? Object.fromEntries(Object.entries(product.specs).filter(([name]) => !name.startsWith("__")))
+    : {};
+  const texts = [
+    product.name, product.variantName, product.model, product.brandName, product.categoryName, product.baseUnit,
+    JSON.stringify(publicSpecs), ...product.units.map((unit) => unit.unitName),
+  ];
+  const fields = {
+    name: normalizeSearch(product.name),
+    text: texts.map((value) => normalizeSearch(value ?? "")).join("\n"),
+    compactText: texts.map(normalizeCode).join("\n"),
+    codes: [product.sku, product.barcode, ...product.units.flatMap((unit) => [unit.sku, unit.barcode])]
+      .map(normalizeCode).join("\n"),
+  };
+  inventorySearchFields.set(product, fields);
+  return fields;
+}
+
+/**
+ * Inventory's rule for matching one SKU, as on iOS: every word is looked up in
+ * the readable text, family name included. Codes only count for a single term
+ * or for a word long enough to be a code. The web also reads brand, category
+ * and model, and text without its separators.
+ */
+function inventorySearchMatcher(query: string) {
+  const words = searchTokens(query);
+  const code = /\s/.test(query.trim()) ? "" : normalizeCode(query);
+  return (product: ProductCatalogItem, group: CatalogGroup | undefined) => {
+    if (words.length === 0) return false;
+    const { text, compactText, codes } = getInventorySearchFields(product);
+    if (code && codes.includes(code)) return true;
+    const groupName = group ? getInventorySearchFields(group.root).name : "";
+    return words.every((word) => text.includes(word) || groupName.includes(word)
+      || (word.length >= MIN_COMPACT_WORD_LENGTH && compactText.includes(word))
+      || (word.length >= MIN_CODE_WORD_LENGTH && codes.includes(word)));
+  };
+}
+
+/** A search looks for one product, so its results are SKUs, never product families. */
+export function productListView(
+  view: ProductExplorerFilters["view"],
+  query: string | undefined,
+): "grouped" | "flat" {
+  return query?.trim() ? "flat" : view ?? "grouped";
+}
+
 export function getInventorySearchableProducts(
   products: readonly ProductCatalogItem[],
 ): readonly ProductCatalogItem[] {
@@ -268,21 +329,24 @@ export function exploreProductCatalog(
 ): ProductExplorerResult {
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.max(1, filters.pageSize ?? 20);
-  const view = filters.view ?? "grouped";
+  const view = productListView(filters.view, filters.query);
   const { byId, groups } = getInventoryProjection(products);
   const warehouseById = getWarehouseView(warehouseRows);
   const q = filters.query?.trim() ?? "";
   const searchable = getInventorySearchableProducts(products);
-  // Rank against the canonical array so Inventory shares the provider's
-  // catalog-revision index. Variant parents remain excluded from matches.
-  const searchRows = q
-    ? searchProductCatalog(products, q, { limit: products.length, sort: filters.sort ?? DEFAULT_PRODUCT_SORT }).filter((product) => !product.isVariantParent)
+  const groupOf = (product: ProductCatalogItem) => groups.get(groupKey(product)?.id ?? product.id);
+  const matchesSearch = q ? inventorySearchMatcher(q) : null;
+  const searchRows = matchesSearch
+    ? searchable.filter((product) => matchesSearch(product, groupOf(product)))
     : searchable;
   const sort = filters.sort ?? DEFAULT_PRODUCT_SORT;
   // Inventory groups related SKUs into one row, while POS shows each sellable
   // SKU. Rank the group by its first matching member in the same flat order
-  // POS uses instead of sorting on the group's root product fields.
-  const orderedProducts = q ? searchRows : sortProductsBySort(searchable, sort);
+  // POS uses instead of sorting on the group's root product fields. A search
+  // ranks the canonical array to share the provider's catalog-revision index.
+  const orderedProducts = q
+    ? searchProductCatalog(products, q, { limit: products.length, sort })
+    : sortProductsBySort(searchable, sort);
   const searchRank = new Map(orderedProducts.map((product, index) => [product.id, index]));
   const matched = new Set(searchRows.filter((product) => matchesProduct(product, filters)).map((product) => product.id));
 
@@ -319,8 +383,7 @@ export function exploreProductCatalog(
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pageRows = candidates.slice((page - 1) * pageSize, page * pageSize).map(({ product }) => {
     const row = makeProductRow(product, byId, warehouseById);
-    const key = groupKey(product);
-    const group = key ? groups.get(key.id) : groups.get(product.id);
+    const group = groupOf(product);
     if (!group) return row;
     // Use the matching SKU set for group counts, rows, summaries and selection.
     const members = group.members
