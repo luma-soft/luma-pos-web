@@ -11,6 +11,7 @@
     "check:backend-boundary": "node scripts/check-backend-boundary.mjs",
     "i18n:subset": "node scripts/generate-catalog-subset.mjs",
     "i18n:client-keys": "node scripts/client-message-keys.mjs",
+    "pdfjs:assets": "node scripts/sync-pdfjs-assets.mjs",
     "backend:update": "git submodule update --init --remote vendor/backend"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "lucide-react": "^1.14.0",
     "next": "16.2.4",
     "next-intl": "^4.11.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.75.0",

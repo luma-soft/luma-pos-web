@@ -82,6 +82,17 @@
     "focalLength": "Focal length",
     "extractedAt": "Information read on"
   },
+  "pdfViewer": {
+    "loading": "Opening PDF…",
+    "loadingPercent": "Opening PDF… {percent}%",
+    "loadError": "This PDF could not be opened. Try again or download it.",
+    "passwordError": "This PDF is password protected. Download it to open it.",
+    "retry": "Retry",
+    "page": "Page {page} / {total}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitWidth": "Fit width"
+  },
   "fileInfo": {
     "title": "File information",
     "legacyFileHint": "This older file has no shared storage ID for reading its original information.",

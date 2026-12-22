@@ -30,8 +30,8 @@ export function LibraryDialog({
   /** Preview panes own desktop scrolling inside a stable viewport-sized frame. */
   fixedHeight?: boolean;
   placement?: "center" | "drawer";
-  /** Phones: black full-screen image viewer; the children draw their own chrome. */
-  phoneViewer?: boolean;
+  /** Phones: full-screen viewer whose children draw their own chrome; black for images. */
+  phoneViewer?: false | "image" | "document";
   onClose: () => void;
 }) {
   const common = useTranslations("common");
@@ -90,7 +90,9 @@ export function LibraryDialog({
           ? "sm:h-[min(800px,calc(100dvh-4rem))]"
           : "sm:h-fit"),
         placement === "center" && wide && "sm:max-w-5xl",
-        phoneViewer && "max-lg:m-0 max-lg:max-h-none max-lg:h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:border-0 max-lg:bg-black max-lg:text-white",
+        phoneViewer && "max-lg:m-0 max-lg:max-h-none max-lg:h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:border-0",
+        phoneViewer === "image" && "max-lg:bg-black max-lg:text-white",
+        phoneViewer === "document" && "max-lg:bg-canvas",
       )}
     >
       <header className={cn("flex shrink-0 items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6 sm:py-4", phoneViewer && "max-lg:hidden")}>

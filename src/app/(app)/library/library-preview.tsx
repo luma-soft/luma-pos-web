@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowDownToLine,
@@ -16,6 +16,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { LumaImage } from "@/components/luma-image";
 import { FileInfoPanel } from "@/components/media/file-info-panel";
+import { PdfViewer } from "@/components/media/pdf-viewer";
+import { isPdfFile } from "@/components/media/pdf-viewer-utils";
+import { usePhoneLayout } from "@/components/use-phone-layout";
 import type { MediaFileMetadata } from "@/lib/media/file-metadata-types";
 import type { MediaLibraryItem } from "@/lib/media/library-types";
 import { cn } from "@/lib/utils";
@@ -42,8 +45,11 @@ export function LibraryPreview({
   const [attempt, setAttempt] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
   const current = resolved ?? item;
-  // Phones show images in the iOS LumaImageViewer: black, full screen, own chrome.
-  const phoneViewer = item.kind === "image";
+  const phone = usePhoneLayout();
+  // Phones show images in the iOS LumaImageViewer (black, full screen, own
+  // chrome) and PDFs in the iOS document reader.
+  const pdf = item.kind === "document" && isPdfFile(item);
+  const phoneViewer = item.kind === "image" ? "image" : pdf && "document";
   const sourcePreset = libraryItemSourcePreset(current);
   const albumLabel = sourcePreset ? t(`sourceAlbums.${sourcePreset}`) : current.album;
   const sizeLabel = libraryItemSizeKnown(current) ? formatLibraryBytes(current.sizeBytes, locale) : t("unknownSize");
@@ -74,6 +80,18 @@ export function LibraryPreview({
     }
     return next.metadata ?? null;
   }
+  const retry = () => {
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  };
+  // The app's own address: the storage link may point at another host.
+  const pdfViewer = pdf && resolved && !failed && (
+    <PdfViewer
+      url={`/api/mobile/library?download=${encodeURIComponent(item.id)}`}
+      title={resolved.title}
+      sizeBytes={resolved.sizeBytes}
+    />
+  );
   return (
     <LibraryDialog
       wide
@@ -128,17 +146,28 @@ export function LibraryPreview({
         </div>
       }
     >
-      {phoneViewer && (
+      {phoneViewer === "document" && (
+        <PhoneDocumentViewer
+          item={current}
+          subtitle={`${albumLabel} · ${sizeLabel}`}
+          failed={failed}
+          canDelete={libraryCanDelete(current, canManage)}
+          onRetry={retry}
+          onClose={onClose}
+          onDelete={onDelete}
+          onInfo={() => setInfoOpen(true)}
+        >
+          {phone && pdfViewer}
+        </PhoneDocumentViewer>
+      )}
+      {phoneViewer === "image" && (
         <PhoneImageViewer
           item={current}
           subtitle={`${albumLabel} · ${sizeLabel}`}
           imageUrl={resolved && !failed ? libraryImageDisplayUrl(resolved) : null}
           failed={failed}
           canDelete={libraryCanDelete(current, canManage)}
-          onRetry={() => {
-            setFailed(false);
-            setAttempt((value) => value + 1);
-          }}
+          onRetry={retry}
           onClose={onClose}
           onDelete={onDelete}
           onInfo={() => setInfoOpen(true)}
@@ -192,10 +221,7 @@ export function LibraryPreview({
                 <Button
                   variant="outline"
                   className="mt-3"
-                  onClick={() => {
-                    setFailed(false);
-                    setAttempt((value) => value + 1);
-                  }}
+                  onClick={retry}
                 >
                   {t("retry")}
                 </Button>
@@ -224,6 +250,8 @@ export function LibraryPreview({
                 src={resolved.url}
                 className="h-full max-h-full w-full object-contain"
               />
+            ) : pdf ? (
+              <div className="absolute inset-0">{!phone && pdfViewer}</div>
             ) : (
               <div className="p-8 text-center">
                 <FileText className="mx-auto mb-4 h-14 w-14 stroke-[1.2] text-primary-600" />
@@ -307,6 +335,70 @@ export function LibraryPreviewDetails({ item, canManage, extractionReady = true,
             onExtract={onExtract}
           />
         </aside>;
+}
+
+/** Phone PDF reader, like the iOS one: close, title, info and download on top, the pages below. */
+function PhoneDocumentViewer({ item, subtitle, failed, canDelete, onRetry, onClose, onDelete, onInfo, children }: {
+  item: MediaLibraryItem;
+  subtitle: string;
+  failed: boolean;
+  canDelete: boolean;
+  onRetry: () => void;
+  onClose: () => void;
+  onDelete: () => void;
+  onInfo: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations("mediaLibrary");
+  const common = useTranslations("common");
+  const circle = "grid size-[42px] shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface shadow-[0_2px_10px_rgb(0_0_0/0.08)] outline-none focus-visible:ring-2 focus-visible:ring-ios-accent dark:border-white/10";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-canvas lg:hidden">
+      <div className="flex items-center gap-2 px-ios-inset pb-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+        <button type="button" onClick={onClose} aria-label={common("close")} data-button-radius="pill" className={cn(circle, "text-ios-label")}>
+          <X className="size-[18px]" strokeWidth={2.6} aria-hidden="true" />
+        </button>
+        <div className="min-w-0 flex-1 px-1">
+          <p className="truncate text-[15px] font-semibold">{item.title}</p>
+          <p className="truncate text-[12px] text-ios-label-secondary">{subtitle}</p>
+        </div>
+        {canDelete && (
+          <button type="button" onClick={onDelete} aria-label={common("delete")} data-button-radius="pill" className={cn(circle, "text-ios-red")}>
+            <Trash2 className="size-[18px]" strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        )}
+        <button type="button" onClick={onInfo} aria-label={t("info")} data-button-radius="pill" className={cn(circle, "text-ios-accent")}>
+          <Info className="size-5" strokeWidth={2.2} aria-hidden="true" />
+        </button>
+        <a
+          href={`/api/mobile/library?open=${encodeURIComponent(item.id)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("download")}
+          data-button-radius="pill"
+          className={cn(circle, "text-ios-accent")}
+        >
+          <ArrowDownToLine className="size-5" strokeWidth={2.4} aria-hidden="true" />
+        </a>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {failed ? (
+          <div role="alert" className="grid h-full place-items-center p-6 text-center text-[13px] text-ios-label-secondary">
+            <div>
+              <p>{t("errors.load")}</p>
+              <button type="button" onClick={onRetry} className="mt-3 min-h-11 px-4 text-[15px] font-semibold text-ios-accent">
+                {t("retry")}
+              </button>
+            </div>
+          </div>
+        ) : children || (
+          <div className="grid h-full place-items-center">
+            <LoaderCircle aria-label={t("loading")} className="size-6 animate-spin text-primary-600" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 /** Phone image viewer, like LumaImageViewer on iOS: close, title and download on top, actions below. */

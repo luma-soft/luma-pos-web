@@ -82,6 +82,17 @@
     "focalLength": "Tiêu cự",
     "extractedAt": "Lần đọc thông tin"
   },
+  "pdfViewer": {
+    "loading": "Đang mở PDF…",
+    "loadingPercent": "Đang mở PDF… {percent}%",
+    "loadError": "Không thể mở tệp PDF này. Hãy thử lại hoặc tải xuống.",
+    "passwordError": "Tệp PDF có mật khẩu. Hãy tải xuống để mở.",
+    "retry": "Thử lại",
+    "page": "Trang {page} / {total}",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
+    "fitWidth": "Vừa chiều rộng"
+  },
   "fileInfo": {
     "title": "Thông tin tệp",
     "legacyFileHint": "Tệp cũ chưa có mã lưu trữ chung để đọc thông tin gốc.",
