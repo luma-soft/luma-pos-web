@@ -1,5 +1,7 @@
-import { notFound } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { OrderDetailDialog } from "@/components/order-detail-dialog";
+import { OrderDetailUnavailable } from "@/components/order-detail-unavailable";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { getOrder } from "@/lib/data/orders";
 import { OrderDetailPanel } from "@/app/(app)/orders/[id]/order-detail-panel";
@@ -15,8 +17,23 @@ export default async function OrderModalCatchAll({ searchParams }: Props) {
   if (!orderId) return null;
 
   const context = await requireStoreContext();
-  const order = await getOrder(context.storeId, orderId).catch(() => null);
-  if (!order) notFound();
+  const { order, failed } = await getOrder(context.storeId, orderId).then(
+    (found) => ({ order: found, failed: false }),
+    (error: unknown) => {
+      unstable_rethrow(error);
+      console.error("Order detail failed to load:", error);
+      return { order: null, failed: true };
+    },
+  );
+  if (!order) {
+    // Not notFound(): from this slot it replaces the whole app with a 404 page.
+    const t = await getTranslations("orders.detail");
+    return (
+      <OrderDetailDialog orderId={orderId} title={t("unavailable")} subtitle={null}>
+        <OrderDetailUnavailable failed={failed} />
+      </OrderDetailDialog>
+    );
+  }
   return (
     <OrderDetailDialog
       orderId={order.id}

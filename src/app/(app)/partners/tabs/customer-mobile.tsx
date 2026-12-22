@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Banknote, Ban, ChevronRight, CircleX, Pencil, Phone, Receipt, SlidersHorizontal, Undo2, UserRound } from "lucide-react";
 import { MobileGroupedSection, MobilePushedScreen } from "@/components/mobile-pushed-screen";
+import { beginOrderOpen } from "@/components/order-detail-opening";
 import { CustomerGrossProfit } from "@/components/customer-gross-profit";
 import { CustomerEdit } from "@/app/(app)/customers/[id]/customer-edit";
 import {
@@ -361,6 +362,7 @@ function useOpenDetailParam() {
   return (key: string, id: string) => {
     const next = new URLSearchParams(searchParams.toString());
     next.set(key, id);
+    beginOrderOpen(`${pathname}?${next.toString()}`);
     router.push(`${pathname}?${next.toString()}`, { scroll: false });
   };
 }

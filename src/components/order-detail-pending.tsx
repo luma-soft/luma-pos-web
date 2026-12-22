@@ -38,10 +38,15 @@ export function OrderDetailPending() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
+  return <OrderDetailFrame onClose={close} />;
+}
+
+/** The desktop order dialog, empty: the order is on its way. */
+export function OrderDetailFrame({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-950/45 p-5 backdrop-blur-[2px] lg:flex"
-      onMouseDown={close}
+      onMouseDown={onClose}
     >
       <div
         role="dialog"
@@ -58,7 +63,7 @@ export function OrderDetailPending() {
           </div>
           <button
             type="button"
-            onClick={close}
+            onClick={onClose}
             aria-label="Đóng chi tiết hóa đơn"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-surface-2 hover:text-slate-700 dark:hover:text-slate-200"
           >

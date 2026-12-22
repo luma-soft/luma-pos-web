@@ -9,6 +9,7 @@ import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { ReportInvoiceRow } from "@/lib/data/reports";
 import { ReportMobileRow, reportMobileListClassName, reportMobileRowClassName } from "./report-detail-tables";
+import { beginOrderOpen } from "@/components/order-detail-opening";
 import { useReportFormat } from "./report-format";
 
 export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
@@ -20,6 +21,7 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
   function openInvoice(row: ReportInvoiceRow) {
     const next = new URLSearchParams(searchParams.toString());
     next.set("detailOrderId", row.id);
+    beginOrderOpen(`${pathname}?${next.toString()}`);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
 

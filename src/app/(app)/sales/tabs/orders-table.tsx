@@ -32,6 +32,7 @@ import { controlHeightClassName } from "@/components/ui/button-variants";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp, type MobileDocumentDayGroup } from "./mobile-document-day";
 import { MobileDocumentRow } from "./mobile-document-row";
 import { beginPendingPush } from "@/components/mobile-push-stack";
+import { beginOrderOpen, cancelOrderOpen } from "@/components/order-detail-opening";
 
 export function normalizeOrderBatchSelection(
   selectedIds: Set<string>,
@@ -336,7 +337,11 @@ export function OrdersTable({
     const next = new URLSearchParams(searchParams.toString());
     next.set("detailOrderId", order.id);
     // Phones push the detail at once (nav bar + skeleton) while it loads, like iOS.
-    beginPendingPush(order.code, () => router.replace(`${pathname}?${searchParams.toString()}`, { scroll: false }));
+    beginPendingPush(order.code, () => {
+      cancelOrderOpen();
+      router.replace(`${pathname}?${searchParams.toString()}`, { scroll: false });
+    });
+    beginOrderOpen(`${pathname}?${next.toString()}`);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
 
