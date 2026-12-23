@@ -38,10 +38,13 @@ export function AccountingMobile() {
   const tc = useTranslations();
   const phone = usePhoneLayout();
   const [tab, setTab] = useUrlTab<Tab>("tab", ACCOUNTING_TABS, "revenue");
-  const [data, setData] = useState<Accounting | null>(null);
+  const [loaded, setData] = useState<Accounting | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState<number | null>(null);
+  // Another year's figures must not show under the year just picked.
+  const data = loaded && (year === null || loaded.year === year) ? loaded : null;
+  const years = loaded?.statistics ? { first: loaded.statistics.firstYear, current: loaded.statistics.currentYear } : null;
 
   useEffect(() => {
     if (!phone) return;
@@ -88,17 +91,17 @@ export function AccountingMobile() {
         <h1 className="truncate text-center text-[17px] font-semibold">{t("title")}</h1>
         <span aria-hidden="true" />
       </div>
-      {data && (data.statistics ? (
+      {loaded && (years ? (
         <div className="px-4 pt-4">
           <Select
-            value={String(year ?? data.year)}
-            onValueChange={(value) => setYear(Number(value))}
+            value={String(year ?? loaded.year)}
+            onValueChange={(value) => { setError(false); setYear(Number(value)); }}
             aria-label={t("yearPicker")}
             rootClassName="w-40"
-            options={Array.from({ length: data.statistics.currentYear - data.statistics.firstYear + 1 }, (_, i) => data.statistics!.currentYear - i).map((value) => ({ value: String(value), label: t("year", { year: String(value) }) }))}
+            options={Array.from({ length: years.current - years.first + 1 }, (_, i) => years.current - i).map((value) => ({ value: String(value), label: t("year", { year: String(value) }) }))}
           />
         </div>
-      ) : <p className="px-4 pt-4 text-[17px] text-ios-label-secondary">{t("year", { year: String(data.year) })}</p>)}
+      ) : <p className="px-4 pt-4 text-[17px] text-ios-label-secondary">{t("year", { year: String(loaded.year) })}</p>)}
       <div className="mx-4 mt-4 grid grid-cols-3 rounded-full bg-ios-accent/10 p-1">
         {(["revenue", "books", "tax"] as const).map((key) => (
           <button key={key} type="button" onClick={() => setTab(key)} data-button-radius="pill"
