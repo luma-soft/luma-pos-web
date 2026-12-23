@@ -9,7 +9,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 export async function DailyRevenueTable({ book, from, incomeTax }: { book: DailyRevenueBook; from: string; incomeTax: boolean }) {
   const t = await getTranslations("accounting.dailyBook");
   const { tax } = book;
-  const count = (entry: DailyRevenueEntry) => {
+  const describe = (entry: DailyRevenueEntry) => {
     const key = !entry.saleCount ? "returnsOfDay" : entry.returnCount ? "salesAndReturns" : "salesOfDay";
     return t(key, { sales: entry.saleCount, returns: entry.returnCount });
   };
@@ -29,8 +29,8 @@ export async function DailyRevenueTable({ book, from, incomeTax }: { book: Daily
         <thead className="bg-surface-2 text-left text-xs font-bold text-slate-500">
           <tr>
             <th className={cn(cell, "w-36")}>{t("day")}</th>
-            <th className={cell}>{t("documents")}</th>
-            <th className={cn(cell, "w-56")}>{t("description")}</th>
+            <th className={cn(cell, "w-80")}>{t("documents")}</th>
+            <th className={cell}>{t("description")}</th>
             <th className={cn(cell, "w-48 text-right")}>{t("amount")}</th>
           </tr>
         </thead>
@@ -51,7 +51,7 @@ export async function DailyRevenueTable({ book, from, incomeTax }: { book: Daily
                   >{viDay(entry.day)}</Link>
                 </td>
                 <td className={cn(cell, "text-slate-500")}>{entry.documentRange}</td>
-                <td className={cn(cell, "text-slate-500")}>{count(entry)}</td>
+                <td className={cn(cell, "text-slate-500")}>{describe(entry)}</td>
                 <td className={cn(cell, "text-right font-bold tabular-nums", entry.amount < 0 && "text-er")}>{formatCurrency(entry.amount)}</td>
               </tr>
             ))}
