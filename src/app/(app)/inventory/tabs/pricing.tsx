@@ -36,7 +36,9 @@ export async function PricingTab({ searchParams }: { searchParams: SP }) {
   return (
     <Suspense fallback={<TableSkeleton cols={4} rows={10} mobile="products" />}>
       <PricingCatalogContent
-        books={[...books].sort(comparePriceBooks)}
+        books={[...books].sort(comparePriceBooks)
+          // The formula and staff list are management data.
+          .map((book) => canSeePurchasePrices ? book : { ...book, formula: null, userIds: null })}
         searchParams={searchParams}
         formulaFilters={formulaFilters}
         canViewPurchasePrices={canSeePurchasePrices}

@@ -19,7 +19,7 @@ export function canEditPricingUnit(row: PricingRow, book: PricingBook, retailId:
 }
 
 export function pricingUnitValue(row: PricingRow, book: PricingBook, retailId: string, unitName: string) {
-  return pricingUnitPrice(pricingProduct(row, retailId), book, row.prices[book.id] ?? null, unitName);
+  return pricingUnitPrice(pricingProduct(row, retailId), book, row.prices[book.id] ?? row.formulaPrices?.[book.id] ?? null, unitName);
 }
 
 /** Use the raw acknowledged row for both the preview and optimistic concurrency. */

@@ -82,6 +82,7 @@ export function catalogItemToPosProduct(
       directSale: unit.directSale,
     })),
     priceBookTypes: product.priceBookTypes,
+    unlistedPriceBookIds: product.unlistedPriceBookIds,
     prices: {
       ...product.prices,
       ...Object.fromEntries(costPriceBookIds.map((bookId) => [bookId, product.costPrice ?? null])),

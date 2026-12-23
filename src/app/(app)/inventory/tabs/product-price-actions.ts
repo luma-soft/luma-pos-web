@@ -27,7 +27,7 @@ export async function loadProductPriceBookRows(productId: string, sku: string): 
   return books.map((book) => ({
     id: book.id,
     name: book.name,
-    price: book.isDefault ? Number(product.baseRetailPrice) : resolvePriceBookPrice(book, source, overrides[book.id]?.[product.id]),
+    price: book.isDefault ? Number(product.baseRetailPrice) : resolvePriceBookPrice(book, source, overrides[book.id]?.[product.id], book.formula ? overrides[book.formula.baseBookId]?.[product.id] : undefined),
     source: systemPriceBookType(book),
   }));
 }

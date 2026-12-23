@@ -3,6 +3,7 @@
 import { FitText } from "@/components/fit-text";
 import { positiveQuantityOrDefault } from "@/lib/quantity";
 import { resolvePosBasePrice, resolvePosUnitPrice } from "@/lib/pos/price-book-price";
+import { posPriceBookRules } from "@/lib/pos/price-book-rules";
 import { unpaidSourceInvoicePaymentDraft } from "@/lib/pos/source-invoice-payment";
 import { prepareInvoicePriceBookSwitch, prepareLinePriceBookSwitch, resolveSelectedPosUnitPrice, selectedPosUnitPrice } from "@/lib/pos/price-book-switch";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
@@ -13,7 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, ShieldCheck, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle, Clock3 } from "lucide-react";
+import { TriangleAlert, Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, ShieldCheck, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle, Clock3 } from "lucide-react";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { editSettlement } from "@/lib/pos/edit-settlement";
 import { calculateRefund, pickReturnLines, type RefundBasis } from "@backend/lib/returns/refund-allocation";
@@ -408,6 +409,9 @@ function makeDraftFromSource(
   const afterDiscount = Math.max(0, (source.subtotal ?? 0) - (source.discount ?? 0));
   const taxRate = afterDiscount > 0 && source.tax ? Math.round(((source.tax / afterDiscount) * 100) * 100) / 100 : 0;
   const paymentDraft = unpaidSourceInvoicePaymentDraft(source);
+  // A copy is a new sale: a book that has ended since falls back to the common one.
+  const lineBook = (bookId: string | null | undefined) =>
+    source.mode === "copy" && priceBooks && !priceBooks.some((book) => book.id === bookId) ? "" : bookId ?? "";
   if (source.mode === "return") {
     return {
       ...makeDraft(id, "return_invoice"),
@@ -448,7 +452,7 @@ function makeDraftFromSource(
       const product = products.find((p) => p.id === item.productId);
       if (!product) return [];
       const unit = item.unitName === product.baseUnit ? null : product.units.find((u) => u.unitName === item.unitName) ?? null;
-      const listedPrice = selectedPosUnitPrice(product, item.unitName, item.priceBookId ?? "", priceBooks);
+      const listedPrice = selectedPosUnitPrice(product, item.unitName, lineBook(item.priceBookId), priceBooks);
       const unitPrice = Math.max(0, item.unitPrice);
       return [{
         key: `${item.productId}-${item.unitName}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -460,7 +464,7 @@ function makeDraftFromSource(
         lineDiscount: Math.max(0, item.lineDiscount ?? 0),
         lineDiscountMode: item.lineDiscountMode,
         lineDiscountValue: item.lineDiscountValue,
-        priceBook: item.priceBookId ?? "",
+        priceBook: lineBook(item.priceBookId),
         manualPrice: listedPrice == null || Math.abs(unitPrice - listedPrice) > 0.0001,
         note: item.note || undefined,
       }];
@@ -1563,6 +1567,31 @@ export function PosClient({
     () => customerOptions.find((c) => c.id === customerId) ?? null,
     [customerId, customerOptions]
   );
+  // Price books end while the POS stays open.
+  const [priceBookClock, setPriceBookClock] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setPriceBookClock(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const priceBookRules = useMemo(
+    () => posPriceBookRules({ books: data.priceBooks, source: sourceInvoice, customerType: customer?.type, isReturn: isReturnDraft, now: priceBookClock }),
+    [customer?.type, data.priceBooks, isReturnDraft, priceBookClock, sourceInvoice],
+  );
+  const invoiceBookName = priceBookRules.find(priceBook)?.name ?? "";
+  const priceBookOptions = data.priceBooks
+    .filter((book) => (book.isDefault ? "" : book.id) === priceBook || priceBookRules.canUse(book))
+    .map((book) => ({ value: book.id, label: book.name }));
+  const retainedPriceBookIds = useMemo(
+    () => sourceInvoice && sourceInvoice.mode !== "copy" ? [...new Set((sourceInvoice.items ?? []).flatMap((item) => item.priceBookId || []))] : [],
+    [sourceInvoice],
+  );
+  const [priceBookNotice, setPriceBookNotice] = useState("");
+  const showPriceBookNotice = useCallback((message: string) => setPriceBookNotice(message), []);
+  useEffect(() => {
+    if (!priceBookNotice) return;
+    const timer = window.setTimeout(() => setPriceBookNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [priceBookNotice]);
   const searchableProducts = useMemo(() => flattenProducts(data.products), [data.products]);
   const productById = useMemo(() => new Map(searchableProducts.map((product) => [product.id, product])), [searchableProducts]);
   const cameraQuoteProductGroups = useMemo(() => ({
@@ -1856,8 +1885,9 @@ export function PosClient({
       priceCondition: hasPosPriceComparison ? posPriceCondition : undefined,
       priceAgainst: hasPosPriceComparison ? posPriceAgainst : undefined,
       priceBookId: hasPosPriceComparison ? effectivePosPriceBookId : undefined,
+      retainedPriceBookIds,
     }).then(formatResults).catch(() => hasPosPriceComparison ? [] : getCatalogResults());
-  }, [cachedPosSearchProducts, catalogPosSearchCache, catalogProducts, effectivePosPriceBookId, hasPosPriceComparison, posPriceAgainst, posPriceCondition]);
+  }, [cachedPosSearchProducts, catalogPosSearchCache, catalogProducts, effectivePosPriceBookId, hasPosPriceComparison, posPriceAgainst, posPriceCondition, retainedPriceBookIds]);
 
   const syncingRef = useRef(false);
   async function refreshOutboxSummary() {
@@ -2263,6 +2293,13 @@ export function PosClient({
       setError(t("pricing.errors.priceUnavailable"));
       return;
     }
+    const outside = priceBookRules.outsideRule(priceBook, p);
+    if (outside === "block") {
+      showPriceBookNotice(t("pos.priceBookRules.outsideBlocked", { name: p.name, book: invoiceBookName }));
+      return;
+    }
+    setError("");
+    showPriceBookNotice(outside === "warn" ? t("pos.priceBookRules.outsideWarn", { name: p.name, book: invoiceBookName }) : "");
     setCart((c) => {
       return upsertPosCartLine<CartLine>(
         c,
@@ -2279,7 +2316,7 @@ export function PosClient({
         (line) => ({ ...line, quantity: line.quantity + 1 }),
       );
     });
-  }, [canAddCatalogProducts, data.priceBooks, priceBook, setCart, setVariantParent, t]);
+  }, [canAddCatalogProducts, data.priceBooks, invoiceBookName, priceBook, priceBookRules, setCart, setVariantParent, showPriceBookNotice, t]);
 
   const addQuantityToCart = useCallback((p: PosProduct, quantity: number) => {
     if (!canAddCatalogProducts) return;
@@ -2295,6 +2332,13 @@ export function PosClient({
       setError(t("pricing.errors.priceUnavailable"));
       return;
     }
+    const outside = priceBookRules.outsideRule(priceBook, p);
+    if (outside === "block") {
+      showPriceBookNotice(t("pos.priceBookRules.outsideBlocked", { name: p.name, book: invoiceBookName }));
+      return;
+    }
+    setError("");
+    showPriceBookNotice(outside === "warn" ? t("pos.priceBookRules.outsideWarn", { name: p.name, book: invoiceBookName }) : "");
     setCart((c) => {
       return upsertPosCartLine<CartLine>(
         c,
@@ -2311,7 +2355,7 @@ export function PosClient({
         (line) => ({ ...line, quantity: line.quantity + safeQuantity }),
       );
     });
-  }, [canAddCatalogProducts, priceBook, setCart, t, data.priceBooks]);
+  }, [canAddCatalogProducts, invoiceBookName, priceBook, priceBookRules, setCart, showPriceBookNotice, t, data.priceBooks]);
 
   const applyRawAiCartItems = useCallback(async (rawItems: unknown[], payload?: Record<string, unknown>) => {
     const { matched, unresolved } = await resolveAiCartDraftItems(
@@ -2579,8 +2623,20 @@ export function PosClient({
     setCart((c) => c.map((l) => (l.key === key ? { ...l, note } : l)));
   }
 
-  function changeCustomer(id: string) {
+  function changeCustomer(id: string, type = customerOptions.find((option) => option.id === id)?.type) {
+    const book = priceBookRules.find(priceBook);
+    if (canEditPriceBook && book && !priceBookRules.allowsCustomer(book, type ?? null)) {
+      leavePriceBook("pos.priceBookRules.customerMismatch", { customerId: id });
+      return;
+    }
     patchActive({ customerId: id });
+  }
+
+  /** The draft may no longer use its price book: reprice it with the common one and say so. */
+  function leavePriceBook(reason: "pos.priceBookRules.customerMismatch" | "pos.priceBookRules.ended", patch: Partial<PosDraft> = {}) {
+    const prepared = prepareInvoicePriceBookSwitch(active.cart, "", data.priceBooks);
+    patchActive({ ...patch, ...(prepared ? { priceBook: "", cart: prepared.lines } : {}) });
+    if (prepared) showPriceBookNotice(t(reason, { book: invoiceBookName, fallback: defaultBook?.name ?? "" }));
   }
 
   function applyCreatedCustomer(created: CustomerCreateResult) {
@@ -2593,7 +2649,7 @@ export function PosClient({
       debtLimit: String(created.debtLimit ?? 0),
     };
     setCustomerOptions((list) => [next, ...list.filter((item) => item.id !== next.id)]);
-    changeCustomer(next.id);
+    changeCustomer(next.id, next.type);
     setCustomerCreateOpen(false);
   }
 
@@ -2601,6 +2657,14 @@ export function PosClient({
   function changePriceBook(pb: PriceBook) {
     const snapshot = active;
     if (snapshot.priceBook === pb) return;
+    const outside = snapshot.cart.filter((line) => priceBookRules.outsideRule(pb, line.product));
+    const book = priceBookRules.find(pb)?.name ?? "";
+    if (outside.length > 0 && priceBookRules.outsideRule(pb, outside[0].product) === "block") {
+      showPriceBookNotice(t("pos.priceBookRules.switchBlocked", {
+        book, n: outside.length, names: outside.slice(0, 3).map((line) => line.product.name).join(", ") + (outside.length > 3 ? "…" : ""),
+      }));
+      return;
+    }
     const prepared = prepareInvoicePriceBookSwitch(snapshot.cart, pb, data.priceBooks);
     if (!prepared) {
       setError(t("pricing.errors.priceUnavailable"));
@@ -2610,6 +2674,7 @@ export function PosClient({
     setInvoices((list) => list.map((invoice) => invoice.id === snapshot.id
       ? { ...invoice, priceBook: pb, cart: prepared.lines }
       : invoice));
+    if (outside.length > 0) showPriceBookNotice(t("pos.priceBookRules.switchWarn", { n: outside.length, book }));
   }
 
   function setQty(key: string, qty: number) {
@@ -2837,6 +2902,16 @@ export function PosClient({
       return;
     }
     const submitMode = sourceInvoice ? sourceInvoice.kind === "quote" ? "quote" : sourceInvoice.kind === "booking" ? "booking" : mode : mode;
+    const invoiceBook = priceBookRules.find(priceBook);
+    if (!invoiceBook || cart.some((line) => line.priceBook && !priceBookRules.find(line.priceBook))) {
+      setError(t("pos.errors.priceBookUnavailable"));
+      return;
+    }
+    // Stop here so the cashier sees the new total before collecting money.
+    if (!paymentSessionId && !priceBookRules.isCurrentNow(invoiceBook)) {
+      leavePriceBook("pos.priceBookRules.ended");
+      return;
+    }
     // Nothing left to collect on an edited paid invoice: no QR to open.
     const nothingToCollect = isPaidInvoiceEdit && amountDue <= 0;
     if (submitMode === "sale" && selectedPayMethod === "bank_transfer" && !paymentSessionId && !nothingToCollect) {
@@ -3696,6 +3771,7 @@ export function PosClient({
                   line={l}
                   invoicePriceBook={priceBook}
                   priceBooks={data.priceBooks}
+                  canUseBook={(book) => priceBookRules.canUse(book) && priceBookRules.outsideRule(book.isDefault ? "" : book.id, l.product) !== "block"}
                   isReturn={isReturnDraft}
                   onChange={(book, price, disc, free, mode, value) => applyLinePrice(l.key, book, price, disc, free, mode, value)}
                   onClose={() => setEditKey(null)}
@@ -3842,6 +3918,14 @@ export function PosClient({
         <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl bg-ok px-4 py-3 text-sm font-semibold text-white shadow-e2" role="status">
           <CheckCircle2 className="h-4 w-4" />
           {t("pos.held.savedToast")}
+        </div>
+      )}
+      {priceBookNotice && (
+        <div className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[95] flex justify-center" role="status">
+          <button type="button" onClick={() => setPriceBookNotice("")} className="pointer-events-auto flex max-w-lg items-start gap-2 rounded-xl border border-warn/40 bg-surface px-4 py-3 text-left text-sm font-medium shadow-e2">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
+            {priceBookNotice}
+          </button>
         </div>
       )}
       {(!online || pending > 0 || pricingConflicts > 0 || syncing || offlineSaved) && (
@@ -4266,7 +4350,7 @@ export function PosClient({
                 showSearch={false}
                 disabled={!canEditPriceBook}
                 triggerClassName={nativePickerTrigger}
-                options={data.priceBooks.map((pb) => ({ value: pb.id, label: pb.name }))}
+                options={priceBookOptions}
               />
             </div>
           </div>
@@ -4326,7 +4410,7 @@ export function PosClient({
               showSearch={false}
               disabled={!canEditPriceBook}
               className={cn("w-48 shrink-0", !isDefaultBook && "[&_button]:border-primary-500 [&_button]:text-primary-700 dark:[&_button]:text-primary-300")}
-              options={data.priceBooks.map((pb) => ({ value: pb.id, label: pb.name }))}
+              options={priceBookOptions}
             />
           </div>
           {checkoutExtras}
@@ -5108,13 +5192,15 @@ type LineEditorScreenProps = {
 };
 
 function LinePriceEditor({
-  line, invoicePriceBook, priceBooks, isReturn = false, onChange, onClose, screen,
+  line, invoicePriceBook, priceBooks, canUseBook, isReturn = false, onChange, onClose, screen,
 }: {
   line: CartLine;
   /** Return tickets refund the customer, so the below-cost warning is suppressed. */
   isReturn?: boolean;
   invoicePriceBook: PriceBook;
   priceBooks: PosData["priceBooks"];
+  /** Price book rules: validity, customer group, products outside the book. */
+  canUseBook: (book: PosData["priceBooks"][number]) => boolean;
   onChange: (priceBook: PriceBook | undefined, unitPrice: number, lineDiscount: number, free: boolean, discountMode: LineDiscountMode, discountValue: number) => void;
   onClose: () => void;
   /** Full-screen phone layout mirroring the native POS line editor. */
@@ -5130,6 +5216,9 @@ function LinePriceEditor({
       ? inheritedValue
       : line.priceBook === undefined ? inheritedValue : line.priceBook || defaultBook?.id || inheritedValue,
   );
+  const bookOptions = priceBooks
+    .filter((book) => book.id === selectedBook || canUseBook(book))
+    .map((book) => ({ value: book.id, label: book.name }));
   const editablePrice = line.freeRestore?.unitPrice ?? line.unitPrice;
   const editableDiscount = line.freeRestore?.lineDiscount ?? line.lineDiscount ?? 0;
   const editableDiscountValue = line.freeRestore?.lineDiscountValue ?? line.lineDiscountValue ?? editableDiscount;
@@ -5329,7 +5418,7 @@ function LinePriceEditor({
                 className="w-full text-[17px]"
                 options={[
                   { value: inheritedValue, label: t("mobile.pos.followInvoice", { name: invoiceBookName }) },
-                  ...priceBooks.map((book) => ({ value: book.id, label: book.name })),
+                  ...bookOptions,
                 ]}
               />
             </div>
@@ -5486,7 +5575,7 @@ function LinePriceEditor({
             className="w-40"
             options={[
               { value: inheritedValue, label: `Theo hóa đơn (${priceBooks.find((book) => (book.isDefault ? "" : book.id) === invoicePriceBook)?.name ?? "Giá Chung"})` },
-              ...priceBooks.map((book) => ({ value: book.id, label: book.name })),
+              ...bookOptions,
             ]}
           />
         </div>

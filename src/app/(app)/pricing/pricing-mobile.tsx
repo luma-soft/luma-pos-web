@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, ChevronRight, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
 import { cn } from "@/lib/utils";
-import { isPriceBookReadOnly, systemPriceBookType } from "@/lib/pricing/system-price-books";
+import { priceBookStatus } from "@/lib/pricing/price-book-rules";
+import { isPriceBookReadOnly, isSystemPriceBook, systemPriceBookType } from "@/lib/pricing/system-price-books";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { pricingUnitValue } from "./pricing-price-edit";
 import { pricingMoneyLabel } from "./pricing-unit-editors";
@@ -15,7 +16,16 @@ const quantity = (value: number) => new Intl.NumberFormat("vi-VN", { maximumFrac
 
 /** The base-unit price of `row` in `book` (the cost book reads the cost price). */
 export function pricingBookBasePrice(row: PricingRow, book: PricingBook) {
-  return systemPriceBookType(book) === "cost" ? row.costPrice : row.prices[book.id] ?? null;
+  return systemPriceBookType(book) === "cost" ? row.costPrice : row.prices[book.id] ?? row.formulaPrices?.[book.id] ?? null;
+}
+
+/** Why a price book is not on the POS now; nothing while it is in use. */
+export function PriceBookStateTag({ book }: { book: PricingBook }) {
+  const t = useTranslations("pricing.form.state");
+  const [now] = useState(() => Date.now());
+  const status = priceBookStatus(book, now);
+  if (status === "active") return null;
+  return <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-slate-500 max-lg:bg-canvas">{t(status)}</span>;
 }
 
 /**
@@ -45,6 +55,7 @@ export function PricingMobileToolbar({
         className={cn(box, "flex min-w-0 flex-1 items-center gap-2.5 px-3.5 text-left text-[17px]")}
       >
         <span className="min-w-0 flex-1 truncate">{book.name}</span>
+        <PriceBookStateTag book={book} />
         <ChevronsUpDown className="size-4 shrink-0 text-ios-label-secondary" strokeWidth={2.4} aria-hidden="true" />
       </button>
       <button
@@ -61,7 +72,7 @@ export function PricingMobileToolbar({
   );
 }
 
-/** iOS NativePriceBookFlowSheet: pick the price book; owners can add one. */
+/** iOS NativePriceBookFlowSheet: pick the price book; owners can add or edit one. */
 export function PricingBookPickerSheet({
   open,
   onClose,
@@ -69,71 +80,51 @@ export function PricingBookPickerSheet({
   selectedId,
   onSelect,
   onAdd,
+  onEdit,
 }: {
   open: boolean;
   onClose: () => void;
   books: PricingBook[];
   selectedId: string;
   onSelect: (bookId: string) => void;
-  onAdd?: (name: string) => Promise<boolean>;
+  onAdd?: () => void;
+  onEdit?: (book: PricingBook) => void;
 }) {
   const t = useTranslations("pricing");
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const close = () => {
-    setAdding(false);
-    setName("");
-    onClose();
-  };
   return (
-    <MobileActionSheet open={open} onClose={close} title={t("mobile.books")}>
+    <MobileActionSheet open={open} onClose={onClose} title={t("mobile.books")}>
       <div className="overflow-hidden rounded-[14px] bg-surface">
         {books.map((book) => (
-          <button
-            key={book.id}
-            type="button"
-            onClick={() => { onSelect(book.id); close(); }}
-            className="flex min-h-12 w-full items-center gap-3 border-b border-ios-stroke/40 px-4 text-left text-[17px] last:border-b-0 active:bg-black/[0.05]"
-          >
-            <span className="min-w-0 flex-1 truncate">{book.name}</span>
-            {isPriceBookReadOnly(book) && <span className="shrink-0 text-[13px] text-ios-label-secondary">{t("mobile.readOnly")}</span>}
-            {book.id === selectedId && <Check className="size-5 shrink-0 text-ios-accent" aria-hidden="true" />}
-          </button>
+          <div key={book.id} className="flex min-h-12 items-center border-b border-ios-stroke/40 last:border-b-0">
+            <button
+              type="button"
+              onClick={() => { onSelect(book.id); onClose(); }}
+              className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-4 text-left text-[17px] active:bg-black/[0.05]"
+            >
+              <span className="min-w-0 flex-1 truncate">{book.name}</span>
+              <PriceBookStateTag book={book} />
+              {isPriceBookReadOnly(book) && <span className="shrink-0 text-[13px] text-ios-label-secondary">{t("mobile.readOnly")}</span>}
+              {book.id === selectedId && <Check className="size-5 shrink-0 text-ios-accent" aria-hidden="true" />}
+            </button>
+            {onEdit && !isSystemPriceBook(book) && (
+              <button
+                type="button"
+                onClick={() => { onClose(); onEdit(book); }}
+                aria-label={t("form.edit", { name: book.name })}
+                className="grid size-12 shrink-0 place-items-center text-ios-accent active:bg-black/[0.05]"
+              >
+                <Pencil className="size-[18px]" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         ))}
       </div>
       {onAdd && (
         <div className="mt-ios-section overflow-hidden rounded-[14px] bg-surface">
-          {adding ? (
-            <form
-              className="flex items-center gap-2 px-4 py-2"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (!name.trim() || busy) return;
-                setBusy(true);
-                const ok = await onAdd(name.trim());
-                setBusy(false);
-                if (ok) close();
-              }}
-            >
-              <input
-                autoFocus
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder={t("newBookPlaceholder")}
-                aria-label={t("newBookPlaceholder")}
-                className="min-h-11 min-w-0 flex-1 bg-transparent text-[17px] outline-none"
-              />
-              <button type="submit" disabled={!name.trim() || busy} className="min-h-11 px-2 text-[17px] font-semibold text-ios-accent disabled:text-ios-label-tertiary">
-                {t("mobile.add")}
-              </button>
-            </form>
-          ) : (
-            <button type="button" onClick={() => setAdding(true)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[17px] text-ios-accent active:bg-black/[0.05]">
-              <Plus className="size-5" aria-hidden="true" />
-              {t("addBook")}
-            </button>
-          )}
+          <button type="button" onClick={() => { onClose(); onAdd(); }} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[17px] text-ios-accent active:bg-black/[0.05]">
+            <Plus className="size-5" aria-hidden="true" />
+            {t("addBook")}
+          </button>
         </div>
       )}
     </MobileActionSheet>
@@ -161,7 +152,9 @@ export function PricingMobileSummaryRow({
   onOpen: () => void;
 }) {
   const t = useTranslations("pricing.mobile");
+  const byFormulaLabel = useTranslations("pricing.form")("byFormula");
   const basePrice = pricingBookBasePrice(row, book);
+  const byFormula = row.prices[book.id] == null && row.formulaPrices?.[book.id] != null;
   const alternateUnits = (row.units ?? []).filter((unit) => unit.unitName !== row.baseUnit);
   const priceText = (value: number | null) => value == null ? t("noPrice") : pricingMoneyLabel(value);
   return (
@@ -184,6 +177,7 @@ export function PricingMobileSummaryRow({
         <span className={cn("text-[15px] font-semibold tabular-nums leading-5", basePrice == null && "font-normal text-ios-label-secondary")}>
           {row.baseUnit ? `${priceText(basePrice)} / ${row.baseUnit}` : priceText(basePrice)}
         </span>
+        {byFormula && <span className="text-[12px] leading-4 text-ios-label-secondary">{byFormulaLabel}</span>}
         {!editable && <span className="text-[12px] leading-4 text-ios-label-secondary">{t("readOnly")}</span>}
         {alternateUnits.map((unit) => (
           <span key={unit.id ?? unit.unitName} className="block">

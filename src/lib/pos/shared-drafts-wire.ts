@@ -82,6 +82,7 @@ function sharedProduct(rawValue: unknown): PosProduct {
     prices,
     children,
     priceBookTypes: object(raw.priceBookTypes),
+    unlistedPriceBookIds: Array.isArray(raw.unlistedPriceBookIds) ? raw.unlistedPriceBookIds : undefined,
   } as unknown as PosProduct;
 }
 
@@ -214,6 +215,7 @@ function sharedProductSnapshot(productValue: unknown): Record<string, unknown> {
     agentPrice: number(product.agentPrice ?? product.contractorPrice),
     prices: Object.fromEntries(Object.entries(object(product.prices)).map(([key, value]) => [key, value == null ? null : number(value)])),
     priceBookTypes: object(product.priceBookTypes),
+    unlistedPriceBookIds: Array.isArray(product.unlistedPriceBookIds) ? product.unlistedPriceBookIds : undefined,
     noFallbackPriceBookIds: [],
     stock: number(product.stock),
     booked: number(product.booked),

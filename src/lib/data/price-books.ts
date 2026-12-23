@@ -10,6 +10,10 @@ export async function getPriceBooks(...args: Parameters<typeof backend.getPriceB
   return callBackend("lib/data/price-books.ts#getPriceBooks", args);
 }
 
+export async function getSellablePriceBooks(...args: Parameters<typeof backend.getSellablePriceBooks>): Promise<Awaited<ReturnType<typeof backend.getSellablePriceBooks>>> {
+  return callBackend("lib/data/price-books.ts#getSellablePriceBooks", args);
+}
+
 export async function getPriceOverrides(...args: Parameters<typeof backend.getPriceOverrides>): Promise<Awaited<ReturnType<typeof backend.getPriceOverrides>>> {
   return callBackend("lib/data/price-books.ts#getPriceOverrides", args);
 }

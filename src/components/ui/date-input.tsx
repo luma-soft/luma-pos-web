@@ -12,6 +12,8 @@ type DateInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> 
   type: "date" | "datetime-local";
   /** Leaves room for a caller-rendered action (e.g. clear) beside the calendar icon. */
   wideTrailingInset?: boolean;
+  /** Text shown for the chosen value instead of the raw ISO value. */
+  displayValue?: string;
   /** Renders only an icon button (no text field) that opens the calendar; for inline quick edits. */
   triggerOnly?: boolean;
   triggerIcon?: React.ReactNode;
@@ -40,7 +42,7 @@ export function isDateInputValueValid(value: string, type: DateInputProps["type"
 
 /** Shared calendar and local date/time entry; never opens an OS date picker. */
 export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
-  ({ type, wideTrailingInset = false, triggerOnly = false, triggerIcon, triggerLabel, triggerClassName, value, defaultValue, name, className, min, max, disabled, readOnly, required, onInvalid, onChange, onKeyDown, onClick, placeholder, ...props }, forwardedRef) => {
+  ({ type, wideTrailingInset = false, displayValue, triggerOnly = false, triggerIcon, triggerLabel, triggerClassName, value, defaultValue, name, className, min, max, disabled, readOnly, required, onInvalid, onChange, onKeyDown, onClick, placeholder, ...props }, forwardedRef) => {
     const locale = useLocale();
     const vi = locale.startsWith("vi");
     // Phones open the calendar as a full-screen sheet (iOS parity).
@@ -208,7 +210,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           type="text"
           disabled={disabled}
           readOnly
-          value={committedValue}
+          value={displayValue ?? committedValue}
           placeholder={placeholder ?? (dateTime ? "YYYY-MM-DDTHH:mm" : "YYYY-MM-DD")}
           autoComplete="off"
           className={cn("h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 pr-12 text-base outline-none focus:border-primary-600 disabled:opacity-50 lg:text-sm", className, wideTrailingInset ? "pr-20" : "pr-12")}

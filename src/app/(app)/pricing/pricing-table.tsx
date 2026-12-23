@@ -6,12 +6,12 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Calculator, Check, ChevronDown, Loader2, Pencil, Plus, X } from "lucide-react";
 import { settleAction } from "@/lib/settle-action";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import { DataTableShell, stopRowToggle, type DataTableColumn } from "@/components/data-table";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Select } from "@/components/ui/select";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
-import { createPriceBook, renamePriceBook, deletePriceBook, setProductPrice, setProductCostPrice, applyPriceFormulaAll, type PriceFormulaBase } from "@/lib/actions/price-books";
+import { deletePriceBook, setProductPrice, setProductCostPrice, applyPriceFormulaAll, type PriceFormulaBase } from "@/lib/actions/price-books";
 import { comparePriceBooks, isPriceBookReadOnly, isSystemPriceBook, systemPriceBookType, type SystemPriceBookType } from "@/lib/pricing/system-price-books";
 import { reconcilePricingRows } from "./pricing-rows";
 import { preparePricingPriceEdit, resolvePricingPriceEdit, type PricingPriceEdit } from "./pricing-price-edit";
@@ -23,15 +23,19 @@ import { UnitPriceConfirmation } from "../products/new/unit-price-confirmation";
 import type { EditablePriceUnit, UnitPriceChoice, UnitPricingSnapshot } from "@/lib/products/unit-price-edit";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
-import { PricingBookPickerSheet, PricingMobileSummaryRow, PricingMobileToolbar } from "./pricing-mobile";
+import type { PriceBookFormula, PriceBookRules } from "@/lib/pricing/price-book-rules";
+import { PriceBookForm } from "./price-book-form";
+import { PriceBookStateTag, PricingBookPickerSheet, PricingMobileSummaryRow, PricingMobileToolbar } from "./pricing-mobile";
 
-export interface PricingBook {
+export interface PricingBook extends PriceBookRules {
   id: string;
   name: string;
   isDefault: boolean;
   sortOrder: number;
   systemType?: SystemPriceBookType | null;
   costBased?: boolean;
+  /** Only owners and managers receive it. */
+  formula?: PriceBookFormula | null;
 }
 export interface PricingRow {
   id: string;
@@ -43,14 +47,21 @@ export interface PricingRow {
   units?: EditablePriceUnit[];
   costPrice: number | null;
   lastPurchase: number | null;
+  /** Prices typed in per book; null in a custom book without one. */
   prices: Record<string, number | null>;
+  /** Automatic prices of custom books, for products without a price typed in. */
+  formulaPrices?: Record<string, number>;
 }
 
 type PriceEditorLabels = {
   formulaTitle: string;
   belowCost: string;
   noData: string;
+  byFormula: string;
 };
+
+/** The table remounts when a book changes; keep the book picked on a phone. */
+let lastMobileBookId = "";
 
 function priceColumnWidth(book: PricingBook): number {
   switch (systemPriceBookType(book)) {
@@ -76,7 +87,8 @@ function PricingBookLabel({ book }: { book: PricingBook }) {
     : type === "list"
       ? "Giá niêm yết công ty, dùng làm giá gốc để chiết khấu cho khách. Cập nhật độc lập với chiết khấu nhập hàng."
       : undefined;
-  return description ? <span tabIndex={0} title={description} className="cursor-help underline decoration-dotted underline-offset-4">{book.name}</span> : book.name;
+  return description ? <span tabIndex={0} title={description} className="cursor-help underline decoration-dotted underline-offset-4">{book.name}</span>
+    : <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-x-1.5">{book.name}<PriceBookStateTag book={book} /></span>;
 }
 
 function PriceBookBaseEditor({
@@ -119,7 +131,9 @@ function PriceBookBaseEditor({
   const catalogue = systemPriceBookType(book) === "list";
   const inputWidthClass = pricingInputWidthClass(book);
   const fallback = !isSystemPriceBook(book) && book.id !== defaultBookId && value == null;
-  const belowCost = !costSource && row.costPrice != null && value != null && value > 0 && value < row.costPrice;
+  const formulaValue = fallback ? row.formulaPrices?.[book.id] : undefined;
+  const sellingValue = value ?? formulaValue;
+  const belowCost = !costSource && row.costPrice != null && sellingValue != null && sellingValue > 0 && sellingValue < row.costPrice;
 
   return (
     <div
@@ -145,7 +159,7 @@ function PriceBookBaseEditor({
         <MoneyInput
           decimals={2}
           value={value ?? ""}
-          placeholder={fallback ? pricingMoneyLabel(row.prices[defaultBookId] ?? 0) : catalogue ? labels.noData : "—"}
+          placeholder={fallback ? formulaValue != null ? formatNumber(formulaValue) : pricingMoneyLabel(row.prices[defaultBookId] ?? 0) : catalogue ? labels.noData : "—"}
           onChange={onChange}
           disabled={saving}
           onKeyDown={(event) => {
@@ -163,8 +177,9 @@ function PriceBookBaseEditor({
             (saving || saved) && "pl-7",
             belowCost ? "border-red-400 text-er" : "border-slate-200 dark:border-slate-700",
             fallback && "text-slate-400",
+            formulaValue != null && (belowCost ? "placeholder:text-er" : "placeholder:text-foreground"),
           )}
-          title={belowCost ? labels.belowCost : undefined}
+          title={belowCost ? labels.belowCost : formulaValue != null ? labels.byFormula : undefined}
           aria-label={book.name}
         />
         {/* Keep save feedback inside the field: table cells clip overflow. */}
@@ -239,7 +254,7 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     const base = fBase === "cost" ? row.costPrice
       : fBase === "lastPurchase" ? row.lastPurchase
       : fBase === "list" ? row.prices[listBookId] ?? null
-      : (row.prices[bookId] ?? (book && systemPriceBookType(book) === "list" ? null : row.prices[defaultBookId] ?? 0));
+      : (row.prices[bookId] ?? row.formulaPrices?.[bookId] ?? (book && systemPriceBookType(book) === "list" ? null : row.prices[defaultBookId] ?? 0));
     if (base == null) return null;
     return formulaPrice(base, fOp, fAmount, fUnit);
   }
@@ -268,9 +283,8 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
   }
 
   // quản lý bảng giá
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  // null = closed; "new" or the book being edited.
+  const [bookForm, setBookForm] = useState<PricingBook | "new" | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<PricingBook | null>(null);
   const [deletingBook, setDeletingBook] = useState(false);
   const deleteDialogRef = useRef<HTMLDivElement>(null);
@@ -287,7 +301,11 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
   const defaultBookId = books.find((b) => b.isDefault)?.id ?? books[0]?.id ?? "";
   // Phones (iOS NativePriceBooksView): one selected book, read-only rows, and a
   // price editor sheet per product instead of inline inputs for every book.
-  const [mobileBookId, setMobileBookId] = useState("");
+  const [mobileBookId, setMobileBookId] = useState(() => lastMobileBookId);
+  function rememberMobileBook(bookId: string) {
+    lastMobileBookId = bookId;
+    setMobileBookId(bookId);
+  }
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const mobileBook = books.find((b) => b.id === mobileBookId) ?? books.find((b) => b.id === defaultBookId) ?? books[0];
@@ -319,17 +337,17 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     };
   }, [bookMenuOpen]);
 
-  async function addMobileBook(name: string) {
-    setError("");
-    const res = await settleAction(createPriceBook(name));
-    if (!res.ok) {
-      setError(t(res.error as never));
-      return false;
+  /** The catalog recalculates every price of the book; show a new book right away. */
+  function bookSaved(bookId: string, created: boolean) {
+    setBookForm(null);
+    if (created) {
+      setVisibleColumnKeys((current) => new Set([
+        ...(current ?? columns.filter((column) => column.required || column.defaultVisible !== false).map((column) => column.key)),
+        `book:${bookId}`,
+      ]));
+      rememberMobileBook(bookId);
     }
-    setBooks((b) => [...b, { id: res.data.id, name: res.data.name, isDefault: false, sortOrder: b.length }]);
-    setRows((rs) => rs.map((r) => ({ ...r, prices: { ...r.prices, [res.data.id]: null } })));
-    setMobileBookId(res.data.id);
-    return true;
+    router.refresh();
   }
 
   function openMobileBulkAdjust() {
@@ -337,30 +355,6 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     if (!first || !mobileBook || isPriceBookReadOnly(mobileBook)) return;
     openFormula(first.id, mobileBook.id);
     setFAll(true);
-  }
-
-  async function addBook() {
-    const name = newName.trim();
-    if (!name) { setCreating(false); return; }
-    setError("");
-    const res = await settleAction(createPriceBook(name));
-    if (res.ok) {
-      setBooks((b) => [...b, { id: res.data.id, name: res.data.name, isDefault: false, sortOrder: b.length }]);
-      setRows((rs) => rs.map((r) => ({ ...r, prices: { ...r.prices, [res.data.id]: null } })));
-      setNewName("");
-      setCreating(false);
-    } else setError(t(res.error as never));
-  }
-
-  async function rename(id: string, name: string) {
-    const book = books.find((item) => item.id === id);
-    if (!book || isSystemPriceBook(book)) return;
-    setEditing(null);
-    const n = name.trim();
-    if (!n) return;
-    setBooks((b) => b.map((x) => (x.id === id ? { ...x, name: n } : x)));
-    const res = await settleAction(renamePriceBook(id, n));
-    if (!res.ok) setError(t(res.error as never));
   }
 
   async function removeBook(id: string) {
@@ -512,6 +506,7 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
     formulaTitle: t("pricing.formula.title"),
     belowCost: t("pricing.belowCost"),
     noData: t("dashboard.noData"),
+    byFormula: t("pricing.form.byFormula"),
   };
 
   const columns: DataTableColumn<PricingRow>[] = [
@@ -665,79 +660,40 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                    {editing?.id === b.id ? (
-                      <input
-                        autoFocus
-                        value={editing.name}
-                        onChange={(e) => setEditing({ id: b.id, name: e.target.value })}
-                        onBlur={() => rename(b.id, editing.name)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") rename(b.id, editing.name);
-                          if (e.key === "Escape") { e.preventDefault(); setEditing(null); }
-                        }}
-                        className="min-h-9 min-w-0 flex-1 rounded border border-primary-400 bg-surface px-2 text-sm min-h-11 lg:min-h-0 min-w-11 lg:min-w-0"
-                      />
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitemcheckbox"
-                          aria-checked={visible}
-                          aria-disabled={required}
-                          disabled={required}
-                          onClick={() => setBookVisible(b.id, !visible)}
-                          className={cn(
-                            "min-w-0 flex-1 truncate text-left text-sm",
-                            required && "cursor-default font-semibold",
-                            "min-h-11 lg:min-h-0 min-w-11 lg:min-w-0",
-                          )}
-                        >
-                          {b.name}
-                        </button>
-                        {!isSystemPriceBook(b) && <button
-                          type="button"
-                          onClick={() => setEditing({ id: b.id, name: b.name })}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-surface hover:text-primary-600 min-h-11 lg:min-h-0 min-w-11 lg:min-w-0"
-                          title={t("common.edit")}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>}
-                        {!isSystemPriceBook(b) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBookMenuOpen(false);
-                              setDeleteCandidate(b);
-                            }}
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-surface hover:text-red-500 min-h-11 lg:min-h-0 min-w-11 lg:min-w-0"
-                            title={t("common.delete")}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={visible}
+                      aria-disabled={required}
+                      disabled={required}
+                      onClick={() => setBookVisible(b.id, !visible)}
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center gap-2 text-left text-sm",
+                        required && "cursor-default font-semibold",
+                        "min-h-11 lg:min-h-0 min-w-11 lg:min-w-0",
+                      )}
+                    >
+                      <span className="truncate">{b.name}</span>
+                      <PriceBookStateTag book={b} />
+                    </button>
+                    {canViewPurchasePrices && !required && <button
+                      type="button"
+                      onClick={() => { setBookMenuOpen(false); setBookForm(b); }}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-surface hover:text-primary-600 min-h-11 lg:min-h-0 min-w-11 lg:min-w-0"
+                      title={t("pricing.form.edit", { name: b.name })}
+                      aria-label={t("pricing.form.edit", { name: b.name })}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>}
                   </div>
                 );
               })}
             </div>
           )}
         </div>
-        {creating ? (
-          <input
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onBlur={addBook}
-            onKeyDown={(e) => { if (e.key === "Enter") addBook(); if (e.key === "Escape") { e.preventDefault(); setCreating(false); setNewName(""); } }}
-            placeholder={t("pricing.newBookPlaceholder")}
-            className="min-h-11 w-36 rounded-lg border border-primary-400 bg-surface px-2 text-sm"
-          />
-        ) : (
-          <button onClick={() => setCreating(true)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-dashed border-border px-2.5 text-sm text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-950/40 min-w-11">
-            <Plus className="w-3.5 h-3.5" /> {t("pricing.addBook")}
-          </button>
-        )}
+        {canViewPurchasePrices && <button type="button" onClick={() => setBookForm("new")} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-dashed border-border px-2.5 text-sm text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-950/40 min-w-11">
+          <Plus className="w-3.5 h-3.5" /> {t("pricing.addBook")}
+        </button>}
         {error && <span className="text-xs text-er ml-auto">{error}</span>}
       </div>
 
@@ -777,8 +733,9 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
         onClose={() => setBookPickerOpen(false)}
         books={books}
         selectedId={mobileBook.id}
-        onSelect={setMobileBookId}
-        onAdd={addMobileBook}
+        onSelect={rememberMobileBook}
+        onAdd={canViewPurchasePrices ? () => setBookForm("new") : undefined}
+        onEdit={canViewPurchasePrices ? setBookForm : undefined}
       />}
       {(() => {
         const row = editingRowId ? rows.find((candidate) => candidate.id === editingRowId) : undefined;
@@ -827,6 +784,13 @@ export function PricingTable({ books: initialBooks, rows: initialRows, total, re
           </MobileActionSheet>
         );
       })()}
+      {bookForm && <PriceBookForm
+        books={books}
+        book={bookForm === "new" ? null : bookForm}
+        onClose={() => setBookForm(null)}
+        onSaved={bookSaved}
+        onDelete={(book) => { setBookForm(null); setDeleteCandidate(book); }}
+      />}
       {pendingPriceEdit && <UnitPriceConfirmation name={productDisplayName(pendingPriceEdit.row)} before={pendingPriceEdit.before}
         draft={pendingPriceEdit.draft} books={pendingPriceEdit.books}
         resolveChoice={(mode, source) => resolvePricingPriceEdit(pendingPriceEdit, mode, source).draft}

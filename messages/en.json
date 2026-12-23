@@ -2805,7 +2805,11 @@
       "emptyCart": "Cart is empty.",
       "draftAlreadyFinalized": "This saved order has already been checked out or deleted. Refresh the order list before continuing.",
       "offlineSyncDisabled": "Can't reach the server and offline sync is off in this browser. The cart is kept; retry when online or turn on offline sync in Settings › Offline sync.",
-      "partialNeedsCustomer": "Partial payment: choose a customer to record the rest as debt."
+      "partialNeedsCustomer": "Partial payment: choose a customer to record the rest as debt.",
+      "priceBookUnavailable": "This price book is switched off or no longer valid. Choose another one; the cart is kept.",
+      "priceBookUserMismatch": "You cannot use this price book. Choose another one.",
+      "priceBookCustomerMismatch": "This price book does not apply to the selected customer's group. Choose another one.",
+      "priceBookItemBlocked": "This price book only sells products that are in it. Remove the products without a price or choose another book."
     },
     "pricingConflict": {
       "refresh": "Refresh prices to reselect",
@@ -3065,6 +3069,15 @@
       "cannotSubmit": "Remove the quick line before completing the invoice, quote, or booking.",
       "invalid": "Enter a valid product name, unit, and selling price.",
       "menuHint": "Add a temporary line to the sale"
+    },
+    "priceBookRules": {
+      "outsideTitle": "Product outside the price book",
+      "outsideWarn": "{name} is not in the “{book}” price book. It was added at the common price.",
+      "outsideBlocked": "{name} is not in the “{book}” price book, so it cannot be added.",
+      "switchWarn": "{n} products are not in the “{book}” price book and use the common price.",
+      "switchBlocked": "The “{book}” price book only sells products that are in it. {n} products in this order have no price: {names}.",
+      "customerMismatch": "The “{book}” price book does not apply to this customer. Switched to {fallback}.",
+      "ended": "The “{book}” price book has ended. Switched to {fallback}."
     }
   },
   "stub": {
@@ -7012,7 +7025,13 @@
       "priceUnavailable": "This product has no price in this price book. Choose another price book.",
       "priceChanged": "Prices or units changed elsewhere. Reload and review the changes before saving.",
       "systemReadOnly": "System price books update automatically and cannot be edited or deleted.",
-      "cannotDeleteDefault": "Cannot delete default price book"
+      "cannotDeleteDefault": "Cannot delete default price book",
+      "nameRequired": "Enter a price book name.",
+      "validityInvalid": "The end time must be after the start time.",
+      "percentInvalid": "Invalid percentage. The largest reduction is 100%.",
+      "formulaBaseInvalid": "Prices cannot be calculated from this book. Choose a book that has no formula.",
+      "formulaBaseInUse": "Another book calculates its prices from this one, so this book cannot use a formula.",
+      "deleteBaseInUse": "Another book calculates its prices from this one. Change that book's formula before deleting."
     },
     "formula": {
       "title": "Set price by formula",
@@ -7030,6 +7049,75 @@
       "readOnly": "View only",
       "add": "Add",
       "unitOption": "{unit} · 1 {unit} = {qty} {base}"
+    },
+    "form": {
+      "createTitle": "New price book",
+      "editTitle": "Edit price book",
+      "tabInfo": "Details",
+      "tabScope": "Who can use it",
+      "name": "Price book name",
+      "namePlaceholder": "Enter a price book name",
+      "validity": "Validity",
+      "validityHint": "When the price book applies, and its status",
+      "from": "From",
+      "to": "To",
+      "noStart": "No limit",
+      "noEnd": "No limit",
+      "clearDate": "Remove limit",
+      "status": "Status",
+      "statusOn": "In use",
+      "statusOff": "Not in use",
+      "formula": "Price formula",
+      "formulaHint": "Calculate prices from the cost, purchase price or the price in another book",
+      "newPrice": "New price",
+      "base": "Base price book",
+      "basePlaceholder": "Choose a price book",
+      "noBase": "No formula",
+      "amount": "Adjustment",
+      "increase": "Add",
+      "decrease": "Subtract",
+      "round": "Round prices automatically to",
+      "roundStep": "Rounding unit",
+      "roundSteps": {
+        "1": "1 đồng",
+        "10": "10 đồng",
+        "100": "100 đồng",
+        "1000": "1,000 đồng",
+        "10000": "10,000 đồng"
+      },
+      "roundInfo": "Formula prices are rounded to the nearest unit. For example, to 1,000 đồng: 12,500 becomes 13,000.",
+      "example": "Example: {base} becomes {price}",
+      "formulaNote": "Prices follow the base book when it changes. A price typed in for a product still wins.",
+      "costNote": "Cashiers see prices calculated from {base}, so they may work that price out.",
+      "clearManual": "Delete {n} typed-in prices so every product follows the formula",
+      "sale": "When a cashier sells with this price book",
+      "saleHint": "What happens with products the book has no price for",
+      "allow": "Products outside the price book can be added",
+      "warn": "Warn when adding a product outside the price book",
+      "block": "Only products in this price book can be added",
+      "blockInfo": "A product is in the book when it has a typed-in price or a formula price.",
+      "allowInfo": "Products outside the book sell at the common price.",
+      "customers": "Customers",
+      "allCustomers": "All customers",
+      "someCustomers": "By customer group",
+      "customersInfo": "Walk-in customers count as the Retail group.",
+      "staff": "Sellers",
+      "allStaff": "All staff",
+      "someStaff": "Choose staff",
+      "staffInfo": "Owners and managers can always use every price book.",
+      "noStaff": "There are no sales staff yet.",
+      "pickOne": "Choose at least one, or switch back to all.",
+      "skip": "Cancel",
+      "save": "Save",
+      "delete": "Delete",
+      "loadFailed": "Could not load the price book settings.",
+      "edit": "Edit price book {name}",
+      "state": {
+        "inactive": "Not in use",
+        "upcoming": "Upcoming",
+        "expired": "Expired"
+      },
+      "byFormula": "By formula"
     }
   },
   "stocktakes": {

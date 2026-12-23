@@ -262,7 +262,11 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
         : [],
       includeProductSkus: CAMERA_QUOTE_UTILITY_SKUS,
       includeProductCategories: ["Camera giám sát"],
+      retainedPriceBookIds: sourceInvoice && sourceInvoice.mode !== "copy"
+        ? [sourceInvoice.priceBookId, ...(sourceInvoice.items ?? []).map((item) => item.priceBookId)].filter((id): id is string => !!id)
+        : [],
       role: context.role,
+      userId: context.userId,
       sort: defaultSort,
     }),
     getStoreSettings(context.storeId),

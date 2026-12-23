@@ -5,7 +5,7 @@
 
 import type * as backend from "@backend/lib/actions/price-books";
 import { callBackend } from "@/lib/backend/rpc";
-export type { PriceFormulaBase } from "@backend/lib/actions/price-books";
+export type { PriceFormulaBase, PriceBookFormOptions } from "@backend/lib/actions/price-books";
 
 export async function applyPriceFormulaAll(...args: Parameters<typeof backend.applyPriceFormulaAll>): Promise<Awaited<ReturnType<typeof backend.applyPriceFormulaAll>>> {
   return callBackend("lib/actions/price-books.ts#applyPriceFormulaAll", args);
@@ -13,6 +13,14 @@ export async function applyPriceFormulaAll(...args: Parameters<typeof backend.ap
 
 export async function createPriceBook(...args: Parameters<typeof backend.createPriceBook>): Promise<Awaited<ReturnType<typeof backend.createPriceBook>>> {
   return callBackend("lib/actions/price-books.ts#createPriceBook", args);
+}
+
+export async function updatePriceBook(...args: Parameters<typeof backend.updatePriceBook>): Promise<Awaited<ReturnType<typeof backend.updatePriceBook>>> {
+  return callBackend("lib/actions/price-books.ts#updatePriceBook", args);
+}
+
+export async function getPriceBookFormOptions(...args: Parameters<typeof backend.getPriceBookFormOptions>): Promise<Awaited<ReturnType<typeof backend.getPriceBookFormOptions>>> {
+  return callBackend("lib/actions/price-books.ts#getPriceBookFormOptions", args);
 }
 
 export async function renamePriceBook(...args: Parameters<typeof backend.renamePriceBook>): Promise<Awaited<ReturnType<typeof backend.renamePriceBook>>> {

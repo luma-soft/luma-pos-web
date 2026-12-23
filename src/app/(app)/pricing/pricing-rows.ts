@@ -1,8 +1,20 @@
 import type { ProductCatalogItem } from "@/lib/product-catalog";
+import { isSystemPriceBook, type PriceBookSource } from "@/lib/pricing/system-price-books";
 import type { PricingRow } from "./pricing-table";
 
 /** Keep product identity metadata when projecting catalog entries into price rows. */
-export function toPricingRow(product: ProductCatalogItem, books: { id: string }[], canViewPurchasePrices: boolean): PricingRow {
+export function toPricingRow(product: ProductCatalogItem, books: (PriceBookSource & { id: string })[], canViewPurchasePrices: boolean): PricingRow {
+  const prices: PricingRow["prices"] = {}, formulaPrices: Record<string, number> = {};
+  for (const book of books) {
+    const price = product.prices[book.id] == null ? null : Number(product.prices[book.id]);
+    if (isSystemPriceBook(book) || !product.unlistedPriceBookIds) { prices[book.id] = price; continue; }
+    // The catalog holds selling prices. An edit is checked against the price
+    // typed in for the product, so keep that apart from a calculated price.
+    const listed = !product.unlistedPriceBookIds.includes(book.id);
+    const typed = product.priceOverrides ? product.priceOverrides[book.id] : listed ? price : null;
+    prices[book.id] = typed == null ? null : Number(typed);
+    if (typed == null && listed && price != null) formulaPrices[book.id] = price;
+  }
   return {
     id: product.id,
     sku: product.sku,
@@ -17,10 +29,8 @@ export function toPricingRow(product: ProductCatalogItem, books: { id: string }[
     })),
     costPrice: canViewPurchasePrices && product.costPrice != null ? Number(product.costPrice) : null,
     lastPurchase: canViewPurchasePrices && product.lastPurchaseNetPrice != null ? Number(product.lastPurchaseNetPrice) : null,
-    prices: Object.fromEntries(books.map((book) => {
-      const value = product.prices[book.id];
-      return [book.id, value == null ? null : Number(value)];
-    })),
+    prices,
+    formulaPrices,
   };
 }
 
