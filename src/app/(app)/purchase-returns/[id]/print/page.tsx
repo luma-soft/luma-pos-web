@@ -18,7 +18,7 @@ export default async function PrintInventoryDocument({ params, searchParams }: {
       <PrintDoc template={template} size={size} title={doc.status === "draft" ? "PHIẾU TRẢ HÀNG NHẬP (NHÁP)" : "PHIẾU TRẢ HÀNG NHẬP"} code={doc.code} date={doc.createdAt}
         partyLabel="Nhà cung cấp" partyName={doc.supplierName}
         sellerLabel="Người lập" sellerName={doc.createdByName}
-        items={doc.items.map((i) => ({ id: i.id, name: i.productName, sku: i.sku, unitName: i.unitName, quantity: Number(i.quantity), unitPrice: Number(i.returnUnitCost), total: Number(i.total) }))}
+        items={doc.items.map((i) => ({ id: i.id, name: i.productName, variantName: i.productVariantName, specs: i.productSpecs, sku: i.sku, unitName: i.unitName, quantity: Number(i.quantity), unitPrice: Number(i.returnUnitCost), total: Number(i.total) }))}
         totals={[{ label: "Tổng tiền hàng", value: Number(doc.subtotal) }, { label: "Giảm giá", value: Number(doc.discount), negative: true }, { label: "Thuế", value: Number(doc.tax) }]}
         grandTotalLabel="Tổng tiền trả hàng" grandTotal={Number(doc.totalRefund)}
         afterTotals={[{ label: "Tiền hoàn", value: Number(doc.refundAmount) }, { label: "Cấn trừ công nợ", value: Number(doc.debtAmount) }]}

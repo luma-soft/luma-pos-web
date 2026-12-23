@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { defaultTemplate } from "@/lib/print/template-shared";
@@ -40,5 +41,13 @@ for (const size of ["a4", "a5", "k80"]) {
 for (const size of ["a4", "a5", "k80"]) {
   test(`${size} print hides the subtotal row when there are no adjustments`, () => {
     expect(render(size)).not.toContain("Tạm tính");
+  });
+}
+
+for (const page of ["orders/[id]", "purchases/[id]", "returns/[id]", "purchase-returns/[id]", "internal-use/[id]"]) {
+  test(`the ${page} print passes the variant of each line`, () => {
+    const source = readFileSync(new URL(`../../app/(app)/${page}/print/page.tsx`, import.meta.url), "utf8");
+    expect(source).toContain("variantName: i.productVariantName");
+    expect(source).toContain("specs: i.productSpecs");
   });
 }

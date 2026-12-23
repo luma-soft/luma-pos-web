@@ -45,6 +45,8 @@ export default async function PrintReturnPage({ params, searchParams }: Props) {
           items={ret.items.map((i) => ({
             id: i.id,
             name: i.productName,
+            variantName: i.productVariantName,
+            specs: i.productSpecs,
             unitName: i.unitName,
             quantity: Number(i.quantity),
             unitPrice: Number(i.unitPrice),

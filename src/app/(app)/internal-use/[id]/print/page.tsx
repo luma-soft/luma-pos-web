@@ -19,7 +19,7 @@ export default async function PrintInventoryDocument({ params, searchParams }: {
       <PrintDoc template={template} size={size} title="PHIẾU XUẤT NỘI BỘ" code={doc.code} date={doc.createdAt}
         partyLabel="Người nhận / bộ phận" partyName={doc.department ?? "—"}
         sellerLabel="Người lập" sellerName={doc.createdByName}
-        items={doc.items.map((i) => ({ id: i.id, name: i.productName, sku: i.sku, unitName: i.unitName, quantity: Number(i.quantity), unitPrice: Number(i.unitCost), total: Number(i.total) }))}
+        items={doc.items.map((i) => ({ id: i.id, name: i.productName, variantName: i.productVariantName, specs: i.productSpecs, sku: i.sku, unitName: i.unitName, quantity: Number(i.quantity), unitPrice: Number(i.unitCost), total: Number(i.total) }))}
         totals={[]}
         grandTotalLabel="Tổng giá trị" grandTotal={Number(doc.totalCost)}
         afterTotals={[]}
