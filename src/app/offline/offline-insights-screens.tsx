@@ -179,7 +179,8 @@ export function OfflineMoreScreen({ role, features, serviceJobsSaved = false }: 
           {row(Routes.Notifications, BellDot, t("nav.notifications"), false)}
           {manager && row(Routes.Reports, BarChart3, t("nav.reports"), true)}
           {manager && row(`${Routes.Finance}?tab=summary`, Wallet, t("nav.groups.finance"), false)}
-          {manager && row(Routes.Accounting, BookOpen, t("mobile.more.accountingTax"), false)}
+          {manager && row(Routes.Accounting, BookOpen, t("nav.accounting"), false)}
+          {manager && row(Routes.TaxDeclarations, FileText, t("nav.taxDeclarations"), false)}
         </MobileListSection>
         {(sales || serviceJobsSaved) && (
           <MobileListSection>

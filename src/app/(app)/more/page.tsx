@@ -6,6 +6,7 @@ import {
   Camera,
   Clock3,
   Cpu,
+  FileText,
   Images,
   Lightbulb,
   Settings,
@@ -63,7 +64,8 @@ export default async function MorePage() {
     ...(sales && context.features.rang_dong_price_list ? [{ href: Routes.RangDongSmartPriceList, label: t("mobile.more.rangDongPriceList"), subtitle: t("mobile.more.rangDongPriceListHint"), external: true }] : []),
     ...(manager ? [
       { href: Routes.Finance, label: t("nav.groups.finance"), subtitle: t("mobile.more.financeHint") },
-      { href: Routes.Accounting, label: t("mobile.more.accountingTax") },
+      { href: Routes.Accounting, label: t("nav.accounting") },
+      { href: Routes.TaxDeclarations, label: t("nav.taxDeclarations") },
     ] : []),
     ...(sales && context.features.field_services ? [{ href: Routes.ServiceJobs, label: t("mobile.more.serviceJobs") }] : []),
     ...(sales ? [{ href: `${Routes.Sales}?tab=returns`, label: t("nav.returns"), subtitle: t("mobile.more.returnsHint") }] : []),
@@ -104,7 +106,8 @@ export default async function MorePage() {
             <MobileListRow href={Routes.Notifications} icon={BellDot} title={t("nav.notifications")} />
             {manager && <MobileListRow href={Routes.Reports} icon={BarChart3} title={t("nav.reports")} />}
             {manager && <MobileListRow href={`${Routes.Finance}?tab=summary`} icon={Wallet} title={t("nav.groups.finance")} />}
-            {manager && <MobileListRow href={Routes.Accounting} icon={BookOpen} title={t("mobile.more.accountingTax")} />}
+            {manager && <MobileListRow href={Routes.Accounting} icon={BookOpen} title={t("nav.accounting")} />}
+            {manager && <MobileListRow href={Routes.TaxDeclarations} icon={FileText} title={t("nav.taxDeclarations")} />}
           </MobileListSection>
 
           {sales && (

@@ -18,6 +18,10 @@ export async function getRevenueStatistics(...args: Parameters<typeof backend.ge
   return callBackend("lib/data/accounting.ts#getRevenueStatistics", args);
 }
 
+export async function getOtherTaxes(...args: Parameters<typeof backend.getOtherTaxes>): Promise<Awaited<ReturnType<typeof backend.getOtherTaxes>>> {
+  return callBackend("lib/data/accounting.ts#getOtherTaxes", args);
+}
+
 export async function getAccountingAuxiliaryBooks(...args: Parameters<typeof backend.getAccountingAuxiliaryBooks>): Promise<Awaited<ReturnType<typeof backend.getAccountingAuxiliaryBooks>>> {
   return callBackend("lib/data/accounting.ts#getAccountingAuxiliaryBooks", args);
 }

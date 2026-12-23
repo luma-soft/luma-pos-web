@@ -301,6 +301,14 @@
       "taxNotDue": "Doanh thu từ đầu năm chưa vượt 1 tỷ đồng nên chưa phải nộp thuế.",
       "taxCoversFrom": "Thuế tính trên doanh thu từ {date} vì trong kỳ này doanh thu vượt 1 tỷ đồng.",
       "hint": "Mỗi ngày một dòng tổng, đã trừ hàng trả. Sổ này cửa hàng tự lưu, không phải nộp cho cơ quan thuế."
+    },
+    "otherTaxTypes": {
+      "excise": "Thuế tiêu thụ đặc biệt",
+      "resource": "Thuế tài nguyên",
+      "environment": "Thuế bảo vệ môi trường",
+      "import_export": "Thuế xuất/nhập khẩu",
+      "land": "Thuế sử dụng đất",
+      "other": "Thuế khác"
     }
   },
   "admin": {
@@ -1542,7 +1550,6 @@
       "preferences": "Tùy chọn ứng dụng",
       "searchPrompt": "Tìm tính năng",
       "noResultsTitle": "Không có kết quả",
-      "accountingTax": "Sổ kế toán & thuế",
       "serviceJobs": "Lệnh việc",
       "account": "Tài khoản",
       "logoutConfirmTitle": "Đăng xuất?",
@@ -2370,44 +2377,45 @@
       }
     },
     "accounting": {
-      "title": "Sổ kế toán & thuế",
+      "title": "Sổ kế toán",
       "year": "Năm {year}",
-      "tabRevenue": "Doanh thu",
-      "tabBooks": "Sổ chi tiết",
-      "tabTax": "Kê khai",
+      "tabs": {
+        "overview": "Thống kê doanh thu",
+        "revenue": "Sổ doanh thu",
+        "ledgers": "Sổ chi tiết",
+        "otherTax": "Thuế khác"
+      },
       "loadError": "Không tải được dữ liệu kế toán",
       "retry": "Thử lại",
-      "revenueTitle": "Sổ doanh thu",
-      "revenueTotal": "Tổng doanh thu trong năm",
-      "revenueEmpty": "Chưa có doanh thu trong năm.",
       "entries": "Giao dịch",
       "unconfiguredTitle": "Chưa cấu hình phương pháp thuế",
-      "unconfiguredSubtitle": "Chọn đúng mẫu sổ trong cài đặt thuế trên web.",
+      "openTaxSettings": "Mở cài đặt thuế",
+      "periodTotal": "Tổng doanh thu trong kỳ",
       "cashCount": "Sổ chi tiết tiền (S2e-HKD)",
       "inventoryCount": "Sổ chi tiết hàng hóa (S2d-HKD)",
-      "taxesCount": "Nghĩa vụ thuế khác (S3a-HKD)",
       "recentCash": "Giao dịch tiền gần nhất",
       "cashEmpty": "Chưa có giao dịch tiền.",
-      "bankAccountsCount": "Tài khoản trong bảng kê 01/BK-STK",
-      "declarations": "Tờ khai",
-      "taxEmpty": "Chưa có tờ khai trong năm này.",
       "yearPicker": "Chọn năm",
-      "growthUp": "Tăng {percent}% so với cùng kỳ",
-      "growthDown": "Giảm {percent}% so với cùng kỳ",
-      "sales": "Bán hàng",
-      "returns": "Trả hàng",
-      "einvoiced": "Đã xuất HĐ điện tử",
-      "thresholdTitle": "Ngưỡng chịu thuế 1 tỷ/năm",
-      "remaining": "Còn {amount} nữa mới phải nộp thuế.",
-      "crossed": "Đã vượt ngưỡng từ tháng {month}.",
-      "vat": "Thuế GTGT ước tính",
-      "pit": "Thuế TNCN ước tính",
-      "unknown": "Chưa tính được",
-      "byMonth": "Theo tháng",
-      "month": "Tháng {month}",
-      "quarter": "Quý {quarter}",
-      "documents": "{sales} hóa đơn, {returns} phiếu trả",
-      "monthDays": "Các ngày trong tháng {month}"
+      "documentType": "Loại giao dịch",
+      "documentTypes": {
+        "all": "Tất cả giao dịch",
+        "sale": "Bán hàng",
+        "return": "Trả hàng"
+      },
+      "einvoice": "HĐ điện tử",
+      "einvoices": {
+        "all": "Tất cả HĐ điện tử",
+        "issued": "Đã phát hành HĐĐT",
+        "none": "Chưa có HĐĐT"
+      },
+      "einvoiceNumber": "HĐ điện tử {number}",
+      "activityRates": "{name} (GTGT {vat}%, TNCN {pit}%)",
+      "unclassified": "Chưa phân loại",
+      "documentsEmpty": "Không có giao dịch trong kỳ đã chọn.",
+      "otherTaxTitle": "Nghĩa vụ thuế khác (S3a-HKD)",
+      "otherTaxEmpty": "Chưa có dữ liệu trong kỳ.",
+      "payable": "Phải nộp",
+      "paid": "Đã nộp"
     },
     "returns": {
       "title": "Chi tiết phiếu trả",

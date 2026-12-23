@@ -1,5 +1,6 @@
 [
  "accounting.dailyBook",
+ "accounting.otherTaxTypes",
  "accounting.stats",
  "accounting.tabs.cash",
  "accounting.tabs.classification",
@@ -690,7 +691,6 @@
  "mobile.inventory.onHand",
  "mobile.invoices",
  "mobile.more.account",
- "mobile.more.accountingTax",
  "mobile.more.aiHint",
  "mobile.more.cameraQuote",
  "mobile.more.cameraQuoteHint",

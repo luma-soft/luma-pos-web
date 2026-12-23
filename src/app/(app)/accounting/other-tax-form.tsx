@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { NumberInput } from "@/components/ui/number-input";
 import { settleAction } from "@/lib/settle-action";
 import { createOtherTaxObligation } from "@/lib/actions/accounting";
+import { OTHER_TAX_TYPES } from "./other-tax-types";
 
 export function OtherTaxForm() {
+  const t = useTranslations("accounting.otherTaxTypes");
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
@@ -23,7 +26,7 @@ export function OtherTaxForm() {
       });
     }}>
       <label className="space-y-1 text-sm font-medium"><span>Ngày ghi nhận</span><input required type="date" name="occurredOn" defaultValue={today} className="h-11 w-full rounded-xl border border-border bg-surface px-3" /></label>
-      <label className="space-y-1 text-sm font-medium"><span>Loại thuế</span><Select name="taxType" defaultValue="excise" options={[{ value: "excise", label: "Thuế tiêu thụ đặc biệt" }, { value: "resource", label: "Thuế tài nguyên" }, { value: "environment", label: "Thuế bảo vệ môi trường" }, { value: "import_export", label: "Thuế xuất/nhập khẩu" }, { value: "land", label: "Thuế sử dụng đất" }, { value: "other", label: "Thuế khác" }]} /></label>
+      <label className="space-y-1 text-sm font-medium"><span>Loại thuế</span><Select name="taxType" defaultValue="excise" options={OTHER_TAX_TYPES.map((value) => ({ value, label: t(value) }))} /></label>
       <label className="space-y-1 text-sm font-medium sm:col-span-2"><span>Diễn giải</span><input required name="description" className="h-11 w-full rounded-xl border border-border bg-surface px-3" /></label>
       <label className="space-y-1 text-sm font-medium"><span>Chứng từ</span><input name="reference" className="h-11 w-full rounded-xl border border-border bg-surface px-3" /></label>
       <label className="space-y-1 text-sm font-medium"><span>Số phải nộp</span><NumberInput required min={0} name="payableAmount" thousandSeparator={false} className="h-11 w-full" /></label>

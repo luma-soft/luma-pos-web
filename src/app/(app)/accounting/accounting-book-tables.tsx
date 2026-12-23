@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { DataTableShell, type DataTableColumn } from "@/components/data-table";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { getAccountingAuxiliaryBooks, getTaxActivityRevenue } from "@/lib/data/accounting";
 import type { RevenueBookRow } from "@/lib/data/accounting";
 import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
+import { isOtherTaxType } from "./other-tax-types";
 
 type Books = Awaited<ReturnType<typeof getAccountingAuxiliaryBooks>>;
 type ActivityRows = Awaited<ReturnType<typeof getTaxActivityRevenue>>;
@@ -64,9 +66,10 @@ export function CashDetailBook({ rows }: { rows: Books["cash"] }) {
 }
 
 export function OtherTaxBook({ rows }: { rows: Books["taxes"] }) {
+  const t = useTranslations("accounting.otherTaxTypes");
   const columns: DataTableColumn<Books["taxes"][number]>[] = [
     { key: "occurredOn", label: "Ngày ghi nhận", required: true, width: "150px", render: (row) => row.occurredOn },
-    { key: "taxType", label: "Loại thuế", required: true, width: "190px", render: (row) => row.taxType },
+    { key: "taxType", label: "Loại thuế", required: true, width: "190px", render: (row) => isOtherTaxType(row.taxType) ? t(row.taxType) : row.taxType },
     { key: "description", label: "Diễn giải", required: true, render: (row) => row.description },
     { key: "reference", label: "Chứng từ", defaultVisible: true, width: "140px", render: (row) => row.reference || "—" },
     { key: "payableAmount", label: "Phải nộp", required: true, align: "right", width: "150px", render: (row) => formatCurrency(row.payableAmount) },
