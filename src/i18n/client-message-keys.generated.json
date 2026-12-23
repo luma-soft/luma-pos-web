@@ -1,9 +1,11 @@
 [
+ "accounting.stats",
  "accounting.tabs.cash",
  "accounting.tabs.classification",
  "accounting.tabs.incomeExpense",
  "accounting.tabs.inventory",
  "accounting.tabs.otherTax",
+ "accounting.tabs.overview",
  "accounting.tabs.revenue",
  "admin.autoRefresh",
  "admin.automaticTrigger",

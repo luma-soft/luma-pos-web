@@ -9,16 +9,17 @@ import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
 type Books = Awaited<ReturnType<typeof getAccountingAuxiliaryBooks>>;
 type ActivityRows = Awaited<ReturnType<typeof getTaxActivityRevenue>>;
 
-export function TaxActivityRevenueBook({ rows }: { rows: ActivityRows }) {
+export function TaxActivityRevenueBook({ rows, showIncomeTax }: { rows: ActivityRows; showIncomeTax: boolean }) {
   const columns: DataTableColumn<ActivityRows[number]>[] = [
-    { key: "activityName", label: "Nhóm ngành tính thuế", required: true, render: (row) => <span className={row.activityId ? "font-bold" : "font-bold text-warn"}>{row.activityName}</span> },
-    { key: "vatRate", label: "% GTGT", required: true, align: "right", width: "120px", render: (row) => `${row.vatRate}%` },
-    { key: "pitRate", label: "% TNCN", required: true, align: "right", width: "120px", render: (row) => `${row.pitRate}%` },
-    { key: "revenue", label: "Doanh thu", required: true, align: "right", width: "170px", render: (row) => formatCurrency(row.revenue) },
+    { key: "activityName", label: "Nhóm ngành tính thuế", required: true, wrap: true, render: (row) => <span className={row.activityId ? "font-bold" : "font-bold text-warn"}>{row.activityName}</span> },
+    { key: "vatRate", label: "% GTGT", required: true, align: "right", width: "110px", render: (row) => `${row.vatRate}%` },
+    ...(showIncomeTax ? [{ key: "pitRate", label: "% TNCN", required: true, align: "right", width: "110px", render: (row) => `${row.pitRate}%` } satisfies DataTableColumn<ActivityRows[number]>] : []),
+    { key: "revenue", label: "Doanh thu", required: true, align: "right", width: "160px", render: (row) => formatCurrency(row.revenue) },
     { key: "vatAmount", label: "Thuế GTGT dự kiến", defaultVisible: true, align: "right", width: "180px", render: (row) => formatCurrency(Math.round(row.revenue * row.vatRate / 100)) },
-    { key: "pitAmount", label: "Thuế TNCN dự kiến", defaultVisible: true, align: "right", width: "180px", render: (row) => formatCurrency(Math.round(row.revenue * row.pitRate / 100)) },
+    // Income tax only applies above 1 billion a year, so a period cannot show the final amount.
+    ...(showIncomeTax ? [{ key: "pitAmount", label: "TNCN chưa trừ 1 tỷ/năm", defaultVisible: true, align: "right", width: "250px", render: (row) => formatCurrency(Math.round(row.revenue * row.pitRate / 100)) } satisfies DataTableColumn<ActivityRows[number]>] : []),
   ];
-  return <DataTableShell tableId="accounting.tax-activity-revenue" rows={rows} columns={columns} getRowId={(row) => `${row.activityId ?? "unclassified"}-${row.vatRate}-${row.pitRate}`} minWidth="900px" empty={<Empty />} />;
+  return <DataTableShell tableId="accounting.tax-activity-revenue" rows={rows} columns={columns} getRowId={(row) => `${row.activityId ?? "unclassified"}-${row.vatRate}-${row.pitRate}`} minWidth="900px" fillHeight={false} empty={<Empty />} />;
 }
 
 export function IncomeExpenseBook({ revenue, purchases, expenses }: Pick<Books, "purchases" | "expenses"> & { revenue: RevenueBookRow[] }) {

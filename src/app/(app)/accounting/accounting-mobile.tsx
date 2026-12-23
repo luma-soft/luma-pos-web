@@ -4,6 +4,7 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { BookText, ChevronLeft } from "lucide-react";
+import { Select } from "@/components/ui/select";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -12,11 +13,21 @@ import { HistoryBackLink } from "@/components/history-back-link";
 type Entry = { id?: string | null; code?: string | null; description?: string | null; type?: string | null; amount: number | string };
 type Accounting = {
   year: number;
+  statistics?: Statistics;
   book: { title: string; code: string } | null;
   revenue: { totalRevenue: number | string; rows: Entry[] };
   books: { cash: Entry[]; inventory: unknown[]; otherTaxes: unknown[] };
   declarations: Array<{ periodKey: string; status: string; vatAmount: number | string; pitAmount: number | string }>;
   bankAccounts: unknown[];
+};
+type Statistics = {
+  currentYear: number;
+  firstYear: number;
+  growth: number | null;
+  totals: { net: number; sales: number; returns: number; einvoiced: number };
+  months: Array<{ month: number; net: number; saleCount: number; returnCount: number; upcoming: boolean }>;
+  quarters: Array<{ quarter: number; net: number; upcoming: boolean }>;
+  taxEstimate: { threshold: number; overThreshold: boolean; remaining: number; crossedMonth: number | null; vat: number | null; pit: number | null } | null;
 };
 type Tab = "revenue" | "books" | "tax";
 const ACCOUNTING_TABS: readonly Tab[] = ["revenue", "books", "tax"];
@@ -30,11 +41,12 @@ export function AccountingMobile() {
   const [data, setData] = useState<Accounting | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [year, setYear] = useState<number | null>(null);
 
   useEffect(() => {
     if (!phone) return;
     const controller = new AbortController();
-    fetch("/api/mobile/accounting", { cache: "no-store", signal: controller.signal })
+    fetch(`/api/mobile/accounting${year ? `?year=${year}` : ""}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const json = await response.json();
         if (!response.ok || !json.ok) throw new Error("load failed");
@@ -43,7 +55,7 @@ export function AccountingMobile() {
       })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [phone, attempt]);
+  }, [phone, attempt, year]);
 
   const section = (title: string | null, children: ReactNode) => (
     <section>
@@ -76,7 +88,17 @@ export function AccountingMobile() {
         <h1 className="truncate text-center text-[17px] font-semibold">{t("title")}</h1>
         <span aria-hidden="true" />
       </div>
-      {data && <p className="px-4 pt-4 text-[17px] text-ios-label-secondary">{t("year", { year: data.year })}</p>}
+      {data && (data.statistics ? (
+        <div className="px-4 pt-4">
+          <Select
+            value={String(year ?? data.year)}
+            onValueChange={(value) => setYear(Number(value))}
+            aria-label={t("yearPicker")}
+            rootClassName="w-40"
+            options={Array.from({ length: data.statistics.currentYear - data.statistics.firstYear + 1 }, (_, i) => data.statistics!.currentYear - i).map((value) => ({ value: String(value), label: t("year", { year: String(value) }) }))}
+          />
+        </div>
+      ) : <p className="px-4 pt-4 text-[17px] text-ios-label-secondary">{t("year", { year: String(data.year) })}</p>)}
       <div className="mx-4 mt-4 grid grid-cols-3 rounded-full bg-ios-accent/10 p-1">
         {(["revenue", "books", "tax"] as const).map((key) => (
           <button key={key} type="button" onClick={() => setTab(key)} data-button-radius="pill"
@@ -106,9 +128,13 @@ export function AccountingMobile() {
                 <div>
                   <div className="text-[13px] text-ios-label-secondary">{t("revenueTotal")}</div>
                   <div className="text-[22px] font-bold tabular-nums">{formatCurrency(Number(data.revenue.totalRevenue))}</div>
+                  {data.statistics?.growth != null && (
+                    <div className="mt-0.5 text-[13px] text-ios-label-secondary">{t(data.statistics.growth >= 0 ? "growthUp" : "growthDown", { percent: Math.abs(data.statistics.growth).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) })}</div>
+                  )}
                 </div>
               </div>
             ))}
+            {data.statistics && <MobileStatistics statistics={data.statistics} />}
             {section(t("entries"), data.revenue.rows.length === 0 ? empty(t("revenueEmpty")) : data.revenue.rows.slice(0, 100).map((entry, i) => entryRow(entry, Number(entry.amount) < 0, i)))}
           </>
         ) : tab === "books" ? (
@@ -128,5 +154,61 @@ export function AccountingMobile() {
           </>
         )}
     </div>
+  );
+}
+
+/** Year statistics below the total, in the order NativeAccountingView shows them. */
+function MobileStatistics({ statistics }: { statistics: Statistics }) {
+  const t = useTranslations("mobile.accounting");
+  const { totals, taxEstimate: tax } = statistics;
+  const valueRow = (label: string, value: string, critical = false) => (
+    <div key={label} className="flex min-h-11 items-center justify-between gap-3 border-b border-border px-4 py-3 text-[17px]">
+      <span>{label}</span><span className={cn("shrink-0 tabular-nums text-ios-label-secondary", critical && "text-ios-red")}>{value}</span>
+    </div>
+  );
+  const heading = (title: string) => <h3 className="px-4 pb-1 pt-5 text-[17px] text-ios-label-secondary">{title}</h3>;
+  const share = tax ? Math.min(100, Math.max(0, totals.net / tax.threshold * 100)) : 0;
+  return (
+    <>
+      <div className="border-t border-border">
+        {valueRow(t("sales"), formatCurrency(totals.sales))}
+        {valueRow(t("returns"), formatCurrency(-totals.returns), totals.returns > 0)}
+        {valueRow(t("einvoiced"), formatCurrency(totals.einvoiced))}
+      </div>
+      {tax && (
+        <section>
+          {heading(t("thresholdTitle"))}
+          <div className="border-b border-border px-4 py-3">
+            <div role="progressbar" aria-label={t("thresholdTitle")} aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-black/[0.08]">
+              <div className={cn("h-full rounded-full", tax.overThreshold ? "bg-ios-orange" : "bg-ios-accent")} style={{ width: `${share}%` }} />
+            </div>
+            <p className="mt-2 text-[15px] text-ios-label-secondary">
+              {tax.overThreshold ? t("crossed", { month: tax.crossedMonth ?? 0 }) : t("remaining", { amount: formatCurrency(tax.remaining) })}
+            </p>
+          </div>
+          {valueRow(t("vat"), tax.vat == null ? t("unknown") : formatCurrency(tax.vat))}
+          {valueRow(t("pit"), tax.pit == null ? t("unknown") : formatCurrency(tax.pit))}
+        </section>
+      )}
+      <section>
+        {heading(t("byMonth"))}
+        {statistics.quarters.filter((quarter) => !quarter.upcoming).toReversed().map((quarter) => (
+          <div key={quarter.quarter}>
+            <div className="flex items-center justify-between gap-3 bg-black/[0.04] px-4 py-2 text-[15px] font-semibold">
+              <span>{t("quarter", { quarter: quarter.quarter })}</span><span className="tabular-nums">{formatCurrency(quarter.net)}</span>
+            </div>
+            {statistics.months.slice(quarter.quarter * 3 - 3, quarter.quarter * 3).filter((month) => !month.upcoming).toReversed().map((month) => (
+              <div key={month.month} className="flex items-center gap-3 border-b border-border px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[17px] font-semibold">{t("month", { month: month.month })}</div>
+                  <div className="text-[13px] text-ios-label-secondary">{t("documents", { sales: month.saleCount, returns: month.returnCount })}</div>
+                </div>
+                <div className={cn("shrink-0 text-[17px] font-bold tabular-nums", month.net < 0 && "text-ios-red")}>{formatCurrency(month.net)}</div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </section>
+    </>
   );
 }

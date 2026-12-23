@@ -7,13 +7,16 @@ import { Pagination } from "@/components/pagination";
 import { Text } from "@/components/ui/text";
 import { requireStoreRole } from "@/lib/auth/store-context";
 import { resolveRevenueBook } from "@/lib/accounting/revenue-book";
-import { getAccountingAuxiliaryBooks, getRevenueBook, getTaxActivityRevenue, getTaxClassificationProducts } from "@/lib/data/accounting";
+import { getAccountingAuxiliaryBooks, getRevenueBook, getRevenueStatistics, getTaxActivityRevenue, getTaxClassificationProducts } from "@/lib/data/accounting";
 import { getRawStorePrefs } from "@/lib/data/settings";
 import { parsePageSize } from "@/lib/pagination";
 import { Routes } from "@/lib/routes";
+import { businessDateKey } from "@/lib/dates/business-date";
 import { formatCurrency } from "@/lib/utils";
 import { ReportPeriodFilter } from "../reports/report-period-filter";
 import { RevenueBookFilters } from "./revenue-book-filters";
+import { RevenueOverview } from "./revenue-overview";
+import { RevenueYearPicker } from "./revenue-year-picker";
 import { RevenueBookTable } from "./revenue-book-table";
 import { revenueBookQuery } from "./revenue-book-query";
 import { loadRevenueBookPage } from "./load-more-actions";
@@ -26,6 +29,7 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = {
   tab?: string;
+  year?: string;
   period?: string;
   from?: string;
   to?: string;
@@ -53,18 +57,52 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
   const prefs = await getRawStorePrefs(context.storeId);
   const book = resolveRevenueBook(prefs.tax.calculationMethod);
   const allowedTabs = prefs.tax.calculationMethod === "taxable_income"
-    ? ["revenue", "income-expense", "inventory", "cash", "other-tax", "classification"]
-    : ["revenue", "other-tax", "classification"];
-  const activeTab = allowedTabs.includes(params.tab ?? "") ? params.tab! : "revenue";
+    ? ["overview", "revenue", "income-expense", "inventory", "cash", "other-tax", "classification"]
+    : ["overview", "revenue", "other-tax", "classification"];
+  const activeTab = allowedTabs.includes(params.tab ?? "") ? params.tab! : "overview";
   const { period, dateRange, filters: revenueFilters } = revenueBookQuery(params);
   const periodFilter = <ReportPeriodFilter period={period} from={dateRange.fromValue} to={dateRange.toValue} basePath={Routes.Accounting} />;
+
+  const tabs = (
+    <GroupTabs base={Routes.Accounting} items={[
+      { tab: "overview", labelKey: "accounting.tabs.overview" },
+      { tab: "revenue", labelKey: "accounting.tabs.revenue" },
+      ...(prefs.tax.calculationMethod === "taxable_income" ? [
+        { tab: "income-expense", labelKey: "accounting.tabs.incomeExpense" },
+        { tab: "inventory", labelKey: "accounting.tabs.inventory" },
+        { tab: "cash", labelKey: "accounting.tabs.cash" },
+      ] : []),
+      { tab: "other-tax", labelKey: "accounting.tabs.otherTax" },
+      { tab: "classification", labelKey: "accounting.tabs.classification" },
+    ]} preserveParams={["period", "from", "to"]} />
+  );
+
+  // Statistics need no tax method, so they stay open before tax setup.
+  if (activeTab === "overview") {
+    const currentYear = Number(businessDateKey().slice(0, 4));
+    const requested = Number(params.year);
+    const year = Number.isInteger(requested) && requested >= 2000 && requested <= currentYear ? requested : currentYear;
+    const statistics = await getRevenueStatistics(context.storeId, prefs.tax, year);
+    return (
+      <div className="min-h-full bg-canvas">
+        <header className="sticky top-0 z-20 border-b border-border bg-surface">
+          <div className="flex min-h-[64px] items-center justify-between px-6">
+            <div><Text as="h1" weight="bold" className="text-2xl" text="Sổ kế toán" />{book && <p className="text-xs font-medium text-slate-500">{book.title} · {book.code}</p>}</div>
+            <RevenueYearPicker year={year} firstYear={statistics.firstYear} currentYear={currentYear} />
+          </div>
+        </header>
+        <main className="space-y-4 p-6">{tabs}<RevenueOverview data={statistics} /></main>
+      </div>
+    );
+  }
 
   if (!book) {
     return (
       <div className="min-h-full bg-canvas">
         <MobileTopBar title="Sổ kế toán" subtitle="Chưa xác định phương pháp tính thuế" />
         <header className="hidden min-h-[64px] items-center border-b border-border bg-surface px-6 lg:flex"><Text as="h1" weight="bold" className="text-2xl" text="Sổ kế toán" /></header>
-        <main className="p-4 sm:p-6">
+        <main className="space-y-4 p-4 sm:p-6">
+          {tabs}
           <section className="mx-auto max-w-2xl rounded-card border border-warn/30 bg-surface p-6 text-center shadow-e1">
             <AlertTriangle className="mx-auto h-10 w-10 text-warn" />
             <h2 className="mt-3 text-lg font-bold">Cần hoàn tất cài đặt thuế</h2>
@@ -82,10 +120,11 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
     page: Number(params.page) || 1,
     pageSize,
   });
-  const activityRevenue = book.code === "S2a-HKD"
-    ? await getTaxActivityRevenue(context.storeId, dateRange.from, dateRange.toExclusive)
+  const showActivity = book.code !== "S1a-HKD";
+  const activityRevenue = showActivity && activeTab === "revenue"
+    ? await getTaxActivityRevenue(context.storeId, dateRange.from, dateRange.toExclusive, prefs.tax)
     : [];
-  const activityNeedsClassification = activityRevenue.some((row) => !row.activityId);
+  const activityNeedsClassification = activityRevenue.some((row) => !row.activityId && Math.abs(row.revenue) >= 1);
   const auxiliary = activeTab === "income-expense" || activeTab === "inventory" || activeTab === "cash" || activeTab === "other-tax"
     ? await getAccountingAuxiliaryBooks(context.storeId, dateRange.from, dateRange.toExclusive)
     : null;
@@ -99,7 +138,6 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
     page: 1,
     pageSize: Math.min(data.total, 50_000),
   });
-  const showActivity = book.code === "S2a-HKD";
 
   return (
     <div className="min-h-full bg-canvas">
@@ -111,16 +149,7 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
         </div>
       </header>
       <main className="space-y-4 p-3 sm:p-5 lg:p-6">
-        <GroupTabs base={Routes.Accounting} items={[
-          { tab: "revenue", labelKey: "accounting.tabs.revenue" },
-          ...(prefs.tax.calculationMethod === "taxable_income" ? [
-            { tab: "income-expense", labelKey: "accounting.tabs.incomeExpense" },
-            { tab: "inventory", labelKey: "accounting.tabs.inventory" },
-            { tab: "cash", labelKey: "accounting.tabs.cash" },
-          ] : []),
-          { tab: "other-tax", labelKey: "accounting.tabs.otherTax" },
-          { tab: "classification", labelKey: "accounting.tabs.classification" },
-        ]} preserveParams={["period", "from", "to"]} />
+        {tabs}
         {activeTab === "revenue" && <>
         <section className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="rounded-card border border-border bg-surface p-4 shadow-e1">
@@ -133,10 +162,10 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
         </section>
         {activityNeedsClassification && (
           <div className="rounded-xl border border-warn/30 bg-warn/5 px-4 py-3 text-sm text-slate-700">
-            <span className="font-bold text-warn">Cần phân loại nhóm ngành:</span> cửa hàng đang có nhiều hoặc chưa có nhóm ngành tính thuế. Luma chưa tự gán để tránh kê khai sai tỷ lệ.
+            <span className="font-bold text-warn">Cần phân loại nhóm ngành:</span> một phần doanh thu trong kỳ chưa có nhóm ngành. Hãy chọn nhóm ngành mặc định trong cài đặt thuế hoặc phân loại sản phẩm ở thẻ Phân loại thuế.
           </div>
         )}
-        {showActivity && <TaxActivityRevenueBook rows={activityRevenue} />}
+        {showActivity && <TaxActivityRevenueBook rows={activityRevenue} showIncomeTax={book.code === "S2a-HKD"} />}
         <RevenueBookFilters />
         <RevenueBookTable rows={data.rows} showActivity={showActivity} loadMore={{ page: data.page, pageCount: data.pageCount, loadPage: loadRevenueBookPage.bind(null, params) }} />
         <DesktopPagination><Pagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} unitLabel="giao dịch" /></DesktopPagination>
