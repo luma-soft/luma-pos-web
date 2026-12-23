@@ -2,13 +2,17 @@
 
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { BookText, ChevronLeft } from "lucide-react";
+import { BookText, ChevronLeft, ChevronRight } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { usePhoneLayout } from "@/components/use-phone-layout";
+import type { TaxDeclarationOverview } from "@/lib/data/tax-declarations";
+import { viDay } from "@/lib/accounting/declaration-form";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency } from "@/lib/utils";
 import { HistoryBackLink } from "@/components/history-back-link";
+import { periodLabel } from "../tax-declarations/period-label";
 
 type Entry = { id?: string | null; code?: string | null; description?: string | null; type?: string | null; amount: number | string };
 type Accounting = {
@@ -17,8 +21,8 @@ type Accounting = {
   book: { title: string; code: string } | null;
   revenue: { totalRevenue: number | string; rows: Entry[] };
   books: { cash: Entry[]; inventory: unknown[]; otherTaxes: unknown[] };
-  declarations: Array<{ periodKey: string; status: string; vatAmount: number | string; pitAmount: number | string }>;
   bankAccounts: unknown[];
+  taxDeclarations?: TaxDeclarationOverview;
 };
 type Statistics = {
   currentYear: number;
@@ -147,17 +151,30 @@ export function AccountingMobile() {
           </>
         ) : (
           <>
-            {section(null, [countRow(t("declarationsCount"), data.declarations.length), countRow(t("bankAccountsCount"), data.bankAccounts.length)])}
-            {section(t("declarations"), data.declarations.length === 0 ? empty(t("taxEmpty")) : data.declarations.map((d) => (
-              <div key={d.periodKey} className="flex items-center gap-3 border-b border-border px-4 py-3">
-                <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold">{d.periodKey}</div><div className="text-[12px] text-ios-label-secondary">{d.status}</div></div>
-                <div className="text-[15px] font-bold tabular-nums">{formatCurrency(Number(d.vatAmount) + Number(d.pitAmount))}</div>
-              </div>
-            )))}
+            {section(t("declarations"), !data.taxDeclarations?.periods.length ? empty(t("taxEmpty")) : <MobileDeclarations periods={data.taxDeclarations.periods} />)}
+            {section(null, [countRow(t("bankAccountsCount"), data.bankAccounts.length)])}
           </>
         )}
     </div>
   );
+}
+
+/** Returns of the year, newest first; each opens its form. */
+function MobileDeclarations({ periods }: { periods: TaxDeclarationOverview["periods"] }) {
+  const t = useTranslations("taxDeclarations");
+  return periods.toReversed().map((row) => {
+    const figures = row.state === "filed" && row.saved ? row.saved : row.form;
+    return (
+      <Link key={row.period.periodKey} href={`${Routes.TaxDeclarations}/${row.period.periodKey}`} className="flex items-center gap-3 border-b border-border px-4 py-3 active:bg-black/[0.04]">
+        <div className="min-w-0 flex-1">
+          <div className="text-[17px] font-semibold">{periodLabel(t, row.period)}</div>
+          <div className={cn("text-[13px] text-ios-label-secondary", row.overdue && "text-ios-red")}>{t(`state.${row.state}`)}{row.form.required && row.state !== "filed" && row.dueDay && ` · ${t(row.overdue ? "wasDue" : "dueOn", { date: viDay(row.dueDay) })}`}</div>
+        </div>
+        <div className="shrink-0 text-[17px] font-bold tabular-nums">{formatCurrency(figures.vatAmount + figures.pitAmount)}</div>
+        <ChevronRight className="size-4 shrink-0 text-ios-label-tertiary" aria-hidden="true" />
+      </Link>
+    );
+  });
 }
 
 /** Year statistics below the total, in the order NativeAccountingView shows them. */

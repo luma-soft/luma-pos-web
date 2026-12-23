@@ -1984,6 +1984,7 @@
  "tables.splitHint",
  "tables.tableName",
  "tables.zone",
+ "taxDeclarations",
  "theme.mode",
  "tileCalculator",
  "toolsCenter.breadcrumbs.calculation",
