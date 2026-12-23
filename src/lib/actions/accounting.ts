@@ -22,6 +22,10 @@ export async function updateTaxFilingStart(...args: Parameters<typeof backend.up
   return callBackend("lib/actions/accounting.ts#updateTaxFilingStart", args);
 }
 
+export async function updateTaxWard(...args: Parameters<typeof backend.updateTaxWard>): Promise<Awaited<ReturnType<typeof backend.updateTaxWard>>> {
+  return callBackend("lib/actions/accounting.ts#updateTaxWard", args);
+}
+
 export async function updateBankTaxRegistration(...args: Parameters<typeof backend.updateBankTaxRegistration>): Promise<Awaited<ReturnType<typeof backend.updateBankTaxRegistration>>> {
   return callBackend("lib/actions/accounting.ts#updateBankTaxRegistration", args);
 }

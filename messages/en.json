@@ -8653,11 +8653,29 @@
     "steps": {
       "title": "How to file on the tax portal",
       "signIn": "Sign in to <link>dichvucong.gdt.gov.vn</link> and choose Hộ, cá nhân kinh doanh.",
-      "choose": "Choose Kê khai đối với hộ cá nhân kinh doanh (Doanh thu năm trên 1 tỷ), then Kê khai trực tuyến.",
+      "choose": "Choose declarations of household businesses, then file by XML (Nộp XML).",
+      "upload": "Upload the XML file from above.",
+      "check": "Compare the figures with this page, above all the tax office and the period.",
+      "send": "Sign and send the return, then come back here and mark it as filed.",
+      "byHand": "If the portal does not take the file, choose online declaration:",
       "fill": "Enter the figures above in the boxes with the same codes.",
-      "appendix": "Open the income tax reduction appendix and enter the tax before the cut and the amount cut.",
-      "send": "Send the return, enter the OTP, then come back here and mark it as filed."
+      "appendix": "Open the income tax reduction appendix and enter the tax before the cut and the amount cut."
     },
-    "openBook": "Revenue book of this period"
+    "openBook": "Revenue book of this period",
+    "xml": {
+      "ward": "Ward registered for tax",
+      "wardPlaceholder": "Find a ward (names since July 2025)",
+      "download": "Download XML to file",
+      "hint": "The file is not signed. Upload it to the tax portal, then sign and send it there.",
+      "problem": {
+        "enterprise": "Enterprises do not use form 01/CNKD.",
+        "period": "The XML file only exists for monthly and quarterly returns.",
+        "amendment": "A supplementary return also needs explanation 01/KHBS. Fill it in on the tax portal.",
+        "notPrepared": "Prepare the return first to fix its figures.",
+        "taxpayer": "The taxpayer name is missing. Add it in settings.",
+        "taxCode": "The tax code is missing or wrong (10, 12 or 13 digits). Fix it in settings.",
+        "ward": "Choose the ward to know which tax office takes the return."
+      }
+    }
   }
 }

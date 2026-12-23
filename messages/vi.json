@@ -8653,11 +8653,29 @@
     "steps": {
       "title": "Cách nộp trên cổng thuế",
       "signIn": "Đăng nhập <link>dichvucong.gdt.gov.vn</link>, chọn Hộ, cá nhân kinh doanh.",
-      "choose": "Chọn Kê khai đối với hộ cá nhân kinh doanh (Doanh thu năm trên 1 tỷ), rồi Kê khai trực tuyến.",
+      "choose": "Chọn Kê khai đối với hộ, cá nhân kinh doanh, rồi Nộp XML.",
+      "upload": "Tải lên file XML lấy ở trên.",
+      "check": "So lại các số với trang này, nhất là cơ quan thuế và kỳ tính thuế.",
+      "send": "Ký và gửi tờ khai, rồi quay lại đây đánh dấu đã nộp.",
+      "byHand": "Nếu cổng thuế không nhận file, chọn Kê khai trực tuyến:",
       "fill": "Nhập các số ở trên vào đúng ô có cùng mã chỉ tiêu.",
-      "appendix": "Mở phụ lục giảm thuế TNCN và nhập số thuế trước khi giảm, số được giảm.",
-      "send": "Gửi tờ khai, nhập mã OTP, rồi quay lại đây đánh dấu đã nộp."
+      "appendix": "Mở phụ lục giảm thuế TNCN và nhập số thuế trước khi giảm, số được giảm."
     },
-    "openBook": "Sổ doanh thu kỳ này"
+    "openBook": "Sổ doanh thu kỳ này",
+    "xml": {
+      "ward": "Xã/phường đăng ký thuế",
+      "wardPlaceholder": "Tìm xã, phường (theo tên mới từ 7/2025)",
+      "download": "Tải XML nộp thuế",
+      "hint": "File chưa ký số. Tải lên cổng thuế rồi ký và gửi ở đó.",
+      "problem": {
+        "enterprise": "Doanh nghiệp không dùng mẫu 01/CNKD.",
+        "period": "File XML chỉ có cho tờ khai tháng và quý.",
+        "amendment": "Tờ khai bổ sung cần thêm bản giải trình 01/KHBS, hãy nhập trực tiếp trên cổng thuế.",
+        "notPrepared": "Bấm Lập tờ khai trước để chốt số liệu.",
+        "taxpayer": "Thiếu tên người nộp thuế. Hãy bổ sung trong cài đặt.",
+        "taxCode": "Mã số thuế còn thiếu hoặc sai (cần 10, 12 hoặc 13 số). Hãy sửa trong cài đặt.",
+        "ward": "Chọn xã/phường để biết cơ quan thuế nhận tờ khai."
+      }
+    }
   }
 }

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import type { DeclarationDocument } from "@/lib/accounting/declaration-form";
+import { declarationXmlProblem } from "@/lib/accounting/declaration-xml";
+import { findTaxWard } from "@/lib/accounting/tax-wards";
 import { requireStoreRole } from "@/lib/auth/store-context";
 import { getRawStorePrefs } from "@/lib/data/settings";
 import { getTaxDeclarationDetail } from "@/lib/data/tax-declarations";
@@ -17,8 +19,12 @@ export async function loadDeclaration(periodKey: string) {
     periodKey: detail.period.periodKey,
     calculationMethod: snapshot?.calculationMethod ?? tax.calculationMethod,
     form: snapshot?.form ?? detail.form,
-    taxpayer: snapshot?.taxpayer ?? detail.taxpayer,
+    // Who files is not a figure: until the return is filed, corrected details count.
+    taxpayer: detail.state === "filed" && snapshot ? snapshot.taxpayer : detail.taxpayer,
     amendment: snapshot?.amendment ?? 0,
   };
-  return { detail, document, frozen: snapshot !== null, household: tax.taxpayerType !== "enterprise" };
+  const frozen = snapshot !== null;
+  const household = tax.taxpayerType !== "enterprise";
+  const ward = findTaxWard(tax.wardCode);
+  return { detail, document, frozen, household, ward, xmlProblem: declarationXmlProblem({ document, household, frozen, ward }), formerTaxCode: tax.formerTaxCode };
 }

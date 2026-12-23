@@ -10,14 +10,16 @@ import { DeclarationState } from "../declaration-state";
 import { periodLabel } from "../period-label";
 import { DeclarationActions } from "./declaration-actions";
 import { DeclarationPaper } from "./declaration-paper";
+import { DeclarationXmlPanel } from "./declaration-xml-panel";
 import { loadDeclaration } from "./load-declaration";
+import { wardOption } from "./ward-option";
 
 export const dynamic = "force-dynamic";
 
 const card = "rounded-card border border-border bg-surface p-4 shadow-e1";
 
 export default async function DeclarationPage({ params }: { params: Promise<{ period: string }> }) {
-  const [{ detail, document, frozen, household }, t] = await Promise.all([loadDeclaration((await params).period), getTranslations("taxDeclarations")]);
+  const [{ detail, document, frozen, household, ward, xmlProblem }, t] = await Promise.all([loadDeclaration((await params).period), getTranslations("taxDeclarations")]);
   const { form } = document;
   const { saved } = detail;
   const title = t("returnTitle", { period: periodLabel(t, detail.period) });
@@ -75,6 +77,7 @@ export default async function DeclarationPage({ params }: { params: Promise<{ pe
               <a href={`${base}/export`} download className={cn(buttonVariants({ variant: "outline" }), "flex-1")}><Download aria-hidden="true" />{t("excel")}</a>
               <Link href={`${base}/print`} className={cn(buttonVariants({ variant: "outline" }), "flex-1")}><Printer aria-hidden="true" />{t("print")}</Link>
             </div>
+            {household && form.required && detail.ended && <DeclarationXmlPanel href={`${base}/xml`} ward={ward && wardOption(ward)} problem={xmlProblem} />}
             <Link href={`${Routes.Accounting}?tab=revenue&period=custom&from=${detail.period.from}&to=${lastDay(detail.period.toExclusive)}`} className={cn(buttonVariants({ variant: "outline" }), "w-full max-lg:hidden")}><BookText aria-hidden="true" />{t("openBook")}</Link>
           </section>
         </div>
@@ -83,10 +86,15 @@ export default async function DeclarationPage({ params }: { params: Promise<{ pe
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-slate-600 dark:text-slate-300">
             <li>{t.rich("steps.signIn", { link: (chunks) => <a href="https://dichvucong.gdt.gov.vn" target="_blank" rel="noreferrer" className="font-semibold text-primary-700 hover:underline">{chunks}</a> })}</li>
             <li>{t("steps.choose")}</li>
-            <li>{t("steps.fill")}</li>
-            {form.pitCut > 0 && <li>{t("steps.appendix")}</li>}
+            <li>{t("steps.upload")}</li>
+            <li>{t("steps.check")}</li>
             <li>{t("steps.send")}</li>
           </ol>
+          <h3 className="mt-3 font-semibold">{t("steps.byHand")}</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+            <li>{t("steps.fill")}</li>
+            {form.pitCut > 0 && <li>{t("steps.appendix")}</li>}
+          </ul>
         </section>
         <section className="overflow-x-auto rounded-card border border-border bg-white p-4 shadow-e1 sm:p-6"><div className="min-w-[1000px]"><DeclarationPaper document={document} /></div></section>
       </main>
