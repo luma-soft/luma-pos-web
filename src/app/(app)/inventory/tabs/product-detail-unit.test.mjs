@@ -38,6 +38,13 @@ const pipe = {
   imageUrls: [], specs: {}, comboItems: [], relatedProducts: [], stockMovements: [], stockLocations: [],
 };
 
+const roll = { ...pipe, id: "roll", sku: "SP000099", variantName: "Cuộn", retailPrice: "9000", unitDefinitions: [] };
+/** The pipe as one product of a group, with the other `members`. */
+function inGroup(members) {
+  const product = { ...pipe, variantName: "21 / C2" };
+  return { ...product, variantGroup: { id: "pipes", name: "Ống", kind: "native", count: members.length + 1, members: [product, ...members] } };
+}
+
 /** The rendered texts, in order. */
 function texts(element) {
   return renderToStaticMarkup(element).split(/<[^>]*>/).map((text) => text.replaceAll("\u00a0", " ").trim()).filter(Boolean);
@@ -94,11 +101,6 @@ test("the stock tab counts in the shown unit", () => {
 });
 
 test("the variant picker shows every variant in the shown unit it has", () => {
-  const roll = { ...pipe, id: "roll", sku: "SP000099", variantName: "Cuộn", retailPrice: "9000", unitDefinitions: [] };
-  const inGroup = (members) => {
-    const product = { ...pipe, variantName: "21 / C2" };
-    return { ...product, variantGroup: { id: "pipes", name: "Ống", kind: "native", count: members.length + 1, members: [product, ...members] } };
-  };
   const chips = () => [...renderToStaticMarkup(createElement(ProductDetailView, { product: inGroup([roll]) }))
     .matchAll(/role="radio"[^>]* title="([^"]*)"/g)].map(([, title]) => title.replaceAll("\u00a0", " ")).slice(0, 2);
   query = "unit=C%C3%A2y";
@@ -110,6 +112,17 @@ test("the variant picker shows every variant in the shown unit it has", () => {
   query = "";
   expect(chips()).toEqual(["SP000051 · 13.000 ₫", "SP000099 · 9.000 ₫"]);
   expect(detail(manyVariants)).toContain("21 / C2 · SP000051");
+});
+
+test("the list of the group goes by the codes of the shown unit, on phones and on computers", () => {
+  const codes = () => {
+    const rendered = detail(inGroup([roll]));
+    return rendered.slice(rendered.indexOf("products.variants.count 2")).filter((text) => /^SP\d+$/.test(text));
+  };
+  query = "detailTab=related&unit=C%C3%A2y";
+  expect(codes()).toEqual(["SP001441", "SP000099", "SP001441", "SP000099"]);
+  query = "detailTab=related";
+  expect(codes()).toEqual(["SP000051", "SP000099", "SP000051", "SP000099"]);
 });
 
 test("a purchase started from the detail is in the shown unit", () => {

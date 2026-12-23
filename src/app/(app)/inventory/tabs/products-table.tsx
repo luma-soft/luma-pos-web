@@ -2028,10 +2028,14 @@ function VariantGroupPanel({ product, unitName }: { product: ProductRow; unitNam
   return <section className="overflow-hidden rounded-xl border border-primary-500">
     <div className="flex flex-wrap items-center justify-between gap-2 bg-primary-50/60 px-4 py-3 dark:bg-primary-950/40"><h3 className="text-sm font-semibold">{t("products.expand.tabs.related")}</h3><span className="text-xs text-primary-700 dark:text-primary-300">{t("products.variants.count", { count: group.count })}</span></div>
     <div className="lg:hidden">
-      {group.members.map((member) => <div key={member.id} className={cn(member.id === product.id && "bg-primary-50/40 dark:bg-primary-950/40")}>
-        {member.id === product.id && <div className="px-3 pt-2 text-xs font-semibold text-primary-600">{t("products.variants.selected")}</div>}
-        <ProductMobileRow product={{ ...member, name: productVariantLabel(member), variantGroup: undefined }} variantRow selectionEnabled={false} selected={false} selectLabel="" stockNotTrackedLabel={t("products.stock.notTracked")} selectedUnitName={selectedUnits[member.id] ?? unitName ?? member.baseUnit} onUnitChange={(unit) => setSelectedUnits((current) => ({ ...current, [member.id]: unit }))} onToggle={() => {}} onOpen={() => { router.replace(variantDetailHref(member.id, "related", selectedUnits[member.id] ?? unitName), { scroll: false }); }} />
-      </div>)}
+      {group.members.map((member) => {
+        const rowUnitName = selectedUnits[member.id] ?? unitName ?? member.baseUnit;
+        const { sku } = productUnitCodes(member, selectedUnitDefinition(member, rowUnitName));
+        return <div key={member.id} className={cn(member.id === product.id && "bg-primary-50/40 dark:bg-primary-950/40")}>
+          {member.id === product.id && <div className="px-3 pt-2 text-xs font-semibold text-primary-600">{t("products.variants.selected")}</div>}
+          <ProductMobileRow product={{ ...member, sku, name: productVariantLabel(member), variantGroup: undefined }} variantRow selectionEnabled={false} selected={false} selectLabel="" stockNotTrackedLabel={t("products.stock.notTracked")} selectedUnitName={rowUnitName} onUnitChange={(unit) => setSelectedUnits((current) => ({ ...current, [member.id]: unit }))} onToggle={() => {}} onOpen={() => { router.replace(variantDetailHref(member.id, "related", selectedUnits[member.id] ?? unitName), { scroll: false }); }} />
+        </div>;
+      })}
     </div>
     <div className="hidden overflow-x-auto lg:block">
       <table className="w-full min-w-[800px] text-sm">
