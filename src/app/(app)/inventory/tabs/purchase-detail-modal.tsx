@@ -176,6 +176,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
                   <ProductRecordLink
                     productId={item.productId}
                     deleted={isDeletedProductName(item.productName)}
+                    unitName={item.unitName}
                     newTab
                     className="inline-flex min-h-11 min-w-11 flex-1 items-center break-words font-semibold"
                     linkClassName="text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
@@ -214,7 +215,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
                 return (
                   <tr key={item.id}>
                     <td className="px-3 py-3">
-                      <ProductRecordLink productId={item.productId} deleted={isDeletedProductName(item.productName)} newTab className="font-medium" linkClassName="text-primary-600 hover:underline">
+                      <ProductRecordLink productId={item.productId} unitName={item.unitName} deleted={isDeletedProductName(item.productName)} newTab className="font-medium" linkClassName="text-primary-600 hover:underline">
                         {item.sku}
                       </ProductRecordLink>
                     </td>

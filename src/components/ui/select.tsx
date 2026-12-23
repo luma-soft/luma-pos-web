@@ -15,6 +15,8 @@ export interface SelectOption {
   label: string;
   /** Secondary context displayed below the label in both trigger and menu. */
   description?: string;
+  /** Also found by the option search, without being displayed. */
+  searchText?: string;
   /** Inline icon displayed beside the label in the trigger and menu. */
   labelIcon?: React.ReactNode;
   /** i18n key for label */
@@ -99,7 +101,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
     const normalizedQuery = normalizeSearch(searchQuery);
     const filteredOptions = normalizedQuery
       ? options.filter((option) =>
-          matchesSelectSearch(`${optionLabel(option, t)} ${option.description ?? ""}`, normalizedQuery),
+          matchesSelectSearch(`${optionLabel(option, t)} ${option.description ?? ""} ${option.searchText ?? ""}`, normalizedQuery),
         )
       : options;
 

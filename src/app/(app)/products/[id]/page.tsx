@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Routes } from "@/lib/routes";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { getProductListItem } from "@/lib/data/products";
-import { ProductDetailView } from "../../inventory/tabs/products-table";
+import { ProductDetailCode, ProductDetailView } from "../../inventory/tabs/products-table";
 import { ProductEditorModal } from "../../inventory/tabs/products";
 import { productEditorCloseHref } from "@/lib/product-editor-navigation";
 import { requireStoreContext } from "@/lib/auth/store-context";
@@ -34,7 +34,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
   return (
     <ProductDetailDialog
       title={productDisplayName(product)}
-      subtitle={product.sku}
+      subtitle={<ProductDetailCode product={product} />}
       closeHref={`${Routes.Inventory}?tab=products`}
     >
       <ProductDetailView product={product} />

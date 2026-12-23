@@ -10,7 +10,7 @@ export function ProductDetailDialog({
   closeHref,
 }: {
   title: string;
-  subtitle: string;
+  subtitle: ReactNode;
   children: ReactNode;
   closeHref?: string;
 }) {

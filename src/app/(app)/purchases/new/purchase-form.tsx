@@ -221,6 +221,15 @@ function productToLine(
   };
 }
 
+/** A new line of one unit. A unit the product does not have is received in its base unit. */
+function productToNewLine(p: PurchaseProductRow, unitName?: string): Line {
+  const line = productToLine(p);
+  const unit = line.units.find((candidate) => candidate.unitName === unitName);
+  return unit
+    ? { ...line, unitName: unit.unitName, multiplier: unit.multiplier, unitCost: Math.round(line.baseCost * unit.multiplier) }
+    : line;
+}
+
 /** Selling price of the selected unit: its own price, else base retail × multiplier. */
 function purchaseLineSellPrice(line: Line) {
   const unit = line.unitName === line.baseUnit ? undefined : line.units.find((u) => u.unitName === line.unitName);
@@ -257,6 +266,7 @@ function withPurchaseLineUnit(line: Line, unitName: string): Line {
 export function PurchaseForm({
   options,
   initialProducts = [],
+  initialUnitName,
   initialValues,
   mode = "create",
   purchaseId,
@@ -267,6 +277,8 @@ export function PurchaseForm({
 }: {
   options: PurchaseFormOptions;
   initialProducts?: PurchaseProductRow[];
+  /** The unit the first products are received in; their base unit without one. */
+  initialUnitName?: string;
   initialValues?: PurchaseFormInitialValues;
   mode?: "create" | "copy" | "edit";
   purchaseId?: string;
@@ -288,7 +300,7 @@ export function PurchaseForm({
   const [supplierCreateOpen, setSupplierCreateOpen] = useState(false);
   const [warehouseId, setWarehouseId] = useState(initialValues?.warehouseId ?? options.warehouses[0]?.id ?? "");
   const [lines, setLines] = useState<Line[]>(() => {
-    if (!initialValues) return initialProducts.map((p) => productToLine(p));
+    if (!initialValues) return initialProducts.map((p) => productToNewLine(p, initialUnitName));
     const byId = new Map(initialProducts.map((p) => [p.id, p]));
     return initialValues.items.flatMap((item) => {
       const product = byId.get(item.productId);
@@ -506,19 +518,9 @@ export function PurchaseForm({
     setError("");
   }
 
-  function addProduct(p: PurchaseProductRow, unitName = p.baseUnit) {
+  function addProduct(p: PurchaseProductRow, unitName?: string) {
     clearError();
-    const line = productToLine(p);
-    const multiplier = unitName === line.baseUnit
-      ? 1
-      : line.units.find((unit) => unit.unitName === unitName)?.multiplier ?? 1;
-    const nextLine = {
-      ...line,
-      unitName,
-      multiplier,
-      quantity: 1,
-      unitCost: Math.round(line.baseCost * multiplier),
-    };
+    const nextLine = productToNewLine(p, unitName);
     setLines((ls) => {
       const key = purchaseLineKey(nextLine);
       const existing = ls.find((item) => purchaseLineKey(item) === key);
@@ -852,7 +854,7 @@ export function PurchaseForm({
                       key={purchaseLineKey(l)}
                       title={(
                         <Link
-                          href={Routes.product(l.productId)}
+                          href={Routes.productDetail(l.productId, l.unitName)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-11 min-w-11 max-w-full items-center font-semibold text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:min-h-0 lg:min-w-0"
@@ -962,7 +964,7 @@ export function PurchaseForm({
                   {lines.map((l) => (
                     <tr key={purchaseLineKey(l)}>
                       <td className="px-3 py-2">
-                        <Link href={Routes.product(l.productId)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-600 hover:underline">
+                        <Link href={Routes.productDetail(l.productId, l.unitName)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-600 hover:underline">
                           {l.name}
                         </Link>
                         <div className="text-xs text-slate-400">{l.sku}</div>

@@ -6,6 +6,7 @@ import {
 import type { ProductListResult } from "@/lib/data/products";
 import { sortVariantMembers, variantPriceRange } from "@/lib/products/variant-presentation";
 import type { PriceComparison } from "@/lib/pricing/price-comparison";
+import { productUnitCodes } from "@/lib/product-unit-projection";
 import { compareProductsBySort, DEFAULT_PRODUCT_SORT, sortProductsBySort, type ProductSort } from "@/lib/product-sort-policy";
 import { countSearchMatches, matchesSearchToken, normalizeSearch, searchableText, searchTokens, type SearchableText } from "@/lib/normalize";
 
@@ -319,7 +320,7 @@ export function splitProductUnits(rows: readonly ProductRow[], query: string): P
     const units = new Map<string, ProductUnitRow>([[product.baseUnit, { ...product, rowUnitName: product.baseUnit }]]);
     for (const unit of product.unitDefinitions) {
       if (units.has(unit.unitName)) continue;
-      units.set(unit.unitName, { ...product, rowUnitName: unit.unitName, sku: unit.sku || product.sku, barcode: unit.barcode });
+      units.set(unit.unitName, { ...product, rowUnitName: unit.unitName, ...productUnitCodes(product, unit) });
     }
     // The unit that was asked for comes first, by its code or by its name.
     const relevance = (row: ProductUnitRow) => normalizeCode(row.sku) === code

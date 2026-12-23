@@ -132,6 +132,7 @@ function ExpandedPurchaseReturn({ row }: { row: PurchaseReturnRow }) {
               <div className="flex items-start justify-between gap-3">
                 <ProductRecordLink
                   productId={item.productId}
+                  unitName={item.unitName}
                   deleted={isDeletedProductName(item.productName)}
                   newTab
                   className="inline-flex min-h-11 min-w-11 flex-1 items-center break-words font-semibold"
@@ -172,7 +173,7 @@ function ExpandedPurchaseReturn({ row }: { row: PurchaseReturnRow }) {
                 return (
                   <tr key={item.id}>
                     <td className="px-3 py-3">
-                      <ProductRecordLink productId={item.productId} deleted={isDeletedProductName(item.productName)} newTab className="font-medium" linkClassName="text-primary-600 hover:underline">{item.sku}</ProductRecordLink>
+                      <ProductRecordLink productId={item.productId} unitName={item.unitName} deleted={isDeletedProductName(item.productName)} newTab className="font-medium" linkClassName="text-primary-600 hover:underline">{item.sku}</ProductRecordLink>
                     </td>
                     <td className="px-3 py-3">
                       <div className="min-w-40 break-words font-medium">{productLineDisplayName(item)}</div>

@@ -48,7 +48,7 @@ export function ProductRecordLink({
   };
   return (
     <Link
-      href={unitName ? `${Routes.productDetail(productId)}?unit=${encodeURIComponent(unitName)}` : Routes.productDetail(productId)}
+      href={Routes.productDetail(productId, unitName)}
       className={cn(className, linkClassName)}
       onClick={onClick}
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}

@@ -3,9 +3,10 @@
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getPricingPage } from "@/lib/data/pricing";
 import { getPriceBooks, getPriceOverridesForProducts } from "@/lib/data/price-books";
-import { canViewPurchasePrices, resolvePriceBookPrice } from "@/lib/pricing/system-price-books";
+import { canViewPurchasePrices, resolvePriceBookPrice, systemPriceBookType, type SystemPriceBookType } from "@/lib/pricing/system-price-books";
 
-export type ProductPriceBookRow = { id: string; name: string; price: number | null };
+/** `price` is for the base unit; `source` tells how the book prices the other units. */
+export type ProductPriceBookRow = { id: string; name: string; price: number | null; source: SystemPriceBookType | null };
 
 /**
  * One product's price in every price book the caller may see, in book order
@@ -27,5 +28,6 @@ export async function loadProductPriceBookRows(productId: string, sku: string): 
     id: book.id,
     name: book.name,
     price: book.isDefault ? Number(product.baseRetailPrice) : resolvePriceBookPrice(book, source, overrides[book.id]?.[product.id]),
+    source: systemPriceBookType(book),
   }));
 }

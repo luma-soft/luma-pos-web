@@ -20,6 +20,7 @@ import { InstantFilterForm } from "@/components/instant-filter-form";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { ModalLayerSurface } from "@/components/ui/modal-layer-surface";
 import { ModalCloseLink } from "@/components/ui/modal-close-link";
+import { labelUnit } from "./label-unit";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -97,32 +98,35 @@ export default async function ProductLabelsPage({ params, searchParams }: Props)
         {
           unitName: printableProduct.baseUnit,
           multiplier: "1",
+          sku: printableProduct.sku,
           barcode: printableProduct.barcode,
           priceOverride: null,
         },
         ...printableProduct.units,
       ];
-      return units.map((unit, index) => {
+      // Opened from the detail in one unit: only the labels of that unit.
+      const onlyUnitName = units.find((unit) => unit.unitName === query.unit)?.unitName;
+      return units.flatMap((unit, index) => {
+        if (onlyUnitName && unit.unitName !== onlyUnitName) return [];
         const key = `${printableProduct.id}:${index}`;
         const multiplier = Number(unit.multiplier) || 1;
-        const retailPrice = unit.priceOverride ?? printableProduct.retailPrice;
-        return {
+        return [{
           key,
           id: printableProduct.id,
           name: printableProduct.name,
-          sku: printableProduct.sku,
-          barcode: unit.barcode ?? printableProduct.barcode,
-          retailPrice,
+          ...labelUnit(printableProduct, unit),
           baseUnit: unit.unitName,
           multiplier,
           availableQuantity: defaultQuantity(printableProduct.totalStock, multiplier),
           quantity: clampQty(query[`qty_${key}`], defaultQuantity(printableProduct.totalStock, multiplier)),
-        };
+        }];
       });
     });
   });
   const labelProducts = allLabelProducts.filter((labelProduct) => !excludedLabelKeys.has(labelProduct.key));
-  const showLabelLineControls = isBatch || allLabelProducts.length > 1;
+  const showLabelLineControls = isBatch || allLabelProducts.length > 1 || Boolean(query.unit);
+  // Several labels keep a price each; a value in the price field would replace them all.
+  const onlyLabelPrice = allLabelProducts.length === 1 ? Number(allLabelProducts[0].retailPrice) : undefined;
 
   function removeLabelHref(key: string) {
     const next = new URLSearchParams();
@@ -175,7 +179,7 @@ export default async function ProductLabelsPage({ params, searchParams }: Props)
           {query.from && <input type="hidden" name="from" value={query.from} />}
           <Field label={t("products.labels.template")}><Select name="templateId" defaultValue={template.id} options={templates.map((item) => ({ value: item.id, label: item.name }))} rootClassName="w-full" searchable /></Field>
           <Field label={t("products.labels.price")}>
-            <MoneyInput name="price" min={0} step={1000} defaultValue={hasPriceOverride ? Number(query.price) : isBatch ? undefined : Number(product.retailPrice)} placeholder={isBatch ? "Giá riêng theo sản phẩm" : undefined} suffix="đ" className="h-11 bg-canvas lg:h-10" />
+            <MoneyInput name="price" min={0} step={1000} defaultValue={hasPriceOverride ? Number(query.price) : onlyLabelPrice} placeholder={onlyLabelPrice === undefined ? "Giá riêng theo sản phẩm" : undefined} suffix="đ" className="h-11 bg-canvas lg:h-10" />
           </Field>
           {showLabelLineControls && (
             <div className="overflow-hidden rounded-lg border border-border-soft sm:col-span-2 max-lg:-mx-ios-inset max-lg:rounded-none max-lg:border-0 max-lg:border-t max-lg:border-border">

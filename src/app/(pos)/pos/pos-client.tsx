@@ -3586,7 +3586,7 @@ export function PosClient({
                     </span>
                   ) : (
                     <Link
-                      href={Routes.productDetail(l.product.id)}
+                      href={Routes.productDetail(l.product.id, l.unitName)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={cn(

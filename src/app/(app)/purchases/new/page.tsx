@@ -32,6 +32,7 @@ export default async function NewPurchasePage({ searchParams }: Props) {
   const context = await requireStoreContext();
   const sp = await searchParams;
   const productId = typeof sp.productId === "string" && UUID_RE.test(sp.productId) ? sp.productId : null;
+  const productUnitName = productId && typeof sp.unit === "string" ? sp.unit : undefined;
   const productIds = csvUuids(sp.productIds);
   const createdProductIds = [
     ...csvUuids(sp.createdProductIds),
@@ -94,5 +95,5 @@ export default async function NewPurchasePage({ searchParams }: Props) {
     );
   }
 
-  return <PurchaseForm options={options} initialProducts={orderedInitialProducts} createdProductIds={createdProductIds} aiPreview={aiPreview} canEditCompanyPrices={context.role === "owner" || context.role === "manager"} />;
+  return <PurchaseForm options={options} initialProducts={orderedInitialProducts} initialUnitName={productUnitName} createdProductIds={createdProductIds} aiPreview={aiPreview} canEditCompanyPrices={context.role === "owner" || context.role === "manager"} />;
 }

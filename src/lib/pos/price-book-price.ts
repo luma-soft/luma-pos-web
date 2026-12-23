@@ -36,6 +36,20 @@ export function resolvePosBasePrice(product: PriceProduct, bookId = "", books?: 
   return commonPrice == null ? null : { price: commonPrice, priceBookId: "" };
 }
 
+/** The price of one unit in a price book that charges `base` for the base unit. */
+export function unitPriceInBook(
+  base: number,
+  retailPrice: string | number,
+  unit: { multiplier: string; priceOverride: string | null },
+  source?: SystemPriceBookType | null,
+): number {
+  if (source !== "cost" && source !== "purchase" && source !== "list" && unit.priceOverride != null) {
+    const retail = Number(retailPrice);
+    return Math.round(Number(unit.priceOverride) * (retail > 0 ? base / retail : 1));
+  }
+  return Math.round(base * Number(unit.multiplier));
+}
+
 export function posUnitPrice(
   product: PriceProduct,
   unit: { multiplier: string; priceOverride: string | null } | null,
@@ -46,11 +60,7 @@ export function posUnitPrice(
   if (base == null || !unit) return base;
   const book = books?.find((candidate) => candidate.id === bookId);
   const source = book ? systemPriceBookType(book) : product.priceBookTypes?.[bookId];
-  if (source !== "cost" && source !== "purchase" && source !== "list" && unit.priceOverride != null) {
-    const retail = Number(product.retailPrice);
-    return Math.round(Number(unit.priceOverride) * (retail > 0 ? base / retail : 1));
-  }
-  return Math.round(base * Number(unit.multiplier));
+  return unitPriceInBook(base, product.retailPrice, unit, source);
 }
 
 export function resolvePosUnitPrice(

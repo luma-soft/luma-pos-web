@@ -74,9 +74,13 @@ import { setCameraMaterial } from "@/lib/actions/products";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { modalActionSizeClassName } from "@/components/ui/button-variants";
 import { positionFloatingMenu } from "@/lib/floating-menu-position";
+import { updateModalUrlQuery } from "@/lib/modal-url-query";
+import { unitPriceInBook } from "@/lib/pos/price-book-price";
 import {
   displayedUnitStock,
+  productUnitCodes,
   projectProductUnit,
+  projectStockMovement,
   type ProductListUnit,
 } from "@/lib/product-unit-projection";
 import {
@@ -140,13 +144,31 @@ function unitProjection(product: ProductRow, selectedUnitName: string) {
   });
 }
 
+/** The definition of a converted unit; none for the base unit. */
 function selectedUnitDefinition(
   product: ProductRow,
   selectedUnitName: string,
 ) {
-  return product.unitDefinitions.find(
-    (unit) => unit.unitName === selectedUnitName,
-  );
+  return selectedUnitName === product.baseUnit
+    ? undefined
+    : product.unitDefinitions.find((unit) => unit.unitName === selectedUnitName);
+}
+
+/** The product as it is shown in one of its units. Without that unit it stays in its base unit. */
+function productInUnit(product: ProductRow, unitName: string): ProductRow {
+  const unit = selectedUnitDefinition(product, unitName);
+  if (!unit) return product;
+  const projected = unitProjection(product, unitName);
+  return {
+    ...product,
+    ...productUnitCodes(product, unit),
+    baseUnit: projected.unitName,
+    costPrice: String(projected.costPrice),
+    retailPrice: String(projected.retailPrice),
+    totalStock: String(projected.totalStock),
+    reservedStock: String(projected.reservedStock),
+    minLevel: String(projected.minLevel),
+  };
 }
 
 export function buildProductUnitColumns({
@@ -299,7 +321,7 @@ export function buildProductUnitColumns({
 
 function groupActionHref(groupId: string, action: "copy" | "groupAdd" | "groupEdit", currentQuery = "") {
   const params = new URLSearchParams(currentQuery);
-  for (const key of ["productModal", "productId", "copyFrom", "copyGroup", "sameTypeAs", "detailProductId", "detailTab"]) params.delete(key);
+  for (const key of ["productModal", "productId", "copyFrom", "copyGroup", "sameTypeAs", "detailProductId", "detailTab", "unit"]) params.delete(key);
   params.set("tab", "products");
   params.set("productModal", action);
   params.set(action === "copy" ? "copyFrom" : action === "groupEdit" ? "productId" : "sameTypeAs", groupId);
@@ -411,9 +433,7 @@ export function ProductsTable({
 
   function productDetailHref(product: ProductRow) {
     const unitName = selectedUnitName(product);
-    return unitName !== product.baseUnit
-      ? `${Routes.productDetail(product.id)}?unit=${encodeURIComponent(unitName)}`
-      : Routes.productDetail(product.id);
+    return Routes.productDetail(product.id, unitName === product.baseUnit ? null : unitName);
   }
 
   const columns: DataTableColumn<ProductRow>[] = [
@@ -1067,12 +1087,21 @@ export function ProductDetailView({
   const [switchingVariant, startVariantSwitch] = useTransition();
   const [pendingVariantId, setPendingVariantId] = useState<string | null>(null);
   const activeVariantId = switchingVariant && pendingVariantId ? pendingVariantId : needsVariant ? null : product.id;
+  // The unit of the list row or document line this was opened from (?unit=Cây), switchable here.
+  // Everything shown follows it; loading and saving keep using the stored product.
+  const requestedUnit = params.get("unit");
+  const unit = requestedUnit ? selectedUnitDefinition(product, requestedUnit) : undefined;
+  const activeUnitName = unit?.unitName ?? product.baseUnit;
+  const setUnitName = (unitName: string) =>
+    updateModalUrlQuery({ unit: unitName === product.baseUnit ? null : unitName });
   const selectVariant = (id: string) => {
     if (id === activeVariantId) return;
     setPendingVariantId(id);
-    startVariantSwitch(() => router.replace(`${Routes.productDetail(id)}?detailTab=${tab}`, { scroll: false }));
+    startVariantSwitch(() => router.replace(variantDetailHref(id, tab, requestedUnit), { scroll: false }));
   };
   const variantBusyClass = switchingVariant && "pointer-events-none animate-pulse opacity-60 transition-opacity";
+  // The other variants show the same unit, as opening one keeps it.
+  const shownVariant = (member: ProductRow) => productInUnit(member, requestedUnit ?? member.baseUnit);
   const variantPicker = group ? (
     group.count <= VARIANT_CHIP_LIMIT ? (
             <div role="radiogroup" aria-labelledby={variantPickerId} className="flex w-full min-w-0 flex-wrap gap-2 lg:max-w-3xl lg:flex-1">
@@ -1083,7 +1112,7 @@ export function ProductDetailView({
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  title={`${member.sku} · ${formatCurrency(Number(member.retailPrice))}`}
+                  title={`${shownVariant(member).sku} · ${formatCurrency(Number(shownVariant(member).retailPrice))}`}
                   onClick={() => selectVariant(member.id)}
                   className={cn(
                     "min-h-11 max-w-full break-words rounded-lg border px-3.5 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 lg:min-h-9",
@@ -1099,11 +1128,15 @@ export function ProductDetailView({
           <Select
             id={variantPickerId}
             value={activeVariantId ?? ""}
-            options={group.members.map((member) => ({
-              value: member.id,
-              label: `${productVariantLabel(member)} · ${member.sku}`,
-              description: `${formatCurrency(Number(member.retailPrice))} · ${t("products.variants.stock", { stock: productStockDisplay(member, t("products.stock.notTracked")) })}`,
-            }))}
+            options={group.members.map((member) => {
+              const shown = shownVariant(member);
+              return {
+                value: member.id,
+                label: `${productVariantLabel(member)} · ${shown.sku}`,
+                description: `${formatCurrency(Number(shown.retailPrice))} · ${t("products.variants.stock", { stock: productStockDisplay(shown, t("products.stock.notTracked")) })}`,
+                searchText: member.sku,
+              };
+            })}
             searchable={group.count > 8}
             searchPlaceholder={t("products.variants.search")}
             placeholder={t("products.variants.choose")}
@@ -1118,23 +1151,13 @@ export function ProductDetailView({
   const effectiveActive = product.isVariantParent
     ? product.children.some((child) => child.isActive)
     : product.isActive;
-  // Opened from a document line (?unit=Cây): show prices/stock in that unit; switchable.
-  const unitOptions = buildProductUnitOptions(product.baseUnit, product.unitDefinitions);
-  const requestedUnit = params.get("unit");
-  const [unitName, setUnitName] = useState(() =>
-    requestedUnit && unitOptions.some((option) => option.value === requestedUnit) ? requestedUnit : product.baseUnit,
-  );
-  const activeUnitName = unitOptions.some((option) => option.value === unitName) ? unitName : product.baseUnit;
   const projectedUnit = unitProjection(product, activeUnitName);
-  const displayProduct: ProductRow = activeUnitName === product.baseUnit ? product : {
-    ...product,
-    baseUnit: projectedUnit.unitName,
-    costPrice: String(projectedUnit.costPrice),
-    retailPrice: String(projectedUnit.retailPrice),
-    totalStock: String(projectedUnit.totalStock),
-    reservedStock: String(projectedUnit.reservedStock),
-    minLevel: String(projectedUnit.minLevel),
-  } as ProductRow;
+  const displayProduct = productInUnit(product, activeUnitName);
+  // Phones round a converted stock in the headline, as their list rows do.
+  const headlineStock = productStockDisplay(
+    { ...displayProduct, totalStock: displayedUnitStock(projectedUnit) },
+    t("products.stock.notTracked"),
+  );
   const unitPicker = (
     <div className="flex items-center gap-2 text-sm">
       <span className="text-slate-500">{t("products.list.colUnits")}:</span>
@@ -1173,7 +1196,7 @@ export function ProductDetailView({
       <div className="shrink-0 lg:hidden">
         <MobileDetailNav
           title={t("mobile.products.title")}
-          actions={<ProductActionBar product={product} variant="menu" />}
+          actions={<ProductActionBar product={product} unitName={unit?.unitName} variant="menu" />}
         />
       </div>
       {group && <div className="mb-4 shrink-0 border-b border-border-soft pb-4 max-lg:hidden">
@@ -1211,7 +1234,7 @@ export function ProductDetailView({
       <div className={cn("pt-3 sm:pt-4 max-lg:pt-0", surface === "modal" && "min-h-0 flex-1 overflow-y-auto")}>
         {/* Phones: compact summary and variant chips scroll with the tab content, like iOS. */}
         <div className="lg:hidden">
-          <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={displayProduct} /></div>
+          <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={displayProduct} headlineStock={headlineStock} /></div>
           <div className="bg-surface px-ios-inset pb-3">{unitBlock}</div>
           {group && <div className="bg-surface px-ios-inset pb-3.5">
             <p id={group.count <= VARIANT_CHIP_LIMIT ? undefined : `${variantPickerId}-hint`} className="mb-2 text-[12px] text-ios-label-secondary">{t("mobile.products.chooseVariantHint")}</p>
@@ -1224,6 +1247,9 @@ export function ProductDetailView({
           <ProductInfoPanel
             key={product.id}
             product={displayProduct}
+            stored={product}
+            unit={unit}
+            headlineStock={headlineStock}
             unitPicker={<div className="max-lg:hidden">{unitBlock}</div>}
             imageUrls={product.imageUrls ?? []}
             specs={specs}
@@ -1233,31 +1259,53 @@ export function ProductDetailView({
         {tab === "description" && (
           <ProductDescriptionPanel product={product} orderNote={orderNote} />
         )}
-        {tab === "stockCard" && !needsVariant && <ProductStockCardPanel key={product.id} product={product} />}
+        {tab === "stockCard" && !needsVariant && <ProductStockCardPanel key={product.id} product={displayProduct} unitMultiplier={projectedUnit.multiplier} />}
         {tab === "stock" && !needsVariant && (
           <ProductStockPanel
-            product={product}
+            product={displayProduct}
             effectiveActive={effectiveActive}
           />
         )}
         {needsVariant && (tab === "stock" || tab === "stockCard") && <EmptyPanel message="Chọn một biến thể để xem tồn kho và lịch sử của SKU đó." />}
-        {tab === "related" && <RelatedProductsPanel product={product} />}
+        {tab === "related" && <RelatedProductsPanel product={product} unitName={requestedUnit} />}
         </div>
       </div>
 
-      <ProductActionBar product={product} />
+      <ProductActionBar product={product} unitName={unit?.unitName} />
     </div>
   );
 }
 
+/** Another product of the group, opened on the same tab and in the same unit. */
+function variantDetailHref(productId: string, tab: ProductExpandTab, unitName: string | null) {
+  const query = new URLSearchParams({ detailTab: tab });
+  if (unitName) query.set("unit", unitName);
+  return `${Routes.productDetail(productId)}?${query}`;
+}
+
+/** The code in the detail's header: of the unit it is shown in, named when there are several. */
+export function ProductDetailCode({ product }: { product: ProductRow }) {
+  const requestedUnit = useSearchParams().get("unit");
+  const unit = requestedUnit ? selectedUnitDefinition(product, requestedUnit) : undefined;
+  const { sku } = productUnitCodes(product, unit);
+  return product.unitDefinitions.length > 0 ? `${sku} · ${unit?.unitName ?? product.baseUnit}` : sku;
+}
+
 function ProductInfoPanel({
   product,
+  stored,
+  unit,
+  headlineStock,
   imageUrls,
   specs,
   effectiveActive,
   unitPicker,
 }: {
+  /** The product in the shown unit. */
   product: ProductRow;
+  stored: ProductRow;
+  unit?: ProductListUnit;
+  headlineStock: string;
   imageUrls: string[];
   specs: Array<readonly [string, string]>;
   effectiveActive: boolean;
@@ -1380,7 +1428,7 @@ function ProductInfoPanel({
           />
           <ProductMetric
             label={t("products.stock.current")}
-            value={productStockDisplay(product, t("products.stock.notTracked"))}
+            value={headlineStock}
             tone={
               isProductStockManaged(product.categoryName, product.productKind) &&
               Number(product.minLevel) > 0 &&
@@ -1391,7 +1439,7 @@ function ProductInfoPanel({
           />
         </div>
 
-        <ProductMobileInfo product={product} specs={specs} />
+        <ProductMobileInfo product={product} stored={stored} unit={unit} specs={specs} />
         <div className="grid grid-cols-2 gap-2 max-lg:hidden lg:grid-cols-4 lg:gap-x-8 lg:gap-y-3">
           <InfoItem label={t("products.fields.sku")} value={product.sku} />
           <InfoItem className="lg:hidden"
@@ -1651,7 +1699,8 @@ function TextPanel({
   );
 }
 
-function ProductStockCardPanel({ product }: { product: ProductRow }) {
+/** The stock card of a product in the shown unit; its history is kept per base unit. */
+function ProductStockCardPanel({ product, unitMultiplier }: { product: ProductRow; unitMultiplier: number }) {
   const t = useTranslations();
   const { snapshot } = useProductCatalog();
   const [page, setPage] = useState(1);
@@ -1756,7 +1805,7 @@ function ProductStockCardPanel({ product }: { product: ProductRow }) {
     return <div role="status" className="p-4 text-sm text-muted-foreground">Đang tải lịch sử Thẻ kho…</div>;
   }
 
-  const movements = visibleHistory.rows;
+  const movements = visibleHistory.rows.map((movement) => projectStockMovement(movement, unitMultiplier));
   if (panelState === "empty")
     return <EmptyPanel message={t("products.expand.stockCardEmpty")} />;
 
@@ -1765,7 +1814,7 @@ function ProductStockCardPanel({ product }: { product: ProductRow }) {
     {/* Phones: NativeProductStockCardTab — current stock heading and plain movement rows. */}
     <div className="lg:hidden" data-mobile-audit="product-stock-card">
       <p className="pb-3 pt-2 text-[17px] font-semibold">
-        {product.sku} · {t("mobile.products.currentStock")}: {formatNumber(Number(product.totalStock))}
+        {product.sku} · {t("mobile.products.currentStock")}: {formatNumber(Number(product.totalStock))} {product.baseUnit}
       </p>
       <div className="divide-y divide-border-soft">
         {movements.map((movement) => {
@@ -1814,10 +1863,10 @@ function ProductStockCardPanel({ product }: { product: ProductRow }) {
               {t("products.expand.cols.costPrice")}
             </th>
             <th className="px-3 py-3 text-right font-semibold">
-              {t("products.expand.cols.quantity")}
+              {t("products.expand.cols.quantity")} <span className="normal-case">({product.baseUnit})</span>
             </th>
             <th className="px-3 py-3 text-right font-semibold">
-              {t("products.expand.cols.stockAfter")}
+              {t("products.expand.cols.stockAfter")} <span className="normal-case">({product.baseUnit})</span>
             </th>
           </tr>
         </thead>
@@ -1933,10 +1982,10 @@ function ProductStockPanel({
             return (
               <tr key={row.warehouseId}>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {formatNumber(row.quantity)}
+                  {formatNumber(row.quantity)} {product.baseUnit}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {formatNumber(row.reserved)}
+                  {formatNumber(row.reserved)} {product.baseUnit}
                 </td>
                 <td
                   className={cn(
@@ -1970,7 +2019,7 @@ function ProductStockPanel({
   );
 }
 
-function VariantGroupPanel({ product }: { product: ProductRow }) {
+function VariantGroupPanel({ product, unitName }: { product: ProductRow; unitName: string | null }) {
   const t = useTranslations();
   const params = useSearchParams();
   const group = product.variantGroup!;
@@ -1981,7 +2030,7 @@ function VariantGroupPanel({ product }: { product: ProductRow }) {
     <div className="lg:hidden">
       {group.members.map((member) => <div key={member.id} className={cn(member.id === product.id && "bg-primary-50/40 dark:bg-primary-950/40")}>
         {member.id === product.id && <div className="px-3 pt-2 text-xs font-semibold text-primary-600">{t("products.variants.selected")}</div>}
-        <ProductMobileRow product={{ ...member, name: productVariantLabel(member), variantGroup: undefined }} variantRow selectionEnabled={false} selected={false} selectLabel="" stockNotTrackedLabel={t("products.stock.notTracked")} selectedUnitName={selectedUnits[member.id] ?? member.baseUnit} onUnitChange={(unit) => setSelectedUnits((current) => ({ ...current, [member.id]: unit }))} onToggle={() => {}} onOpen={() => { router.replace(`${Routes.productDetail(member.id)}?detailTab=related`, { scroll: false }); }} />
+        <ProductMobileRow product={{ ...member, name: productVariantLabel(member), variantGroup: undefined }} variantRow selectionEnabled={false} selected={false} selectLabel="" stockNotTrackedLabel={t("products.stock.notTracked")} selectedUnitName={selectedUnits[member.id] ?? unitName ?? member.baseUnit} onUnitChange={(unit) => setSelectedUnits((current) => ({ ...current, [member.id]: unit }))} onToggle={() => {}} onOpen={() => { router.replace(variantDetailHref(member.id, "related", selectedUnits[member.id] ?? unitName), { scroll: false }); }} />
       </div>)}
     </div>
     <div className="hidden overflow-x-auto lg:block">
@@ -1993,8 +2042,8 @@ function VariantGroupPanel({ product }: { product: ProductRow }) {
           <th className="px-4 py-3 text-right font-semibold">{t("products.list.colSalePrice")}</th>
           <th className="px-4 py-3 text-right font-semibold">{t("products.list.colStock")}</th>
         </tr></thead>
-        <tbody className="divide-y divide-border-soft">{group.members.map((member) => <tr key={member.id} className={cn("hover:bg-surface-2", member.id === product.id && "bg-primary-50/40 dark:bg-primary-950/40")}>
-          <td className="px-4 py-3"><Link href={`${Routes.productDetail(member.id)}?detailTab=related`} scroll={false} className="flex min-h-12 items-center gap-3 font-medium text-primary-700 hover:underline dark:text-primary-300"><ProductThumbnail product={member} />{member.sku}</Link></td>
+        <tbody className="divide-y divide-border-soft">{group.members.map((stored) => productInUnit(stored, unitName ?? stored.baseUnit)).map((member) => <tr key={member.id} className={cn("hover:bg-surface-2", member.id === product.id && "bg-primary-50/40 dark:bg-primary-950/40")}>
+          <td className="px-4 py-3"><Link href={variantDetailHref(member.id, "related", unitName)} scroll={false} className="flex min-h-12 items-center gap-3 font-medium text-primary-700 hover:underline dark:text-primary-300"><ProductThumbnail product={member} />{member.sku}</Link></td>
           <td className="px-4 py-3"><span className="block font-medium">{productVariantLabel(member)}</span>{member.id === product.id && <span className="mt-1 block text-xs text-primary-600">{t("products.variants.selected")}</span>}</td>
           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatCurrency(Number(member.costPrice))}</td>
           <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatCurrency(Number(member.retailPrice))}</td>
@@ -2009,13 +2058,13 @@ function VariantGroupPanel({ product }: { product: ProductRow }) {
   </section>;
 }
 
-function RelatedProductsPanel({ product }: { product: ProductRow }) {
+function RelatedProductsPanel({ product, unitName }: { product: ProductRow; unitName: string | null }) {
   const t = useTranslations();
   const [search, setSearch] = useState("");
   const rows = (product.variantGroup?.members ?? product.relatedProducts)
     .filter((member) => matchesProductVariant(member, search, { includeProductName: false }));
 
-  if (product.variantGroup) return <VariantGroupPanel product={product} />;
+  if (product.variantGroup) return <VariantGroupPanel product={product} unitName={unitName} />;
 
   if (product.relatedProducts.length === 0)
     return <EmptyPanel message={t("products.expand.relatedEmpty")} />;
@@ -2140,7 +2189,13 @@ function DocumentValue({ movement }: { movement: StockMovementRow }) {
   return <span className="text-primary-600">{label}</span>;
 }
 
-function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }: { product: ProductRow; cameraMaterials?: boolean; variant?: "bar" | "menu" }) {
+function ProductActionBar({ product, unitName, cameraMaterials = false, variant = "bar" }: {
+  product: ProductRow;
+  /** The converted unit the product is shown in: its labels are printed and it is purchased in this unit. */
+  unitName?: string;
+  cameraMaterials?: boolean;
+  variant?: "bar" | "menu";
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
@@ -2330,6 +2385,7 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
     sp.delete("onlineProductId");
     sp.delete("shopeeProductId");
     sp.delete("detailProductId");
+    sp.delete("unit");
     for (const [key, value] of Object.entries(patch)) sp.set(key, value);
     return `${Routes.Inventory}?${sp.toString()}`;
   }
@@ -2344,9 +2400,9 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
             ? `${Routes.productDetail(product.id)}?edit=1`
             : productModalHref({ productModal: product.isVariantParent ? "groupEdit" : "edit", productId: product.id }),
         )} />
-        {!product.isVariantParent && <MobileMenuAction icon={PackagePlus} label={t("mobile.products.purchase")} onSelect={() => go(Routes.purchaseNewForProduct(product.id))} />}
+        {!product.isVariantParent && <MobileMenuAction icon={PackagePlus} label={t("mobile.products.purchase")} onSelect={() => go(Routes.purchaseNewForProduct(product.id, unitName))} />}
         <MobileMenuAction icon={Copy} label={t("mobile.products.copy")} onSelect={() => go(productModalHref({ productModal: "copy", copyFrom: product.id }))} />
-        {!product.isVariantParent && <MobileMenuAction icon={Barcode} label={t("mobile.products.printLabels")} onSelect={() => go(Routes.productLabels(product.id))} />}
+        {!product.isVariantParent && <MobileMenuAction icon={Barcode} label={t("mobile.products.printLabels")} onSelect={() => go(Routes.productLabels(product.id, unitName))} />}
         {product.variantGroup && <MobileMenuAction icon={Layers} label={t("mobile.products.manageVariants")} onSelect={() => go(productModalHref({ productModal: "variants", productId: product.variantGroup!.id }))} />}
         <MobileMenuAction icon={Plus} label={t("mobile.products.addSameType")} onSelect={() => go(productModalHref({ productModal: product.variantGroup ? "groupAdd" : "sameType", sameTypeAs: sameTypeSourceId }))} />
         <MobileMenuAction icon={Ban} label={t(nextActive ? "mobile.products.resumeSelling" : "mobile.products.stopSelling")} disabled={pending} onSelect={() => void toggleActive()} />
@@ -2401,7 +2457,7 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
           {!product.isVariantParent && <ActionLink
             icon={PackagePlus}
             label={t("products.actions.purchase")}
-            href={Routes.purchaseNewForProduct(product.id)}
+            href={Routes.purchaseNewForProduct(product.id, unitName)}
             target="_blank"
           />}
           {product.isVariantParent && <ActionLink icon={Plus} label={t("products.actions.addSameType")} href={productModalHref({ productModal: "groupAdd", sameTypeAs: sameTypeSourceId })} />}
@@ -2452,7 +2508,7 @@ function ProductActionBar({ product, cameraMaterials = false, variant = "bar" }:
                       href={productModalHref({ onlineProductId: product.id })}
                     />
                   )}
-                  {!product.isVariantParent && <MenuActionLink icon={Barcode} label={t("products.actions.printLabels")} href={Routes.productLabels(product.id)} />}
+                  {!product.isVariantParent && <MenuActionLink icon={Barcode} label={t("products.actions.printLabels")} href={Routes.productLabels(product.id, unitName)} />}
                   <MenuActionLink
                     icon={Plus}
                     label={t("products.actions.addSameType")}
@@ -2760,7 +2816,7 @@ function specEntries(specs: unknown) {
 }
 
 /** ProductDetailView header on phones: image (or placeholder) beside name, SKU, stock pill, category. */
-function ProductMobileHero({ product }: { product: ProductRow }) {
+function ProductMobileHero({ product, headlineStock }: { product: ProductRow; headlineStock: string }) {
   const t = useTranslations();
   const image = product.imageUrls?.[0];
   const imageCount = product.imageUrls?.length ?? 0;
@@ -2782,7 +2838,7 @@ function ProductMobileHero({ product }: { product: ProductRow }) {
         <h2><FitText className="line-clamp-2 text-[17px] font-bold leading-[22px] [overflow-wrap:anywhere]">{productDisplayName(product)}</FitText></h2>
         <p className="truncate text-[15px] text-ios-label-secondary">{[product.sku || "—", product.categoryName].filter(Boolean).join(" · ")}</p>
         <span className={cn("inline-flex rounded-full px-2 py-[3px] text-[13px] font-semibold leading-[18px]", tone)}>
-          {!tracked ? t("products.stock.notTracked") : stock === 0 ? t("mobile.products.stockOut") : t("mobile.products.stockLeft", { stock: productStockDisplay(product, t("products.stock.notTracked")) })}
+          {!tracked ? t("products.stock.notTracked") : stock === 0 ? t("mobile.products.stockOut") : t("mobile.products.stockLeft", { stock: headlineStock })}
         </span>
       </div>
     </div>
@@ -2790,18 +2846,26 @@ function ProductMobileHero({ product }: { product: ProductRow }) {
 }
 
 /** Phone sections of the info tab: "Thông tin cơ bản" and "Đơn vị & bảng giá" as plain labelled rows. */
-function ProductMobileInfo({ product, specs }: { product: ProductRow; specs: ReadonlyArray<readonly [string, string]> }) {
+function ProductMobileInfo({ product, stored, unit, specs }: {
+  /** The product in the shown unit. */
+  product: ProductRow;
+  stored: ProductRow;
+  unit?: ProductListUnit;
+  specs: ReadonlyArray<readonly [string, string]>;
+}) {
   const t = useTranslations();
   const tracked = isProductStockManaged(product.categoryName, product.productKind);
   const [priceBooks, setPriceBooks] = useState<{ productId: string; rows: ProductPriceBookRow[] } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    loadProductPriceBookRows(product.id, product.sku)
-      .then((rows) => { if (!cancelled) setPriceBooks(rows ? { productId: product.id, rows } : null); })
+    loadProductPriceBookRows(stored.id, stored.sku)
+      .then((rows) => { if (!cancelled) setPriceBooks(rows ? { productId: stored.id, rows } : null); })
       .catch(() => { if (!cancelled) setPriceBooks(null); });
     return () => { cancelled = true; };
-  }, [product.id, product.sku]);
-  const bookRows = priceBooks?.productId === product.id ? priceBooks.rows : null;
+  }, [stored.id, stored.sku]);
+  const bookRows = priceBooks?.productId === stored.id ? priceBooks.rows : null;
+  const bookPrice = ({ price, source }: ProductPriceBookRow) =>
+    price == null || !unit ? price : unitPriceInBook(price, stored.retailPrice, unit, source);
   const row = (label: string, value: string | null | undefined, tone?: string) => (
     <div key={label} className="flex min-h-[38px] items-center justify-between gap-4 border-b border-border-soft px-ios-inset py-2 text-[15px] font-medium">
       <span className="shrink-0 text-[#596170] dark:text-ios-label-secondary">{label}</span>
@@ -2825,10 +2889,13 @@ function ProductMobileInfo({ product, specs }: { product: ProductRow; specs: Rea
           <span className="block text-[17px] font-semibold">{t("mobile.products.baseUnit")}</span>
           <span className="block text-[13px] text-ios-label-secondary">{t("mobile.products.baseUnitHint")}</span>
         </span>
-        <span className="text-[17px] text-ios-label-secondary">{product.baseUnit}</span>
+        <span className="text-[17px] text-ios-label-secondary">{stored.baseUnit}</span>
       </div>
       {bookRows
-        ? bookRows.map((book) => row(book.name, book.price == null ? t("mobile.products.noPriceData") : formatNativeCurrency(book.price), "font-extrabold text-ios-accent"))
+        ? bookRows.map((book) => {
+            const price = bookPrice(book);
+            return row(book.name, price == null ? t("mobile.products.noPriceData") : formatNativeCurrency(price), "font-extrabold text-ios-accent");
+          })
         : (
           <>
             {row(t("mobile.products.costPrice"), formatNativeCurrency(Number(product.costPrice)), "font-extrabold text-ios-accent")}

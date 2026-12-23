@@ -60,6 +60,37 @@ export function projectProductUnit(
 }
 
 /**
+ * The codes of a product in one of its units; without a unit, its own.
+ * A unit without a code of its own is sold under the product's code.
+ */
+export function productUnitCodes(
+  product: { sku: string; barcode?: string | null },
+  unit: { sku?: string | null; barcode?: string | null } | undefined,
+): { sku: string; barcode: string | null } {
+  return unit
+    ? { sku: unit.sku || product.sku, barcode: unit.barcode ?? null }
+    : { sku: product.sku, barcode: product.barcode ?? null };
+}
+
+/** A stock movement, kept per base unit, counted and priced by a unit of `multiplier` base units. */
+export function projectStockMovement<T extends {
+  quantity: string;
+  stockAfter: string;
+  unitCost: string | null;
+  transactionPrice: string | null;
+}>(movement: T, multiplier: number): T {
+  if (multiplier === 1) return movement;
+  const price = (value: string | null) => value == null ? null : String(finiteNumber(value) * multiplier);
+  return {
+    ...movement,
+    quantity: String(finiteNumber(movement.quantity) / multiplier),
+    stockAfter: String(finiteNumber(movement.stockAfter) / multiplier),
+    unitCost: price(movement.unitCost),
+    transactionPrice: price(movement.transactionPrice),
+  };
+}
+
+/**
  * Stock seldom divides evenly into a larger unit: 94.8 m2 are 65.8333 boxes.
  * Lists show one decimal, as the app does; a small rest never reads as none.
  */

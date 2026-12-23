@@ -3,7 +3,7 @@ import { productDisplayName } from "@/lib/products/variant-presentation";
 import { notFound } from "next/navigation";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { getProductListItem } from "@/lib/data/products";
-import { ProductDetailView } from "@/app/(app)/inventory/tabs/products-table";
+import { ProductDetailCode, ProductDetailView } from "@/app/(app)/inventory/tabs/products-table";
 import { ProductEditorModal } from "@/app/(app)/inventory/tabs/products";
 import { productEditorCloseHref } from "@/lib/product-editor-navigation";
 import { requireStoreContext } from "@/lib/auth/store-context";
@@ -31,7 +31,7 @@ export default async function ProductDetailModalPage({ params, searchParams }: P
   if (!product) notFound();
 
   return (
-    <ProductDetailDialog title={productDisplayName(product)} subtitle={product.sku}>
+    <ProductDetailDialog title={productDisplayName(product)} subtitle={<ProductDetailCode product={product} />}>
       <ProductDetailView product={product} />
     </ProductDetailDialog>
   );

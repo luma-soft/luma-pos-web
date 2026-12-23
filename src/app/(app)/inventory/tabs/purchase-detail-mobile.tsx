@@ -104,6 +104,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
               <ProductRecordLink
                 key={item.id}
                 productId={item.productId}
+                unitName={item.unitName}
                 deleted={isDeletedProductName(item.productName)}
                 className="block space-y-[5px] px-4 py-ios-row"
                 linkClassName="active:bg-black/[0.04] dark:active:bg-white/[0.06]"
@@ -113,7 +114,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
                   <span className="shrink-0 text-[15px] tabular-nums">{formatCurrency(Number(item.total))}</span>
                 </span>
                 <span className="block text-[12px] text-ios-label-secondary">
-                  {item.sku} · {formatNumber(quantity)} {item.baseUnit} × {formatCurrency(Number(item.unitCost))}
+                  {item.sku} · {formatNumber(quantity)} {item.unitName || item.baseUnit} × {formatCurrency(Number(item.unitCost))}
                 </span>
                 {discount > 0 && (
                   <span className="block text-[11px] text-ios-label-secondary">{td("discount")}: {discountPct}{formatCurrency(discount)}</span>

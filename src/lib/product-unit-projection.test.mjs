@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { displayedUnitStock, projectProductUnit } from "./product-unit-projection.ts";
+import {
+  displayedUnitStock, productUnitCodes, projectProductUnit, projectStockMovement,
+} from "./product-unit-projection.ts";
 
 const stockIn = (unitName, totalStock) => displayedUnitStock(projectProductUnit({
   baseUnit: "m2",
@@ -25,4 +27,28 @@ test("stock in the base unit keeps its decimals", () => {
 test("a small rest is not shown as no stock", () => {
   assert.ok(stockIn("Hộp", 0.05) > 0);
   assert.equal(stockIn("Hộp", 0), 0);
+});
+
+test("a unit goes by its own codes, and by the product's code when it has none", () => {
+  const pipe = { sku: "SP000051", barcode: "893051" };
+  assert.deepEqual(productUnitCodes(pipe, undefined), { sku: "SP000051", barcode: "893051" });
+  assert.deepEqual(productUnitCodes(pipe, { sku: "SP001441", barcode: null }), { sku: "SP001441", barcode: null });
+  // The product's barcode sells its base unit, so another unit never shows it.
+  assert.deepEqual(productUnitCodes(pipe, { sku: null }), { sku: "SP000051", barcode: null });
+  assert.deepEqual(productUnitCodes(pipe, { sku: "", barcode: "893040" }), { sku: "SP000051", barcode: "893040" });
+});
+
+test("a stock movement is counted and priced by the shown unit", () => {
+  const sale = { id: "sale", quantity: "-10", stockAfter: "89.3", unitCost: "7904", transactionPrice: "13000.0000" };
+  assert.equal(projectStockMovement(sale, 1), sale);
+  assert.deepEqual(projectStockMovement(sale, 4), {
+    id: "sale", quantity: "-2.5", stockAfter: "22.325", unitCost: "31616", transactionPrice: "52000",
+  });
+});
+
+test("a price the user may not see stays hidden in every unit", () => {
+  const purchase = { quantity: "40", stockAfter: "129.3", unitCost: null, transactionPrice: null };
+  const shown = projectStockMovement(purchase, 4);
+  assert.equal(shown.unitCost, null);
+  assert.equal(shown.transactionPrice, null);
 });

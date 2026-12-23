@@ -142,7 +142,7 @@ export function MobilePurchaseReturnDetail({
           {row.items.map((item) => {
             const pricing = linePricing(item);
             return (
-              <ProductRecordLink key={item.id} productId={item.productId} deleted={isDeletedProductName(item.productName)} className="block space-y-[5px] px-4 py-ios-row" linkClassName="active:bg-black/[0.04] dark:active:bg-white/[0.06]">
+              <ProductRecordLink key={item.id} productId={item.productId} unitName={item.unitName} deleted={isDeletedProductName(item.productName)} className="block space-y-[5px] px-4 py-ios-row" linkClassName="active:bg-black/[0.04] dark:active:bg-white/[0.06]">
                 <span className="flex items-baseline gap-2">
                   <FitText className="line-clamp-2 min-w-0 flex-1 text-[15px] font-semibold">{productLineDisplayName(item)}</FitText>
                   <span className="shrink-0 text-[15px] tabular-nums">{formatCurrency(Number(item.total))}</span>
