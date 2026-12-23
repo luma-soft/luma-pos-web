@@ -1,4 +1,7 @@
-import { normalizeSearch, searchTokens } from "@/lib/normalize";
+import {
+  compactSearchText, countSearchMatches, matchesSearchToken, normalizeSearch, searchableText, searchTokens,
+  type SearchableText,
+} from "@/lib/normalize";
 
 export type PosSearchUnitLike = {
   unitName: string;
@@ -31,46 +34,18 @@ export type PosSearchUnitResult<TProduct extends PosSearchProductLike> = {
 
 export type PosSearchRankFacts = {
   label: string;
-  labelKey: string;
-  searchName: string;
-  normalizedName: string;
   compactName: string;
   skuCodes: readonly string[];
   barcodeCodes: readonly string[];
-  productTokens: ReadonlySet<string>;
-  codeTokens: ReadonlySet<string>;
-  metadataTokens: ReadonlySet<string>;
-  searchableText: string;
-  unitFactsByName: Map<string, PosSearchUnitRankFacts>;
-};
-
-type PosSearchUnitRankFacts = {
-  rowLabelKey: string;
-  tokens: ReadonlySet<string>;
-  visibleTokens: ReadonlySet<string>;
+  name: SearchableText;
+  codes: SearchableText;
+  metadata: SearchableText;
+  everything: SearchableText;
+  unitFactsByName: Map<string, { rowLabelKey: string; name: SearchableText }>;
 };
 
 export type PosSearchRankFactsCache<TProduct extends PosSearchProductLike> =
   WeakMap<TProduct, WeakMap<(product: TProduct) => string, Map<boolean, PosSearchRankFacts>>>;
-
-function normalizedSearchKey(value: string): string {
-  const normalized = normalizeSearch(value)
-    .replace(/(^|\D)(\d{2})\s*[*x×]\s*(\d{2})(?=\D|$)/gu, "$1$2 $3")
-    .replace(/(^|\D)(\d{2})(\d{2})(?=\D|$)/gu, "$1$2 $3");
-  return searchTokens(normalized).join(" ");
-}
-
-function countMatches(tokens: readonly string[], candidates: ReadonlySet<string>): number {
-  let count = 0;
-  for (const token of tokens) {
-    for (const candidate of candidates) {
-      if (!candidate.includes(token)) continue;
-      count += 1;
-      break;
-    }
-  }
-  return count;
-}
 
 function normalizeCode(value: string | null | undefined): string {
   return normalizeSearch(value ?? "").replace(/[^a-z0-9]/g, "");
@@ -92,7 +67,7 @@ export function rankProductSearchUnitResults<TProduct extends PosSearchProductLi
   const tokens = searchTokens(query);
   if (tokens.length === 0) return [...results];
 
-  const queryKey = normalizedSearchKey(query);
+  const queryKey = compactSearchText(query);
   const queryCode = normalizeCode(query);
   const productFacts = new Map<TProduct, PosSearchRankFacts>();
   const ranked = results.map((result, index) => {
@@ -100,60 +75,30 @@ export function rankProductSearchUnitResults<TProduct extends PosSearchProductLi
     if (!facts) {
       facts = factsCache?.get(result.product)?.get(productLabel)?.get(sellableOnly);
       if (!facts) {
-        const label = productLabel(result.product);
-        const searchName = result.product.name ?? label;
-        const productTokens = new Set(searchTokens(searchName));
-        const units = result.product.units.filter((unit) => !sellableOnly || unit.directSale === true);
-        const includeBaseMetadata = !sellableOnly || (!result.product.isVariantParent && result.product.baseUnitDirectSale === true);
-        const unitCodes = units.flatMap((unit) => [unit.sku, unit.barcode]).filter((value): value is string => Boolean(value));
-        const codeValues = [result.product.sku, result.product.barcode, ...unitCodes]
-          .filter((value): value is string => Boolean(value));
-        const additionalSearchText = [
-          result.product.enName,
-          result.product.variantName,
-          result.product.model,
-          result.product.brandName,
-          result.product.categoryName,
-          JSON.stringify(result.product.specs ?? {}),
-        ].filter((value): value is string => Boolean(value));
-        const metadataTokens = new Set(searchTokens([
-          result.product.sku,
-          ...(includeBaseMetadata ? [result.product.barcode, result.product.baseUnit] : []),
-          ...units.flatMap((unit) => [unit.unitName, unit.sku, unit.barcode]),
-        ].filter(Boolean).join(" ")));
-        const codeTokens = new Set(searchTokens(codeValues.join(" ")));
-        const normalizedName = normalizeSearch(searchName);
-        const compactName = normalizeCode(searchName);
-        const skuCodes = [result.product.sku, ...units.map((unit) => unit.sku)]
-          .map(normalizeCode).filter(Boolean);
-        const barcodeCodes = [
-          ...(includeBaseMetadata ? [result.product.barcode] : []),
-          ...units.map((unit) => unit.barcode),
-        ].map(normalizeCode).filter(Boolean);
-        const searchableText = normalizeSearch([
-          searchName,
-          label,
-          result.product.sku,
-          includeBaseMetadata ? result.product.barcode : "",
-          includeBaseMetadata ? result.product.baseUnit : "",
-          ...units.flatMap((unit) => [unit.unitName, unit.sku, unit.barcode]),
-          ...additionalSearchText,
-        ].filter(Boolean).join(" ")) + " " + [
-          searchName, label, result.product.sku, result.product.barcode,
-          result.product.baseUnit, ...unitCodes, ...additionalSearchText,
-        ].map(normalizeCode).filter(Boolean).join(" ");
+        const { product } = result;
+        const label = productLabel(product);
+        const name = product.name ?? label;
+        const units = product.units.filter((unit) => !sellableOnly || unit.directSale === true);
+        const includeBaseMetadata = !sellableOnly || (!product.isVariantParent && product.baseUnitDirectSale === true);
+        const codes = [product.sku, product.barcode, ...units.flatMap((unit) => [unit.sku, unit.barcode])];
         facts = {
           label,
-          labelKey: normalizedSearchKey(label),
-          searchName,
-          normalizedName,
-          compactName,
-          skuCodes,
-          barcodeCodes,
-          productTokens,
-          codeTokens,
-          metadataTokens,
-          searchableText,
+          compactName: compactSearchText(name),
+          skuCodes: [product.sku, ...units.map((unit) => unit.sku)].map(normalizeCode).filter(Boolean),
+          barcodeCodes: [...(includeBaseMetadata ? [product.barcode] : []), ...units.map((unit) => unit.barcode)]
+            .map(normalizeCode).filter(Boolean),
+          name: searchableText([name]),
+          codes: searchableText(codes),
+          metadata: searchableText([
+            product.sku,
+            ...(includeBaseMetadata ? [product.barcode, product.baseUnit] : []),
+            ...units.flatMap((unit) => [unit.unitName, unit.sku, unit.barcode]),
+          ]),
+          everything: searchableText([
+            name, label, product.baseUnit, ...codes, ...units.map((unit) => unit.unitName),
+            product.enName, product.variantName, product.model, product.brandName, product.categoryName,
+            JSON.stringify(product.specs ?? {}),
+          ]),
           unitFactsByName: new Map(),
         };
 
@@ -168,34 +113,30 @@ export function rankProductSearchUnitResults<TProduct extends PosSearchProductLi
       productFacts.set(result.product, facts);
     }
 
+    const { name, compactName, skuCodes, barcodeCodes } = facts;
     const unitName = result.unitName ?? "";
     let unitFacts = facts.unitFactsByName.get(unitName);
     if (!unitFacts) {
-      const unitTokens = new Set(searchTokens(unitName));
-      unitFacts = {
-        rowLabelKey: normalizedSearchKey(unitName ? `${facts.label} ${unitName}` : facts.label),
-        tokens: unitTokens,
-        visibleTokens: new Set([...facts.productTokens, ...unitTokens]),
-      };
+      unitFacts = { rowLabelKey: compactSearchText(`${facts.label} ${unitName}`), name: searchableText([unitName]) };
       facts.unitFactsByName.set(unitName, unitFacts);
     }
+    const unit = unitFacts.name;
 
     return {
       result,
       index,
-      exactSKU: Number(Boolean(queryCode) && facts.skuCodes.includes(queryCode)),
-      exactBarcode: Number(Boolean(queryCode) && facts.barcodeCodes.includes(queryCode)),
-      exactName: Number(facts.normalizedName === queryKey || (Boolean(queryCode) && facts.compactName === queryCode)),
-      prefixCode: Number(Boolean(queryCode) && [...facts.skuCodes, ...facts.barcodeCodes].some((value) => value.startsWith(queryCode))),
-      prefixName: Number(facts.normalizedName.startsWith(queryKey) || (Boolean(queryCode) && facts.compactName.startsWith(queryCode))),
-      labelExact: Number(facts.labelKey === queryKey),
+      exactSKU: Number(Boolean(queryCode) && skuCodes.includes(queryCode)),
+      exactBarcode: Number(Boolean(queryCode) && barcodeCodes.includes(queryCode)),
+      exactName: Number(compactName === queryKey),
+      prefixCode: Number(Boolean(queryCode) && [...skuCodes, ...barcodeCodes].some((value) => value.startsWith(queryCode))),
+      prefixName: Number(Boolean(queryKey) && compactName.startsWith(queryKey)),
       rowExact: Number(unitFacts.rowLabelKey === queryKey),
-      visibleMatches: countMatches(tokens, unitFacts.visibleTokens),
-      productMatches: countMatches(tokens, facts.productTokens),
-      codeMatches: countMatches(tokens, facts.codeTokens),
-      unitMatches: countMatches(tokens, unitFacts.tokens),
-      metadataMatches: countMatches(tokens, facts.metadataTokens),
-      otherMatches: tokens.filter((token) => facts.searchableText.includes(token)).length,
+      visibleMatches: tokens.filter((token) => matchesSearchToken(name, token) || matchesSearchToken(unit, token)).length,
+      productMatches: countSearchMatches(name, tokens),
+      codeMatches: countSearchMatches(facts.codes, tokens),
+      unitMatches: countSearchMatches(unit, tokens),
+      metadataMatches: countSearchMatches(facts.metadata, tokens),
+      otherMatches: countSearchMatches(facts.everything, tokens),
     };
   });
 

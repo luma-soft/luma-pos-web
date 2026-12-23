@@ -12,7 +12,7 @@ import {
   formatVariantPriceRange,
   variantOptionSummary,
 } from "@/lib/products/variant-presentation";
-import { productMatchesSelectionStatus } from "@/lib/product-catalog-explorer";
+import { productMatchesSelectionStatus, type ProductUnitRow } from "@/lib/product-catalog-explorer";
 import { legacyText } from "@/lib/i18n/catalog-text";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -74,8 +74,8 @@ import { setCameraMaterial } from "@/lib/actions/products";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { modalActionSizeClassName } from "@/components/ui/button-variants";
 import { positionFloatingMenu } from "@/lib/floating-menu-position";
-import type { ProductListResult } from "@/lib/data/products";
 import {
+  displayedUnitStock,
   projectProductUnit,
   type ProductListUnit,
 } from "@/lib/product-unit-projection";
@@ -99,7 +99,7 @@ import { loadProductPriceBookRows, type ProductPriceBookRow } from "./product-pr
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { beginPendingPush } from "@/components/mobile-push-stack";
 
-type ProductRow = ProductListResult["rows"][number];
+type ProductRow = ProductUnitRow;
 type StockMovementRow = ProductRow["stockMovements"][number];
 type ProductExpandTab =
   | "info"
@@ -210,6 +210,8 @@ export function buildProductUnitColumns({
       defaultVisible: true,
       render: (product) => grouped && product.variantGroup ? (
         <span className="text-slate-500">{product.variantGroup.totalStock === null ? "Nhiều đơn vị" : product.baseUnit}</span>
+      ) : product.rowUnitName != null ? (
+        <span className="text-slate-500">{product.rowUnitName}</span>
       ) : (
         <ProductUnitSelector
           productName={productDisplayName(product)}
@@ -282,7 +284,7 @@ export function buildProductUnitColumns({
         return productStockDisplay(
           {
             ...product,
-            totalStock: projected.totalStock,
+            totalStock: displayedUnitStock(projected),
             baseUnit: projected.unitName,
           },
           labels.stockNotTracked,
@@ -312,7 +314,7 @@ export function ProductsTable({
   grouped = true,
   empty,
 }: {
-  rows: ProductListResult["rows"];
+  rows: ProductRow[];
   resetScrollKey?: string | number;
   selectionEnabled?: boolean;
   grouped?: boolean;
@@ -393,7 +395,7 @@ export function ProductsTable({
   }
 
   const selectedUnitName = (product: ProductRow) =>
-    selectedUnits[product.id] ?? product.baseUnit;
+    product.rowUnitName ?? selectedUnits[product.id] ?? product.baseUnit;
 
   const changeUnit = (productId: string, unitName: string) => {
     setSelectedUnits((current) => ({ ...current, [productId]: unitName }));
@@ -408,8 +410,8 @@ export function ProductsTable({
   }
 
   function productDetailHref(product: ProductRow) {
-    const unitName = selectedUnits[product.id];
-    return unitName && unitName !== product.baseUnit
+    const unitName = selectedUnitName(product);
+    return unitName !== product.baseUnit
       ? `${Routes.productDetail(product.id)}?unit=${encodeURIComponent(unitName)}`
       : Routes.productDetail(product.id);
   }
@@ -523,7 +525,7 @@ export function ProductsTable({
         tableId="inventory.products"
         rows={rows}
         columns={columns}
-        getRowId={(product) => product.id}
+        getRowId={(product) => product.rowUnitName == null ? product.id : `${product.id}:${product.rowUnitName}`}
         minWidth="1120px"
         maxHeight="calc(100dvh - 250px)"
         fillHeight
@@ -816,7 +818,7 @@ export function ProductMobileRow({
   const stockDisplay = group
     ? group.totalStock === null ? t("products.variants.multipleUnits") : `${formatNumber(Number(group.totalStock))} ${product.baseUnit}`
     : productStockDisplay(
-        { ...product, totalStock: projected.totalStock, baseUnit: projected.unitName },
+        { ...product, totalStock: displayedUnitStock(projected), baseUnit: projected.unitName },
         stockNotTrackedLabel,
       );
   const tracked = stockDisplay !== stockNotTrackedLabel;
@@ -863,7 +865,7 @@ export function ProductMobileRow({
             <FitText className="block max-w-full truncate text-[17px] font-semibold leading-[22px] tabular-nums text-ios-label" minScale={0.8}>
               {retailDisplay}
             </FitText>
-            {!group && unitOptions.length > 1 ? (
+            {!group && product.rowUnitName == null && unitOptions.length > 1 ? (
               <div className="pointer-events-auto relative z-10 max-w-full">
                 <ProductUnitSelector
                   productName={displayName}

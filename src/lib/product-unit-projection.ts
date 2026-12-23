@@ -58,3 +58,14 @@ export function projectProductUnit(
     hasAlternateUnits: input.unitDefinitions.length > 0,
   };
 }
+
+/**
+ * Stock seldom divides evenly into a larger unit: 94.8 m2 are 65.8333 boxes.
+ * Lists show one decimal, as the app does; a small rest never reads as none.
+ */
+export function displayedUnitStock(
+  { totalStock, multiplier }: Pick<ProductUnitProjection, "totalStock" | "multiplier">,
+): number {
+  if (multiplier === 1) return totalStock;
+  return Math.round(totalStock * 10) / 10 || totalStock;
+}

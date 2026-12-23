@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-  exploreProductCatalog, getInventorySearchableProducts, productCatalogMatches, productListView, visibleProductSelections,
+  exploreProductCatalog, getInventorySearchableProducts, productCatalogMatches, productListView, splitProductUnits,
+  visibleProductSelections,
 } from "./product-catalog-explorer";
 
 function product(overrides = {}) {
@@ -123,6 +124,40 @@ test("search lists one row per SKU and matches codes only where a code is meant"
   expect(new Set(pages.flatMap((page) => page.rows.map((row) => row.id))).size).toBe(6);
   expect(pages[0].total).toBe(6);
   expect(pages[0].pageCount).toBe(3);
+});
+
+test("search reads a size however it is typed, and words typed without spaces", () => {
+  const names = ["Gạch 60*60 - 6001", "Gạch 30*60", "Gương 6080", "Bu lông Trắng - 10*12", "Bu lông Trắng - 12*10", "Dây điện 2*1.5"];
+  const catalog = names.map((name, index) => product({ id: name, name, sku: `SP00${index}` }));
+  const names60 = ["Gạch 60*60 - 6001"];
+  const found = (query) => exploreProductCatalog(catalog, [], { query, pageSize: 50 }).rows.map((row) => row.id).toSorted();
+
+  for (const query of ["gach 60x60", "gach 60*60", "gach 6060", "60 x 60", "60x60cm"]) expect(found(query)).toEqual(names60);
+  expect(found("60x30")).toEqual(["Gạch 30*60"]);
+  expect(found("guong 80x60")).toEqual(["Gương 6080"]);
+  expect(found("bulong 12x10")).toEqual(["Bu lông Trắng - 12*10"]);
+  expect(found("daydien 2x1,5")).toEqual(["Dây điện 2*1.5"]);
+});
+
+test("a search result has one row per unit, each with its own code", () => {
+  const pipe = product({
+    id: "pipe", sku: "SP000051", barcode: "893051", name: "Ống nhựa", baseUnit: "m",
+    units: [
+      { unitName: "Cây", multiplier: "4", priceOverride: null, directSale: true, sku: "SP001441", barcode: null },
+      { unitName: "Bó", multiplier: "40", priceOverride: null, directSale: true, sku: null, barcode: null },
+    ],
+  });
+  const tile = product({ id: "tile", sku: "SP000600", name: "Gạch", baseUnit: "Viên" });
+  const split = (query) => splitProductUnits(exploreProductCatalog([pipe, tile], [], { query, pageSize: 50 }).rows, query)
+    .map((row) => [row.id, row.rowUnitName, row.sku, row.barcode]);
+
+  expect(split("ống")).toEqual([
+    ["pipe", "m", "SP000051", "893051"], ["pipe", "Cây", "SP001441", null], ["pipe", "Bó", "SP000051", null],
+  ]);
+  expect(split("gạch")).toEqual([["tile", "Viên", "SP000600", null]]);
+  // The unit that was asked for comes first.
+  expect(split("SP001441").map(([, unit]) => unit)).toEqual(["Cây", "m", "Bó"]);
+  expect(split("ống bó").map(([, unit]) => unit)).toEqual(["Bó", "m", "Cây"]);
 });
 
 test("the list keeps its view until something is searched", () => {

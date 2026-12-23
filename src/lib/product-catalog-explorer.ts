@@ -7,7 +7,7 @@ import type { ProductListResult } from "@/lib/data/products";
 import { sortVariantMembers, variantPriceRange } from "@/lib/products/variant-presentation";
 import type { PriceComparison } from "@/lib/pricing/price-comparison";
 import { compareProductsBySort, DEFAULT_PRODUCT_SORT, sortProductsBySort, type ProductSort } from "@/lib/product-sort-policy";
-import { normalizeSearch, searchTokens } from "@/lib/normalize";
+import { countSearchMatches, matchesSearchToken, normalizeSearch, searchableText, searchTokens, type SearchableText } from "@/lib/normalize";
 
 export type ProductExplorerFilters = PriceComparison & {
   query?: string;
@@ -250,11 +250,9 @@ function getWarehouseView(warehouses: readonly ProductCatalogWarehouse[]) {
   return view;
 }
 
-/** Codes are mostly digits: a short word such as the size "20" would also hit SP000120. */
+/** Codes are mostly digits: a short word such as "20" would also hit SP000120. */
 const MIN_CODE_WORD_LENGTH = 5;
-/** From here on, a word also matches text written with separators: "3060" finds "30*60". */
-const MIN_COMPACT_WORD_LENGTH = 4;
-type InventorySearchFields = { name: string; text: string; compactText: string; codes: string };
+type InventorySearchFields = { name: SearchableText; readable: SearchableText; codes: string };
 const inventorySearchFields = new WeakMap<ProductCatalogItem, InventorySearchFields>();
 
 function normalizeCode(value: string | null | undefined) {
@@ -267,14 +265,12 @@ function getInventorySearchFields(product: ProductCatalogItem) {
   const publicSpecs = product.specs && typeof product.specs === "object" && !Array.isArray(product.specs)
     ? Object.fromEntries(Object.entries(product.specs).filter(([name]) => !name.startsWith("__")))
     : {};
-  const texts = [
-    product.name, product.variantName, product.model, product.brandName, product.categoryName, product.baseUnit,
-    JSON.stringify(publicSpecs), ...product.units.map((unit) => unit.unitName),
-  ];
   const fields = {
-    name: normalizeSearch(product.name),
-    text: texts.map((value) => normalizeSearch(value ?? "")).join("\n"),
-    compactText: texts.map(normalizeCode).join("\n"),
+    name: searchableText([product.name]),
+    readable: searchableText([
+      product.name, product.variantName, product.model, product.brandName, product.categoryName, product.baseUnit,
+      JSON.stringify(publicSpecs), ...product.units.map((unit) => unit.unitName),
+    ]),
     codes: [product.sku, product.barcode, ...product.units.flatMap((unit) => [unit.sku, unit.barcode])]
       .map(normalizeCode).join("\n"),
   };
@@ -285,19 +281,18 @@ function getInventorySearchFields(product: ProductCatalogItem) {
 /**
  * Inventory's rule for matching one SKU, as on iOS: every word is looked up in
  * the readable text, family name included. Codes only count for a single term
- * or for a word long enough to be a code. The web also reads brand, category
- * and model, and text without its separators.
+ * or for a word long enough to be a code.
  */
 function inventorySearchMatcher(query: string) {
   const words = searchTokens(query);
   const code = /\s/.test(query.trim()) ? "" : normalizeCode(query);
   return (product: ProductCatalogItem, group: CatalogGroup | undefined) => {
     if (words.length === 0) return false;
-    const { text, compactText, codes } = getInventorySearchFields(product);
+    const { readable, codes } = getInventorySearchFields(product);
     if (code && codes.includes(code)) return true;
-    const groupName = group ? getInventorySearchFields(group.root).name : "";
-    return words.every((word) => text.includes(word) || groupName.includes(word)
-      || (word.length >= MIN_COMPACT_WORD_LENGTH && compactText.includes(word))
+    const groupName = group && getInventorySearchFields(group.root).name;
+    return words.every((word) => matchesSearchToken(readable, word)
+      || (groupName && matchesSearchToken(groupName, word))
       || (word.length >= MIN_CODE_WORD_LENGTH && codes.includes(word)));
   };
 }
@@ -308,6 +303,30 @@ export function productListView(
   query: string | undefined,
 ): "grouped" | "flat" {
   return query?.trim() ? "flat" : view ?? "grouped";
+}
+
+/** A list row that stands for one unit of its product. */
+export type ProductUnitRow = ProductRow & { rowUnitName?: string };
+
+/**
+ * Search results show every unit on its own row, as POS does: a row is what
+ * gets picked to sell or to buy, with its own code, price and stock.
+ */
+export function splitProductUnits(rows: readonly ProductRow[], query: string): ProductUnitRow[] {
+  const tokens = searchTokens(query);
+  const code = normalizeCode(query);
+  return rows.flatMap((product) => {
+    const units = new Map<string, ProductUnitRow>([[product.baseUnit, { ...product, rowUnitName: product.baseUnit }]]);
+    for (const unit of product.unitDefinitions) {
+      if (units.has(unit.unitName)) continue;
+      units.set(unit.unitName, { ...product, rowUnitName: unit.unitName, sku: unit.sku || product.sku, barcode: unit.barcode });
+    }
+    // The unit that was asked for comes first, by its code or by its name.
+    const relevance = (row: ProductUnitRow) => normalizeCode(row.sku) === code
+      ? tokens.length + 1
+      : countSearchMatches(searchableText([row.rowUnitName]), tokens);
+    return [...units.values()].sort((left, right) => relevance(right) - relevance(left));
+  });
 }
 
 export function getInventorySearchableProducts(

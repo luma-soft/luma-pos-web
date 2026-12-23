@@ -80,6 +80,20 @@ describe("POS search selling units", () => {
     ]);
   });
 
+  test("ranks by a size however it is typed and by words typed without spaces", () => {
+    const row = (name, categoryName = null) => ({
+      name, sku: name, categoryName, baseUnit: "cái", baseUnitDirectSale: true, isVariantParent: false, units: [],
+    });
+    const rank = (query, products) => rankProductSearchUnitResults(
+      expandPosSearchUnitResults(products), query, (product) => product.name, { sellableOnly: true },
+    ).map(({ product }) => product.name);
+    const tiles = [row("Keo 60"), row("Gạch 30*60"), row("Gạch 60*60")];
+
+    for (const query of ["gach 60x60", "gach 60*60"]) expect(rank(query, tiles)[0]).toBe("Gạch 60*60");
+    expect(rank("60x60", tiles)).toEqual(["Gạch 60*60"]);
+    expect(rank("bulong", [row("Long đen", "Bu lông"), row("Thanh bu lông M10")])).toEqual(["Thanh bu lông M10", "Long đen"]);
+  });
+
   test("matches native catalog parity fixtures for exact codes, exact names, and prefixes", () => {
     const products = [
       { id: "prefix", name: "Other", sku: "AB123X", barcode: null, baseUnit: "cái", isVariantParent: false, units: [] },

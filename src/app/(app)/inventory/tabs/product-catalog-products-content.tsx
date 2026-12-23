@@ -13,7 +13,7 @@ import { parsePageSize } from "@/lib/pagination";
 import { parsePriceComparisonParams } from "@/lib/pricing/price-comparison";
 import { parseProductListSort } from "@/lib/inventory/product-list-policy";
 import { Routes } from "@/lib/routes";
-import { exploreProductCatalog, productCatalogMatches, productListView, visibleProductSelections } from "@/lib/product-catalog-explorer";
+import { exploreProductCatalog, productCatalogMatches, productListView, splitProductUnits, visibleProductSelections } from "@/lib/product-catalog-explorer";
 import { ProductCatalogSwitcher } from "./product-catalog-switcher";
 import { InventoryFilterDrawer } from "./inventory-filter-drawer";
 import { InstantProductSearch } from "./instant-product-search";
@@ -92,6 +92,7 @@ export function ProductCatalogProductsContent({ showPriceComparison, cameraMater
     catalog.snapshot?.warehouses ?? [],
     filters,
   ), [canonicalProducts, catalog.snapshot?.warehouses, filters]);
+  const rows = useMemo(() => query.trim() ? splitProductUnits(result.rows, query) : result.rows, [query, result.rows]);
   if (mobileTotal !== result.total) setMobileTotal(result.total);
 
   const localFilterCount = useCallback((draft: Record<string, string>, search: string) => productCatalogMatches(
@@ -180,7 +181,7 @@ export function ProductCatalogProductsContent({ showPriceComparison, cameraMater
         </div>
       )}
       <ProductsTable
-        rows={result.rows}
+        rows={rows}
         grouped={view === "grouped" && !cameraMaterials}
         resetScrollKey={[query, params.get("category"), params.get("brandId"), params.get("supplierId"), params.get("productKind"), params.get("stock"), params.get("sort"), status, view, page, pageSize].join("\u0000")}
         selectionEnabled={!cameraMaterials}

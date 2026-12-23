@@ -126,7 +126,7 @@ import {
   type PosSearchRankFacts,
   type PosSearchUnitResult,
 } from "@/lib/pos/search-unit-results";
-import { searchTokens } from "@/lib/normalize";
+import { narrowsSearch, searchTokens } from "@/lib/normalize";
 import {
   createLinePriceEditorState,
   posLineTotal,
@@ -1781,15 +1781,9 @@ export function PosClient({
   const cachedPosSearchProducts = useCallback((query: string) => {
     const tokens = searchTokens(query);
     const previous = catalogSearchResultsRef.current;
-    // A query that only extends existing tokens can match a subset of the previous results.
-    const canNarrowPreviousResults = Boolean(
-      previous
-      && previous.catalog === catalogProducts
-      && previous.tokens.length > 0
-      && tokens.length >= previous.tokens.length
-      && previous.tokens.every((token) => tokens.some((nextToken) => nextToken.startsWith(token))),
-    );
-    const candidates = previous && canNarrowPreviousResults ? previous.products : sellableCatalogProducts;
+    const candidates = previous?.catalog === catalogProducts && narrowsSearch(previous.tokens, tokens)
+      ? previous.products
+      : sellableCatalogProducts;
     const matches = tokens.length > 0
       ? searchProductCatalog(candidates, query, { limit: candidates.length, sort: productCatalog.defaultSort })
       : sortProductsBySort(candidates, productCatalog.defaultSort);
