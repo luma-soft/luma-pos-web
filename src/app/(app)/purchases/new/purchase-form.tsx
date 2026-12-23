@@ -36,6 +36,7 @@ import { useTenantClientScope } from "@/components/tenant-client-scope";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { catalogItemToPurchaseProduct } from "@/lib/inventory/product-catalog-adapter";
 import { getCatalogWarehouseStock } from "@/lib/product-catalog";
+import { productUnitCodes } from "@/lib/product-unit-projection";
 import {
   purchaseLineDiscount,
   purchaseLineTotal,
@@ -51,7 +52,7 @@ import { SupplierCreateDialog } from "@/components/partners/supplier-create-dial
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { unitResultScanFields } from "@/lib/scan-match";
 
-type PUnit = { unitName: string; multiplier: number; priceOverride?: number | null };
+type PUnit = { unitName: string; multiplier: number; sku?: string | null; priceOverride?: number | null };
 type Line = {
   productId: string; name: string; sku: string;
   baseUnit: string; baseCost: number; units: PUnit[];
@@ -199,6 +200,7 @@ function productToLine(
   const units: PUnit[] = (p.units ?? []).map((u) => ({
     unitName: u.unitName,
     multiplier: Number(u.multiplier) || 1,
+    sku: u.sku,
     priceOverride: u.priceOverride == null ? null : Number(u.priceOverride),
   }));
   const multiplier = Number(seed?.unitMultiplier) > 0 ? Number(seed?.unitMultiplier) : 1;
@@ -230,9 +232,19 @@ function productToNewLine(p: PurchaseProductRow, unitName?: string): Line {
     : line;
 }
 
+/** The unit a line is received in; none for the base unit. */
+function purchaseLineUnit(line: Line) {
+  return line.unitName === line.baseUnit ? undefined : line.units.find((u) => u.unitName === line.unitName);
+}
+
+/** The code of the selected unit: its own, else the product's. */
+function purchaseLineSku(line: Line) {
+  return productUnitCodes(line, purchaseLineUnit(line)).sku;
+}
+
 /** Selling price of the selected unit: its own price, else base retail × multiplier. */
 function purchaseLineSellPrice(line: Line) {
-  const unit = line.unitName === line.baseUnit ? undefined : line.units.find((u) => u.unitName === line.unitName);
+  const unit = purchaseLineUnit(line);
   if (unit?.priceOverride != null) return unit.priceOverride;
   return Math.round(line.retailPrice * (line.multiplier || 1));
 }
@@ -758,7 +770,7 @@ export function PurchaseForm({
                       summary={(
                         <>
                           <div className={productSearchNameClass}>{productDisplayName(product)} · {selectedUnit}</div>
-                          <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
+                          <div className={cn(productSearchMetaClass, "font-mono")}>{productUnitCodes(product, alternateUnit ?? undefined).sku}</div>
                           {product.isStockManaged && <ProductSearchStockLabel
                             quantity={stock}
                             unit={selectedUnit}
@@ -862,7 +874,7 @@ export function PurchaseForm({
                           {l.name}
                         </Link>
                       )}
-                      subtitle={l.sku}
+                      subtitle={purchaseLineSku(l)}
                       amount={(
                         <MoneyInput
                           aria-label={t("orders.cols.lineTotal")}
@@ -967,7 +979,7 @@ export function PurchaseForm({
                         <Link href={Routes.productDetail(l.productId, l.unitName)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-600 hover:underline">
                           {l.name}
                         </Link>
-                        <div className="text-xs text-slate-400">{l.sku}</div>
+                        <div className="text-xs text-slate-400">{purchaseLineSku(l)}</div>
                       </td>
                       <td className="px-2 py-2">
                         <Select

@@ -54,8 +54,10 @@ export default async function PrintPurchasePage({ params, searchParams }: Props)
           items={po.items.map((i) => ({
             id: i.id,
             name: i.productName,
+            variantName: i.productVariantName,
+            specs: i.productSpecs,
             sku: i.sku,
-            unitName: i.baseUnit,
+            unitName: i.unitName || i.baseUnit,
             quantity: Number(i.quantity),
             unitPrice: Number(i.unitCost),
             discount: Number(i.discount),

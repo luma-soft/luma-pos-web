@@ -15,27 +15,35 @@ const purchase = {
   items: [{ id: "item", productId, productName: "Ống nhựa", sku: "SP001", baseUnit: "m", quantity: "2", unitCost: "100000", discount: "10000", total: "190000" }],
 };
 
-mock.module("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/purchases/new", useSearchParams: () => new URLSearchParams(), notFound: () => { throw new Error("Not found"); }, redirect: () => { throw new Error("Redirect"); } }));
+mock.module("server-only", () => ({}));
+const navigation = await import("next/navigation");
+mock.module("next/navigation", () => ({ ...navigation, useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/purchases/new", useSearchParams: () => new URLSearchParams(), notFound: () => { throw new Error("Not found"); }, redirect: () => { throw new Error("Redirect"); } }));
 mock.module("next-intl", () => ({ useTranslations: () => translate, useLocale: () => "vi" }));
 mock.module("next-intl/server", () => ({ getTranslations: async () => translate }));
 mock.module("@/lib/auth/store-context", () => ({ requireStoreContext: async () => ({ storeId: "store-1", role: "owner" }) }));
 mock.module("@/components/tenant-client-scope", () => ({ useTenantClientScope: () => ({ storeId: "store-1", userId: "owner" }) }));
 mock.module("@/components/product-catalog-provider", () => ({ useProductCatalog: () => ({ products: [], status: "synced", search: () => [], refresh: async () => {} }) }));
+mock.module("@/components/mobile-pushed-screen", () => ({
+  MobilePushedScreen: ({ title, children }) => createElement("main", null, title, children),
+  MobileGroupedSection: ({ title, children }) => createElement("section", null, title, children),
+}));
+mock.module("@/components/app-data-sync-provider", () => ({ useRefreshAppDataOnReturn: () => () => {} }));
 mock.module("@/components/ai-quick-actions/ai-quick-action-button", () => ({ AiQuickActionButton: () => null }));
 mock.module("@/components/ai-quick-actions/ai-quick-action-modal", () => ({ AiQuickActionModal: () => null }));
 mock.module("@/lib/actions/purchases", () => ({ createPurchase: async () => ({ ok: false }), savePurchaseDraft: async () => ({ ok: false }), updatePurchase: async () => ({ ok: false }), cancelPurchase: async () => ({ ok: false }) }));
 mock.module("@/lib/actions/purchase-search", () => ({ resolvePurchaseDraftProducts: async () => [] }));
-mock.module("@/lib/data/inventory", () => ({ getPurchase: async () => purchase, getPurchaseFormOptions: async () => options, getPurchaseProductRowsByIds: async () => products }));
+mock.module("@/lib/data/inventory", () => ({ getPurchase: async () => purchase, getPurchaseEditHistory: async () => [], getPurchaseFormOptions: async () => options, getPurchaseProductRowsByIds: async () => products }));
 mock.module("@/lib/print/template", () => ({ getPrintTemplate: async () => ({ paperDefault: "a4", options: { showDebt: true } }), getPrintTemplatesForDoc: async () => [] }));
 
 const { PurchaseForm } = await import("./purchase-form.tsx");
 const { default: EditPurchasePage } = await import("../[id]/edit/page.tsx");
 const { default: NewPurchasePage } = await import("./page.tsx");
-const { default: PurchaseDetailPage } = await import("../[id]/page.tsx");
+const { MobilePurchaseDetail } = await import("../../inventory/tabs/purchase-detail-mobile.tsx");
 const { default: PrintPurchasePage } = await import("../[id]/print/page.tsx");
 const { ConfirmDialogProvider } = await import("@/components/confirm-dialog-provider");
 
-beforeEach(() => { purchase.shippingFee = "20000"; purchase.status = "received"; });
+const purchaseLine = purchase.items[0];
+beforeEach(() => { purchase.shippingFee = "20000"; purchase.status = "received"; purchase.items = [purchaseLine]; });
 
 function initialValues(shippingFee) {
   return {
@@ -84,9 +92,9 @@ describe("purchase freight", () => {
     expect(renderToStaticMarkup(page)).toContain("Ống nhựa");
   });
 
-  test("detail explains the freight included in the purchase total", async () => {
-    const html = renderToStaticMarkup(createElement(ConfirmDialogProvider, null, await PurchaseDetailPage({ params: Promise.resolve({ id: purchaseId }) })));
-    expect(html).toContain("Phí vận chuyển");
+  test("detail explains the freight included in the purchase total", () => {
+    const html = renderToStaticMarkup(createElement(ConfirmDialogProvider, null, createElement(MobilePurchaseDetail, { purchase, onBack() {} })));
+    expect(html).toContain("shipping");
     expect(html).toContain("20.000");
     expect(html).toContain("218.000");
   });
@@ -96,6 +104,16 @@ describe("purchase freight", () => {
     const doc = page.props.children[1].props.children;
     expect(doc.props.totals).toContainEqual({ label: "Phí vận chuyển", value: 20000, kind: "shipping" });
     expect(doc.props.grandTotal).toBe(218000);
+  });
+
+  test("print names the size bought and the unit its quantity and price are in", async () => {
+    const printedLine = async () => {
+      const page = await PrintPurchasePage({ params: Promise.resolve({ id: purchaseId }), searchParams: Promise.resolve({}) });
+      return renderToStaticMarkup(page.props.children[1].props.children).match(/<tbody>.*?<\/tbody>/s)[0].replace(/<[^>]+>/g, "|");
+    };
+    expect(await printedLine()).toMatch(/\|Ống nhựa\|.*\|m\|/); // an old receipt without a unit was in the base unit
+    purchase.items = [{ ...purchaseLine, unitName: "Cây", productVariantName: "21 / C2" }];
+    expect(await printedLine()).toMatch(/\|Ống nhựa · 21 \/ C2\|.*\|Cây\|/);
   });
 });
 
