@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChevronLeft, Download, Printer } from "lucide-react";
+import { BookText, ChevronLeft, Download, Printer } from "lucide-react";
 import { MobileTopBar } from "@/components/mobile-ui";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { viDay, lastDay } from "@/lib/accounting/declaration-form";
@@ -75,6 +75,7 @@ export default async function DeclarationPage({ params }: { params: Promise<{ pe
               <a href={`${base}/export`} download className={cn(buttonVariants({ variant: "outline" }), "flex-1")}><Download aria-hidden="true" />{t("excel")}</a>
               <Link href={`${base}/print`} className={cn(buttonVariants({ variant: "outline" }), "flex-1")}><Printer aria-hidden="true" />{t("print")}</Link>
             </div>
+            <Link href={`${Routes.Accounting}?tab=revenue&period=custom&from=${detail.period.from}&to=${lastDay(detail.period.toExclusive)}`} className={cn(buttonVariants({ variant: "outline" }), "w-full max-lg:hidden")}><BookText aria-hidden="true" />{t("openBook")}</Link>
           </section>
         </div>
         <section className={cn(card, "text-sm")}>

@@ -1,6 +1,7 @@
 import { AccountingMobile } from "./accounting-mobile";
 import Link from "next/link";
 import { AlertTriangle, BookOpen } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { MobileTopBar } from "@/components/mobile-ui";
 import { GroupTabs } from "@/components/group-tabs";
 import { Pagination } from "@/components/pagination";
@@ -8,12 +9,16 @@ import { Text } from "@/components/ui/text";
 import { requireStoreRole } from "@/lib/auth/store-context";
 import { resolveRevenueBook } from "@/lib/accounting/revenue-book";
 import { getAccountingAuxiliaryBooks, getRevenueBook, getRevenueStatistics, getTaxActivityRevenue, getTaxClassificationProducts } from "@/lib/data/accounting";
+import { getDailyRevenueBook } from "@/lib/data/daily-revenue-book";
 import { getRawStorePrefs } from "@/lib/data/settings";
 import { parsePageSize } from "@/lib/pagination";
 import { Routes } from "@/lib/routes";
+import { addDaysToKey } from "@/lib/reports/period";
 import { businessDateKey } from "@/lib/dates/business-date";
 import { formatCurrency } from "@/lib/utils";
 import { ReportPeriodFilter } from "../reports/report-period-filter";
+import { DailyRevenueTable } from "./daily-revenue-table";
+import { RevenueViewSwitch } from "./revenue-view-switch";
 import { RevenueBookFilters } from "./revenue-book-filters";
 import { RevenueOverview } from "./revenue-overview";
 import { RevenueYearPicker } from "./revenue-year-picker";
@@ -29,6 +34,8 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = {
   tab?: string;
+  /** Revenue book: one total per day (default) or single documents. */
+  view?: string;
   year?: string;
   period?: string;
   from?: string;
@@ -114,6 +121,9 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
     );
   }
 
+  const showDays = activeTab === "revenue" && params.view !== "documents";
+  const dailyBook = showDays ? await getDailyRevenueBook(context.storeId, prefs.tax, dateRange.fromValue, addDaysToKey(dateRange.toValue, 1)) : null;
+  const t = await getTranslations("accounting.dailyBook");
   const pageSize = parsePageSize(params.size);
   const data = await getRevenueBook(context.storeId, prefs.tax, {
     ...revenueFilters,
@@ -121,10 +131,11 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
     pageSize,
   });
   const showActivity = book.code !== "S1a-HKD";
-  const activityRevenue = showActivity && activeTab === "revenue"
+  const activityRevenue = showActivity && activeTab === "revenue" && !showDays
     ? await getTaxActivityRevenue(context.storeId, dateRange.from, dateRange.toExclusive, prefs.tax)
     : [];
-  const activityNeedsClassification = activityRevenue.some((row) => !row.activityId && Math.abs(row.revenue) >= 1);
+  const activityNeedsClassification = activityRevenue.some((row) => !row.activityId && Math.abs(row.revenue) >= 1)
+    || (showActivity && dailyBook?.groups.some((group) => !group.activityId && Math.abs(group.total) >= 1));
   const auxiliary = activeTab === "income-expense" || activeTab === "inventory" || activeTab === "cash" || activeTab === "other-tax"
     ? await getAccountingAuxiliaryBooks(context.storeId, dateRange.from, dateRange.toExclusive)
     : null;
@@ -153,11 +164,11 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
         {activeTab === "revenue" && <>
         <section className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="rounded-card border border-border bg-surface p-4 shadow-e1">
-            <div className="flex items-start gap-3"><BookOpen className="mt-0.5 h-5 w-5 text-primary-700" /><div><div className="font-bold">{book.title} ({book.code})</div><p className="mt-1 text-sm text-slate-500">{book.description}</p></div></div>
+            <div className="flex items-start gap-3"><BookOpen className="mt-0.5 h-5 w-5 text-primary-700" /><div><div className="font-bold">{book.title} ({book.code})</div><p className="mt-1 text-sm text-slate-500">{dailyBook ? t("hint") : book.description}</p></div></div>
           </div>
           <div className="rounded-card border border-border bg-surface p-4 text-right shadow-e1 sm:min-w-64">
             <div className="text-xs font-bold uppercase tracking-wide text-slate-400">Tổng doanh thu trong kỳ</div>
-            <div className="mt-1 text-2xl font-black tabular-nums">{formatCurrency(data.totalRevenue)}</div>
+            <div className="mt-1 text-2xl font-black tabular-nums">{formatCurrency(dailyBook?.total ?? data.totalRevenue)}</div>
           </div>
         </section>
         {activityNeedsClassification && (
@@ -165,10 +176,13 @@ async function AccountingDesktop({ searchParams }: { searchParams: Promise<Searc
             <span className="font-bold text-warn">Cần phân loại nhóm ngành:</span> một phần doanh thu trong kỳ chưa có nhóm ngành. Hãy chọn nhóm ngành mặc định trong cài đặt thuế hoặc phân loại sản phẩm ở thẻ Phân loại thuế.
           </div>
         )}
+        <RevenueViewSwitch view={showDays ? "days" : "documents"} from={dateRange.fromValue} to={dateRange.toValue} />
+        {dailyBook ? <DailyRevenueTable book={dailyBook} from={dateRange.fromValue} incomeTax={book.code === "S2a-HKD"} /> : <>
         {showActivity && <TaxActivityRevenueBook rows={activityRevenue} showIncomeTax={book.code === "S2a-HKD"} />}
         <RevenueBookFilters />
         <RevenueBookTable rows={data.rows} showActivity={showActivity} loadMore={{ page: data.page, pageCount: data.pageCount, loadPage: loadRevenueBookPage.bind(null, params) }} />
         <DesktopPagination><Pagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} unitLabel="giao dịch" /></DesktopPagination>
+        </>}
         </>}
         {activeTab === "income-expense" && auxiliary && <><BookHeading code="S2c-HKD" title="Sổ chi tiết doanh thu, chi phí" /><IncomeExpenseBook revenue={periodRevenue.rows} purchases={auxiliary.purchases} expenses={auxiliary.expenses} /></>}
         {activeTab === "inventory" && auxiliary && <><BookHeading code="S2d-HKD" title="Sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hóa" /><InventoryDetailBook rows={auxiliary.inventory} /></>}

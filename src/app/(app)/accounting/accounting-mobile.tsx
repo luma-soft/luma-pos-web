@@ -31,6 +31,7 @@ type Statistics = {
   totals: { net: number; sales: number; returns: number; einvoiced: number };
   months: Array<{ month: number; net: number; saleCount: number; returnCount: number; upcoming: boolean }>;
   quarters: Array<{ quarter: number; net: number; upcoming: boolean }>;
+  days?: Array<{ day: string; net: number; saleCount: number; returnCount: number }>;
   taxEstimate: { threshold: number; overThreshold: boolean; remaining: number; crossedMonth: number | null; vat: number | null; pit: number | null } | null;
 };
 type Tab = "revenue" | "books" | "tax";
@@ -218,17 +219,39 @@ function MobileStatistics({ statistics }: { statistics: Statistics }) {
               <span>{t("quarter", { quarter: quarter.quarter })}</span><span className="tabular-nums">{formatCurrency(quarter.net)}</span>
             </div>
             {statistics.months.slice(quarter.quarter * 3 - 3, quarter.quarter * 3).filter((month) => !month.upcoming).toReversed().map((month) => (
-              <div key={month.month} className="flex items-center gap-3 border-b border-border px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-[17px] font-semibold">{t("month", { month: month.month })}</div>
-                  <div className="text-[13px] text-ios-label-secondary">{t("documents", { sales: month.saleCount, returns: month.returnCount })}</div>
-                </div>
-                <div className={cn("shrink-0 text-[17px] font-bold tabular-nums", month.net < 0 && "text-ios-red")}>{formatCurrency(month.net)}</div>
-              </div>
+              <MobileMonth key={month.month} month={month} days={(statistics.days ?? []).filter((day) => Number(day.day.slice(5, 7)) === month.month)} />
             ))}
           </div>
         ))}
       </section>
+    </>
+  );
+}
+
+/** A month opens to the total of each of its days. */
+function MobileMonth({ month, days }: { month: Statistics["months"][number]; days: NonNullable<Statistics["days"]> }) {
+  const t = useTranslations("mobile.accounting");
+  const [open, setOpen] = useState(false);
+  const row = (title: string, item: { net: number; saleCount: number; returnCount: number }, bold: boolean) => (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className={cn("block text-[17px]", bold && "font-semibold")}>{title}</span>
+        <span className="block text-[13px] text-ios-label-secondary">{t("documents", { sales: item.saleCount, returns: item.returnCount })}</span>
+      </span>
+      <span className={cn("shrink-0 text-[17px] tabular-nums", bold && "font-bold", item.net < 0 && "text-ios-red")}>{formatCurrency(item.net)}</span>
+    </>
+  );
+  return (
+    <>
+      <button type="button" disabled={days.length === 0} aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left">
+        {row(t("month", { month: month.month }), month, true)}
+        {days.length > 0 && <ChevronRight className={cn("size-4 shrink-0 text-ios-label-tertiary transition-transform", open && "rotate-90")} aria-hidden="true" />}
+      </button>
+      {open && (
+        <div role="group" aria-label={t("monthDays", { month: month.month })} className="bg-black/[0.02]">
+          {days.map((day) => <div key={day.day} className="flex items-center gap-3 border-b border-border py-2.5 pl-8 pr-11">{row(viDay(day.day), day, false)}</div>)}
+        </div>
+      )}
     </>
   );
 }

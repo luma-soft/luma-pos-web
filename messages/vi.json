@@ -275,6 +275,32 @@
       "pitCut": "Đã giảm {percent}% thuế TNCN (trước giảm: {before}).",
       "needsSettings": "Cần chọn phương pháp tính thuế và nhóm ngành để ước tính thuế.",
       "openSettings": "Mở cài đặt thuế"
+    },
+    "dailyBook": {
+      "view": "Cách xem sổ",
+      "byDay": "Theo ngày",
+      "byDocument": "Theo chứng từ",
+      "excel": "Tải Excel",
+      "print": "In sổ",
+      "day": "Ngày",
+      "documents": "Số hiệu chứng từ",
+      "description": "Diễn giải",
+      "amount": "Số tiền",
+      "salesOfDay": "{sales} hóa đơn",
+      "salesAndReturns": "{sales} hóa đơn, {returns} phiếu trả",
+      "returnsOfDay": "{returns} phiếu trả",
+      "openDay": "Xem chứng từ ngày {date}",
+      "total": "Tổng cộng",
+      "grandTotal": "Tổng doanh thu",
+      "vat": "Thuế GTGT",
+      "pit": "Thuế TNCN",
+      "vatTotal": "Tổng thuế GTGT phải nộp",
+      "pitTotal": "Tổng thuế TNCN phải nộp",
+      "empty": "Không có doanh thu trong kỳ đã chọn.",
+      "taxUnknown": "Chưa tính được thuế cho khoảng ngày này. Hãy chọn các ngày trong cùng một năm, từ 2026.",
+      "taxNotDue": "Doanh thu từ đầu năm chưa vượt 1 tỷ đồng nên chưa phải nộp thuế.",
+      "taxCoversFrom": "Thuế tính trên doanh thu từ {date} vì trong kỳ này doanh thu vượt 1 tỷ đồng.",
+      "hint": "Mỗi ngày một dòng tổng, đã trừ hàng trả. Sổ này cửa hàng tự lưu, không phải nộp cho cơ quan thuế."
     }
   },
   "admin": {
@@ -2380,7 +2406,8 @@
       "byMonth": "Theo tháng",
       "month": "Tháng {month}",
       "quarter": "Quý {quarter}",
-      "documents": "{sales} hóa đơn, {returns} phiếu trả"
+      "documents": "{sales} hóa đơn, {returns} phiếu trả",
+      "monthDays": "Các ngày trong tháng {month}"
     },
     "returns": {
       "title": "Chi tiết phiếu trả",
@@ -8622,6 +8649,7 @@
       "fill": "Nhập các số ở trên vào đúng ô có cùng mã chỉ tiêu.",
       "appendix": "Mở phụ lục giảm thuế TNCN và nhập số thuế trước khi giảm, số được giảm.",
       "send": "Gửi tờ khai, nhập mã OTP, rồi quay lại đây đánh dấu đã nộp."
-    }
+    },
+    "openBook": "Sổ doanh thu kỳ này"
   }
 }

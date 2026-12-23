@@ -275,6 +275,32 @@
       "pitCut": "Includes the {percent}% income tax cut (before: {before}).",
       "needsSettings": "Choose a tax method and activity to estimate tax.",
       "openSettings": "Open tax settings"
+    },
+    "dailyBook": {
+      "view": "Book view",
+      "byDay": "By day",
+      "byDocument": "By document",
+      "excel": "Download Excel",
+      "print": "Print book",
+      "day": "Day",
+      "documents": "Document numbers",
+      "description": "Description",
+      "amount": "Amount",
+      "salesOfDay": "{sales} invoices",
+      "salesAndReturns": "{sales} invoices, {returns} returns",
+      "returnsOfDay": "{returns} returns",
+      "openDay": "See documents of {date}",
+      "total": "Total",
+      "grandTotal": "Total revenue",
+      "vat": "VAT",
+      "pit": "Personal income tax",
+      "vatTotal": "Total VAT payable",
+      "pitTotal": "Total personal income tax payable",
+      "empty": "No revenue in this period.",
+      "taxUnknown": "The tax for these days cannot be worked out. Choose days within one year, from 2026.",
+      "taxNotDue": "Revenue has not passed 1 billion this year, so no tax is due.",
+      "taxCoversFrom": "The tax covers revenue from {date} because revenue passes 1 billion in this period.",
+      "hint": "One total per day, less returns. The store keeps this book; it is not sent to the tax office."
     }
   },
   "admin": {
@@ -2380,7 +2406,8 @@
       "byMonth": "By month",
       "month": "Month {month}",
       "quarter": "Quarter {quarter}",
-      "documents": "{sales} invoices, {returns} returns"
+      "documents": "{sales} invoices, {returns} returns",
+      "monthDays": "Days of month {month}"
     },
     "returns": {
       "title": "Return details",
@@ -8622,6 +8649,7 @@
       "fill": "Enter the figures above in the boxes with the same codes.",
       "appendix": "Open the income tax reduction appendix and enter the tax before the cut and the amount cut.",
       "send": "Send the return, enter the OTP, then come back here and mark it as filed."
-    }
+    },
+    "openBook": "Revenue book of this period"
   }
 }
