@@ -36,7 +36,7 @@ import { useTenantClientScope } from "@/components/tenant-client-scope";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { catalogItemToPurchaseProduct } from "@/lib/inventory/product-catalog-adapter";
 import { getCatalogWarehouseStock } from "@/lib/product-catalog";
-import { productUnitCodes } from "@/lib/product-unit-projection";
+import { documentLineSku, productUnitCodes } from "@/lib/product-unit-projection";
 import {
   purchaseLineDiscount,
   purchaseLineTotal,
@@ -235,11 +235,6 @@ function productToNewLine(p: PurchaseProductRow, unitName?: string): Line {
 /** The unit a line is received in; none for the base unit. */
 function purchaseLineUnit(line: Line) {
   return line.unitName === line.baseUnit ? undefined : line.units.find((u) => u.unitName === line.unitName);
-}
-
-/** The code of the selected unit: its own, else the product's. */
-function purchaseLineSku(line: Line) {
-  return productUnitCodes(line, purchaseLineUnit(line)).sku;
 }
 
 /** Selling price of the selected unit: its own price, else base retail × multiplier. */
@@ -874,7 +869,7 @@ export function PurchaseForm({
                           {l.name}
                         </Link>
                       )}
-                      subtitle={purchaseLineSku(l)}
+                      subtitle={documentLineSku(l, l.unitName)}
                       amount={(
                         <MoneyInput
                           aria-label={t("orders.cols.lineTotal")}
@@ -979,7 +974,7 @@ export function PurchaseForm({
                         <Link href={Routes.productDetail(l.productId, l.unitName)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-600 hover:underline">
                           {l.name}
                         </Link>
-                        <div className="text-xs text-slate-400">{purchaseLineSku(l)}</div>
+                        <div className="text-xs text-slate-400">{documentLineSku(l, l.unitName)}</div>
                       </td>
                       <td className="px-2 py-2">
                         <Select

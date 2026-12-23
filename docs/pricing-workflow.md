@@ -17,7 +17,7 @@ Tên, loại và việc xóa bảng hệ thống vẫn bị khóa. Khóa siêu d
 
 Giá nhập cuối được truy vấn từ chứng từ hiện hành nên sửa/hủy phiếu tự phản ánh mà không cần ghi một bộ nhớ đệm giá khác. `products.lastPurchasePrice` vẫn giữ nghĩa cũ là **gross nhập**, phục vụ lịch sử/tính vốn; API dùng trường riêng `lastPurchaseNetPrice` cho bảng Giá nhập cuối.
 
-Khi nhận phiếu, hệ thống tự ghi đơn giá trước chiết khấu, trước VAT theo đơn vị gốc vào **Giá chưa chiết khấu** trong cùng giao dịch và ghi lịch sử kèm phiếu nguồn. Việc này không thay đổi **Giá chung** hay giá snapshot của đơn bán đã lưu. Khi sửa phiếu đã nhận, chỉ SKU có đơn giá nhập thực sự thay đổi mới cập nhật; sửa ghi chú hoặc thông tin khác trên phiếu cũ không được ghi đè giá công ty mới hơn. Các dòng cùng SKU có hai đơn giá khác nhau bị từ chối.
+Khi nhận phiếu, hệ thống tự ghi đơn giá trước chiết khấu, trước VAT theo đơn vị gốc vào **Giá chưa chiết khấu** trong cùng giao dịch và ghi lịch sử kèm phiếu nguồn. Việc này không thay đổi **Giá chung** hay giá snapshot của đơn bán đã lưu. Khi sửa phiếu đã nhận, chỉ SKU có đơn giá nhập thực sự thay đổi mới cập nhật; sửa ghi chú hoặc thông tin khác trên phiếu cũ không được ghi đè giá công ty mới hơn. Khi một SKU nhập bằng hai đơn vị có đơn giá quy đổi khác nhau (ví dụ 2 Cây × 31.617 và 3 m × 7.904), lấy đơn giá của đơn vị lớn nhất; hai đơn vị cùng hệ số thì lấy giá cao hơn (quyết định ngày 2026-12-23, trước đó phiếu như vậy bị từ chối).
 
 ## Bán hàng
 

@@ -72,6 +72,21 @@ export function productUnitCodes(
     : { sku: product.sku, barcode: product.barcode ?? null };
 }
 
+/**
+ * The code of a document line, which only keeps the name of its unit. The base
+ * unit goes by the product's code, and so does a unit the product no longer has.
+ */
+export function documentLineSku(
+  product: { sku: string; baseUnit: string; units: readonly { unitName: string; sku?: string | null }[] },
+  unitName: string,
+) {
+  const key = unitName.toLowerCase();
+  const unit = key === product.baseUnit.toLowerCase()
+    ? undefined
+    : product.units.find((candidate) => candidate.unitName.toLowerCase() === key);
+  return productUnitCodes(product, unit).sku;
+}
+
 /** A stock movement, kept per base unit, counted and priced by a unit of `multiplier` base units. */
 export function projectStockMovement<T extends {
   quantity: string;

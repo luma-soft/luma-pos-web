@@ -32,6 +32,7 @@ import type { getPurchaseReturn, PurchaseReturnProductRow } from "@/lib/data/pur
 import type { getPurchase } from "@/lib/data/inventory";
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
+import { documentLineSku, productUnitCodes } from "@/lib/product-unit-projection";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { catalogItemToPurchaseReturnProduct } from "@/lib/inventory/product-catalog-adapter";
@@ -128,6 +129,10 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   const lineName = (line: Line) => {
     const product = catalogProductsById.get(line.productId);
     return product ? productDisplayName(product) : line.name;
+  };
+  const lineSku = (line: Line) => {
+    const product = catalogProductsById.get(line.productId);
+    return product ? documentLineSku(product, line.unitName) : line.sku;
   };
   const remainingBySourceLine = useMemo(
     () => new Map(initialPurchase?.items.map((item) =>
@@ -416,7 +421,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                       leading={<ProductSearchThumbnail product={product} />}
                       summary={<>
                         <div className={productSearchNameClass}>{productDisplayName(product)} · {selectedUnit}</div>
-                        <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
+                        <div className={cn(productSearchMetaClass, "font-mono")}>{productUnitCodes(product, alternateUnit ?? undefined).sku}</div>
                         {product.isStockManaged && <ProductSearchStockLabel
                           quantity={stock}
                           unit={selectedUnit}
@@ -470,7 +475,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                       <MobileFormLineCard
                         key={line.key}
                         title={lineName(line)}
-                        subtitle={line.sku}
+                        subtitle={lineSku(line)}
                         amount={formatCurrency(line.quantity * line.returnUnitCost)}
                         actions={(
                           <Button

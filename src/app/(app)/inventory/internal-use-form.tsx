@@ -18,6 +18,7 @@ import { QuantityInput } from "@/components/ui/quantity-input";
 import { Select } from "@/components/ui/select";
 import { createInternalUse, updateInternalUse } from "@/lib/actions/internal-use";
 import { getCatalogWarehouseStock } from "@/lib/product-catalog";
+import { documentLineSku, productUnitCodes } from "@/lib/product-unit-projection";
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
@@ -89,6 +90,15 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
       getCatalogWarehouseStock(product, warehouse.id),
     ]));
   }, [catalog.products, warehouse]);
+
+  const catalogProductsById = useMemo(
+    () => new Map(catalog.products.map((product) => [product.id, product] as const)),
+    [catalog.products],
+  );
+  const lineSku = (line: Line) => {
+    const product = catalogProductsById.get(line.productId);
+    return product ? documentLineSku(product, line.unitName) : line.sku;
+  };
 
   const browseProducts = useMemo(
     () => catalog.products.filter((product) => product.isStockManaged && isCatalogProductSellable(product)),
@@ -261,7 +271,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                         leading={<ProductSearchThumbnail product={product} />}
                         summary={<>
                           <div className={productSearchNameClass}>{productDisplayName(product)} · {selectedUnit}</div>
-                          <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
+                          <div className={cn(productSearchMetaClass, "font-mono")}>{productUnitCodes(product, alternateUnit ?? undefined).sku}</div>
                           {product.isStockManaged && <ProductSearchStockLabel
                             quantity={stock}
                             unit={selectedUnit}
@@ -306,7 +316,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                   <MobileFormLineCard
                     key={l.key}
                     title={l.productName}
-                    subtitle={l.sku}
+                    subtitle={lineSku(l)}
                     amount={formatCurrency(l.unitCost * l.quantity)}
                     actions={(
                       <Button
@@ -392,7 +402,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                   {lines.map((l, index) => (
                     <tr key={l.key} className="border-b border-border-soft transition hover:bg-surface-2/70">
                       <td className="px-3 py-3 text-center font-mono text-slate-500">{index + 1}</td>
-                      <td className="px-3 py-3 font-mono text-primary-600">{l.sku}</td>
+                      <td className="px-3 py-3 font-mono text-primary-600">{lineSku(l)}</td>
                       <td className="px-3 py-3 font-semibold">{l.productName}</td>
                       <td className="px-3 py-2">
                         <Select

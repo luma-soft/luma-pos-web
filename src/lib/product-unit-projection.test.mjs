@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  displayedUnitStock, productUnitCodes, projectProductUnit, projectStockMovement,
+  displayedUnitStock, documentLineSku, productUnitCodes, projectProductUnit, projectStockMovement,
 } from "./product-unit-projection.ts";
 
 const stockIn = (unitName, totalStock) => displayedUnitStock(projectProductUnit({
@@ -36,6 +36,15 @@ test("a unit goes by its own codes, and by the product's code when it has none",
   // The product's barcode sells its base unit, so another unit never shows it.
   assert.deepEqual(productUnitCodes(pipe, { sku: null }), { sku: "SP000051", barcode: null });
   assert.deepEqual(productUnitCodes(pipe, { sku: "", barcode: "893040" }), { sku: "SP000051", barcode: "893040" });
+});
+
+test("a document line goes by the code of the unit it names", () => {
+  const pipe = { sku: "SP000051", baseUnit: "m", units: [
+    { unitName: "m", sku: "SP000051-M" }, { unitName: "Cây", sku: "SP001441" }, { unitName: "Bó", sku: null },
+  ] };
+  assert.equal(documentLineSku(pipe, "Cây"), "SP001441");
+  assert.equal(documentLineSku(pipe, "cây"), "SP001441");
+  for (const unitName of ["m", "Bó", "Cuộn", ""]) assert.equal(documentLineSku(pipe, unitName), "SP000051");
 });
 
 test("a stock movement is counted and priced by the shown unit", () => {
