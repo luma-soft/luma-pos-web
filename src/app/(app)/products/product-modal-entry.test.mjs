@@ -29,6 +29,12 @@ test("hard-loaded product detail keeps the detail inside a dialog", () => {
   expect(existsSync(new URL("../@productModal/products/[id]/page.tsx", import.meta.url))).toBe(false);
 });
 
+test("a hard-loaded product detail is the page itself: it neither moves the page nor slides in", () => {
+  expect(productModalFrame.match(/pushUnderlay\(ownerRef\.current, dialog\);/g)?.length).toBe(2);
+  expect(productModalFrame).not.toContain("pushUnderlay(ownerRef.current);");
+  expect(productModalFrame).toContain('if (!isRouteScreen(dialog)) dialog?.classList.add("ios-push-in");');
+});
+
 test("product detail and editor occupy one modal surface", () => {
   for (const page of [detailPage, interceptedDetailPage]) {
     const editorBranch = page.indexOf('if (query.edit === "1")');

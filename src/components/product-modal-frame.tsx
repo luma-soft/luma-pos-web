@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { DetailCloseContext } from "@/components/mobile-detail-nav";
 import { iosMotionEnabled } from "@/components/ios-motion";
-import { claimPendingPush, popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
+import { claimPendingPush, isRouteScreen, popUnderlay, pushUnderlay } from "@/components/mobile-push-stack";
 
 type ProductModalNavigation = "back" | "push" | "replace";
 const ProductModalDismissContext = createContext<(() => void) | null>(null);
@@ -78,14 +78,15 @@ export function ProductModalFrame({
   const push = presentation === "push";
   useLayoutEffect(() => {
     if (!push) return;
+    const dialog = dialogRef.current;
     if (enteredRef.current) {
-      pushUnderlay(ownerRef.current);
+      pushUnderlay(ownerRef.current, dialog);
       return;
     }
     enteredRef.current = true;
     if (claimPendingPush(ownerRef.current)) return;
-    pushUnderlay(ownerRef.current);
-    dialogRef.current?.classList.add("ios-push-in");
+    pushUnderlay(ownerRef.current, dialog);
+    if (!isRouteScreen(dialog)) dialog?.classList.add("ios-push-in");
   }, [push]);
   useEffect(() => {
     if (!push) return;

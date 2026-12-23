@@ -34,14 +34,33 @@ function routeLayer() {
   return document.querySelector<HTMLElement>(ROUTE_LAYER);
 }
 
-/** A pushed screen appeared: move the screen underneath aside. */
-export function pushUnderlay(owner: object) {
+/**
+ * True for a pushed screen that is the page itself, not an overlay on it: a
+ * detail opened from a link or reloaded. Nothing lies underneath, so it shows
+ * at once instead of sliding in.
+ */
+export function isRouteScreen(screen: Element | null) {
+  return Boolean(screen?.closest(ROUTE_LAYER));
+}
+
+/**
+ * A pushed screen appeared: move the screen underneath aside. A page that is
+ * itself such a screen stays where it is, also under what is pushed over it: a
+ * moved page becomes the containing block of the fixed screen inside it and
+ * carries it out of view, leaving the phone blank.
+ */
+export function pushUnderlay(owner: object, screen: Element | null = null) {
   if (owners.has(owner)) return;
   owners.add(owner);
   suppressRouteSlide();
-  if (owners.size !== 1 || !iosMotionEnabled()) return;
   const layer = routeLayer();
   if (!layer) return;
+  if (isRouteScreen(screen)) {
+    // An order opened over it by the same link may have mounted first.
+    layer.classList.remove("ios-under-pushed");
+    return;
+  }
+  if (owners.size !== 1 || !iosMotionEnabled()) return;
   layer.classList.remove("ios-under-returning");
   layer.classList.add("ios-under-pushed");
 }
