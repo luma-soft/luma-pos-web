@@ -197,7 +197,7 @@ export function ShopeeListingModal({ product, closeHref }: { product: ProductDet
                   <Info label="SKU" value={product.sku} />
                   <Info label={legacyTextByFlag(L, "1c657b68a7ba")} value={formatCurrency(Number(product.costPrice))} />
                   <Info label={legacyTextByFlag(L, "5b43a3d792e7")} value={formatCurrency(Number(product.retailPrice))} />
-                  {isProductStockManaged(product.categoryName) && (
+                  {isProductStockManaged(product.categoryName, product.productKind) && (
                     <Info label={legacyTextByFlag(L, "75dc5449a256")} value={`${formatNumber(Number(product.totalStock))} ${product.baseUnit}`} />
                   )}
                   <Info label={legacyTextByFlag(L, "3172c4e861e2")} value={product.categoryName ?? "—"} />
@@ -271,7 +271,7 @@ export function ShopeeListingModal({ product, closeHref }: { product: ProductDet
                     <div key={child.id} className="grid grid-cols-[1fr_auto_auto] gap-3 rounded-lg bg-canvas px-3 py-2 text-sm">
                       <span className="truncate font-medium">{child.variantName || child.name}</span>
                       <span className="tabular-nums">{formatCurrency(Number(child.retailPrice))}</span>
-                      {isProductStockManaged(product.categoryName) && (
+                      {isProductStockManaged(product.categoryName, product.productKind) && (
                         <span className="tabular-nums text-slate-500">{formatNumber(Number(child.totalStock))}</span>
                       )}
                     </div>

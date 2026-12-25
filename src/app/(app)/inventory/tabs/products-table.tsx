@@ -1714,7 +1714,7 @@ function ProductStockCardPanel({ product, unitMultiplier }: { product: ProductRo
     hasMore: boolean;
   } | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "offline" | "error">("loading");
-  const tracked = isProductStockManaged(product.categoryName);
+  const tracked = isProductStockManaged(product.categoryName, product.productKind);
   const scopeId = snapshot?.scopeId;
   // A catalog revision prompts a cheap stock-history check, not a reload of
   // the entire history. The cached history itself has its own product version.
@@ -1940,7 +1940,7 @@ function ProductStockPanel({
 }) {
   const t = useTranslations();
 
-  if (!isProductStockManaged(product.categoryName))
+  if (!isProductStockManaged(product.categoryName, product.productKind))
     return <EmptyPanel message={t("products.stock.notTracked")} />;
 
   const rows = [
@@ -2092,8 +2092,8 @@ function RelatedProductsPanel({ product, unitName }: { product: ProductRow; unit
           <div className="break-words font-medium">{productVariantLabel(item)}</div>
           <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <div><dt className="text-slate-500">{t("products.expand.cols.costPrice")}</dt><dd className="mt-0.5 tabular-nums">{formatCurrency(Number(item.costPrice))}</dd></div>
-            <div><dt className="text-right text-slate-500">{t("products.expand.cols.stock")}</dt><dd className="mt-0.5 text-right tabular-nums">{productStockDisplay({ ...item, categoryName: product.categoryName }, t("products.stock.notTracked"))}</dd></div>
-            <div><dt className="text-slate-500">{t("products.expand.cols.reserved")}</dt><dd className="mt-0.5 tabular-nums">{isProductStockManaged(product.categoryName) ? formatNumber(Number(item.reservedStock)) : "—"}</dd></div>
+            <div><dt className="text-right text-slate-500">{t("products.expand.cols.stock")}</dt><dd className="mt-0.5 text-right tabular-nums">{productStockDisplay({ ...item, categoryName: product.categoryName, productKind: product.productKind }, t("products.stock.notTracked"))}</dd></div>
+            <div><dt className="text-slate-500">{t("products.expand.cols.reserved")}</dt><dd className="mt-0.5 tabular-nums">{isProductStockManaged(product.categoryName, product.productKind) ? formatNumber(Number(item.reservedStock)) : "—"}</dd></div>
             <div><dt className="text-right text-slate-500">{t("products.expand.cols.vat")}</dt><dd className="mt-0.5 text-right">{t("products.expand.notTaxed")}</dd></div>
           </dl>
         </article>
@@ -2151,12 +2151,12 @@ function RelatedProductsPanel({ product, unitName }: { product: ProductRow; unit
               </td>
               <td className="px-3 py-3 text-right tabular-nums">
                 {productStockDisplay(
-                  { ...item, categoryName: product.categoryName },
+                  { ...item, categoryName: product.categoryName, productKind: product.productKind },
                   t("products.stock.notTracked"),
                 )}
               </td>
               <td className="px-3 py-3 text-right tabular-nums">
-                {isProductStockManaged(product.categoryName)
+                {isProductStockManaged(product.categoryName, product.productKind)
                   ? formatNumber(Number(item.reservedStock))
                   : "—"}
               </td>

@@ -91,6 +91,7 @@ import { buildPrintDocumentBaseName } from "@/lib/print/share-document";
 import { Routes } from "@/lib/routes";
 import type { PosData, PosProduct, PosUnit } from "@/lib/data/pos";
 import { isProductStockManaged } from "@/lib/product-stock";
+import { cartLineStock, sourceStockByProduct } from "@/lib/pos/source-stock";
 import { rehydrateCartProducts } from "@/lib/pos/rehydrate-cart-products";
 import {
   LEGACY_POS_ACTIVE_DRAFT_KEY,
@@ -276,6 +277,7 @@ export type PosSourceInvoice = {
   items?: Array<{
     productId: string;
     unitName: string;
+    unitMultiplier?: number;
     quantity: number;
     unitPrice: number;
     lineDiscount?: number;
@@ -1770,6 +1772,7 @@ export function PosClient({
     }
     return stockById;
   }, [cart, catalogProducts, data.warehouse?.id, sourceInvoice]);
+  const heldStockById = useMemo(() => sourceStockByProduct(sourceInvoice), [sourceInvoice]);
   // Inventory sync includes inactive/draft/archived products. POS must not
   // surface them as sale choices, even when their SKU or barcode matches.
   const sellableCatalogProducts = useMemo(
@@ -3520,10 +3523,15 @@ export function PosClient({
           const purchaseUnitPrice = purchasePriceForSoldUnit(l.product, data.priceBooks, l.unitMultiplier);
           // Return tickets refund the customer; a below-cost sale warning does not apply.
           const belowPurchasePrice = !isReturnDraft && isSellPriceBelowPurchase(eff.price, purchaseUnitPrice);
-          const stockManaged = isProductStockManaged(l.product.categoryName);
+          const stockManaged = isProductStockManaged(l.product.categoryName, l.product.productKind);
           const ordered = orderedBaseQuantityByProduct.get(l.product.id) ?? 0;
-          const lineStock = currentStockById.get(l.product.id) ?? Number(l.product.stock);
-          const stockInsufficient = exceedsAvailableStock(stockManaged, lineStock, ordered + Number(l.product.booked), isReturnDraft);
+          const { stock: lineStock, booked: lineBooked } = cartLineStock({
+            kind: sourceInvoice?.kind,
+            stock: currentStockById.get(l.product.id) ?? Number(l.product.stock),
+            booked: Number(l.product.booked),
+            held: heldStockById.get(l.product.id) ?? 0,
+          });
+          const stockInsufficient = exceedsAvailableStock(stockManaged, lineStock, ordered + lineBooked, isReturnDraft);
           const unitOptions = buildPosUnitOptions(l.product.baseUnit, l.product.units, {
             baseUnitDirectSale: l.product.baseUnitDirectSale,
             selectedUnitName: l.unitName,
@@ -3687,7 +3695,7 @@ export function PosClient({
                     <PosStockQuantityTooltip
                       stock={lineStock}
                       ordered={ordered}
-                      reserved={Number(l.product.booked)}
+                      reserved={lineBooked}
                       unit={l.unitName}
                       unitMultiplier={l.unitMultiplier}
                     />
@@ -3768,7 +3776,7 @@ export function PosClient({
                     stockSummary: stockManaged
                       ? t("mobile.pos.stockSummary", {
                         stock: formatNumber(lineStock / (l.unitMultiplier || 1)),
-                        booked: formatNumber(Number(l.product.booked) / (l.unitMultiplier || 1)),
+                        booked: formatNumber(lineBooked / (l.unitMultiplier || 1)),
                         ordered: formatNumber(ordered / (l.unitMultiplier || 1)),
                         unit: l.unitName,
                       })
@@ -4139,11 +4147,16 @@ export function PosClient({
               renderItem={(result) => {
                 const p = result.product;
                 const resultUnit = result.unitName;
-                const stock = Number(p.stock);
+                const { stock, booked } = cartLineStock({
+                  kind: sourceInvoice?.kind,
+                  stock: Number(p.stock),
+                  booked: Number(p.booked),
+                  held: heldStockById.get(p.id) ?? 0,
+                });
                 const stockManaged = isProductStockManaged(p.categoryName, p.productKind);
                 const line = cart.find((item) => item.product.id === p.id && (resultUnit == null || item.unitName === resultUnit));
                 const ordered = orderedBaseQuantityByProduct.get(p.id) ?? 0;
-                const stockInsufficient = exceedsAvailableStock(stockManaged, stock, ordered + Number(p.booked), isReturnDraft);
+                const stockInsufficient = exceedsAvailableStock(stockManaged, stock, ordered + booked, isReturnDraft);
                 const children = productChildren(p);
                 const resultPriceLabel = line
                   ? `${formatCurrency(effPrice(line).price)}${posUnitSuffix(line.unitName)}`
@@ -5084,7 +5097,7 @@ function VariantPickerModal({
             <div className="grid gap-2">
               {children.map((child) => {
                 const stock = Number(child.stock);
-                const stockManaged = isProductStockManaged(child.categoryName);
+                const stockManaged = isProductStockManaged(child.categoryName, child.productKind);
                 return (
                   <button
                     key={child.id}

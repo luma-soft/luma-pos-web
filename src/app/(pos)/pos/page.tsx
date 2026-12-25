@@ -112,6 +112,7 @@ async function sourceInvoiceFromParams(
       return {
         productId: item.productId,
         unitName: item.unitName,
+        unitMultiplier: Number(item.unitMultiplier),
         quantity: sourceQuantity(item),
         unitPrice: mode === "return" ? pricing.netUnitPrice : pricing.unitPrice,
         lineDiscount: mode === "return" ? 0 : pricing.lineDiscount,
@@ -178,6 +179,7 @@ async function mergeSourceFromParams(
       return {
         productId: item.productId,
         unitName: item.unitName,
+        unitMultiplier: Number(item.unitMultiplier),
         quantity: Number(item.quantity),
         unitPrice: pricing.unitPrice,
         lineDiscount: pricing.lineDiscount,

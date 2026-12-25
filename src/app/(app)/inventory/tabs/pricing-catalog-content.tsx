@@ -70,6 +70,8 @@ export function PricingCatalogContent({
       if (kind === "variant" && !product.parentProductId) return false;
       if (["product", "service", "combo"].includes(kind ?? "") && product.productKind !== kind) return false;
 
+      // Services and combos hold no stock, so no stock filter lists them.
+      if (["negativeStock", "outOfStock", "lowStock", "inStock", "available"].includes(stockFilter ?? "") && product.productKind !== "product") return false;
       const stock = Number(product.totalStock ?? 0);
       const minimum = Number(product.minStock ?? 0);
       if (stockFilter === "negativeStock" && stock >= 0) return false;

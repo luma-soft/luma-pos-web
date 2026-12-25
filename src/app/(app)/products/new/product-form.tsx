@@ -1496,6 +1496,7 @@ function BasicInfoSection({
 }: Pick<NewProductFormProps, "categories" | "brands"> & { groupEditing: boolean }) {
   const t = useTranslations();
   const { register, watch, setValue } = useFormCtx();
+  const categoryRequired = watch("productKind") !== "service";
   const [extraCats, setExtraCats] = useState<{ id: string; name: string }[]>(
     [],
   );
@@ -1533,13 +1534,13 @@ function BasicInfoSection({
         <FormField
           name="categoryId"
           labelTx="products.fields.category"
-          required
+          required={categoryRequired}
         >
           {(field) => (
             <Combobox
               value={field.value ?? ""}
               onChange={field.onChange}
-              allowClear={false}
+              allowClear={!categoryRequired}
               placeholder={t("products.fields.categoryPlaceholder")}
               options={[...categories, ...extraCats].map((c) => ({
                 value: c.id,
