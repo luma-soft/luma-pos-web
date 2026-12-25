@@ -2795,6 +2795,11 @@
     "calcTiles": "Tính m²",
     "noItems": "Chưa có sản phẩm nào",
     "emptyHint": "Tìm sản phẩm hoặc quét mã vạch để bắt đầu bán hàng.",
+    "reorder": {
+      "hint": "Kéo để sắp xếp, hoặc dùng phím ↑ ↓",
+      "handle": "Sắp xếp {name}, dòng {position}/{total}",
+      "moved": "Đã chuyển {name} đến dòng {position}/{total}"
+    },
     "subtotal": "Tạm tính",
     "total": "Tổng cộng",
     "checkout": "Thanh toán",

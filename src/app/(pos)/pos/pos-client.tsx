@@ -119,7 +119,8 @@ import { PosPrintPreviewScreen } from "@/components/pos/pos-print-preview-screen
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { buildExpectedPosPricing, countPosPricingConflicts, requestPosOrder } from "@/lib/pos/checkout-pricing";
 import { defaultPosSellableUnitName, isPosUnitSellable, resolvePosCartUnit } from "@/lib/pos/cart-unit";
-import { upsertPosCartLine } from "@/lib/pos/cart-line-order";
+import { movePosCartLine, upsertPosCartLine } from "@/lib/pos/cart-line-order";
+import { useLineReorder } from "@/components/pos/use-line-reorder";
 import { canAddCatalogProductsToPosDraft, canEditPriceBookForPosDraft } from "@/lib/pos/catalog-add-policy";
 import {
   expandPosSearchUnitResults,
@@ -756,10 +757,8 @@ export function PosClient({
       }
     }
   }, []);
-  // kéo thả: sắp xếp dòng trong giỏ + thả SP từ danh sách vào giỏ
-  const [dragKey, setDragKey] = useState<string | null>(null);
-  const [overKey, setOverKey] = useState<string | null>(null);
-  const [dropHover, setDropHover] = useState(false);
+  // Read out by screen readers after a line is moved.
+  const [reorderMessage, setReorderMessage] = useState("");
   const phone = usePhoneLayout();
   const [mobileView, setMobileView] = useState<"catalog" | "cart">("catalog"); // chuyển đổi trên mobile
   const [mobileInvoicePickerOpen, setMobileInvoicePickerOpen] = useState(false);
@@ -2567,18 +2566,20 @@ export function PosClient({
     return () => { cancelled = true; };
   }, [addToCart, createdProductId, data.products, draftHydrated]);
 
-  /** Di chuyển dòng `from` đến vị trí của dòng `to` (kéo thả sắp xếp). */
+  /** Di chuyển dòng `from` đến vị trí của dòng `to` (kéo thả hoặc phím mũi tên). */
   function moveLine(from: string, to: string) {
-    setCart((c) => {
-      const fi = c.findIndex((l) => l.key === from);
-      const ti = c.findIndex((l) => l.key === to);
-      if (fi < 0 || ti < 0 || fi === ti) return c;
-      const next = [...c];
-      const [moved] = next.splice(fi, 1);
-      next.splice(ti, 0, moved);
-      return next;
-    });
+    const position = cart.findIndex((line) => line.key === to);
+    const line = cart.find((item) => item.key === from);
+    if (!line || position < 0) return;
+    // Not setCart: the order changes no price, so a price conflict warning stays.
+    patchActive((inv) => ({ cart: movePosCartLine(inv.cart, from, to) }));
+    setReorderMessage(t("pos.reorder.moved", {
+      name: productDisplayName(line.product),
+      position: position + 1,
+      total: cart.length,
+    }));
   }
+  const { listRef: lineListRef, handleProps: lineHandleProps } = useLineReorder({ keys: cart.map((line) => line.key), onMove: moveLine });
 
   function changeUnit(key: string, unitName: string) {
     const line = cart.find((item) => item.key === key);
@@ -3488,7 +3489,8 @@ export function PosClient({
             : `${isCameraQuoteDraft ? t("pos.cameraQuote.lineItems") : t("pos.order")} (${cart.length})`}
         </h2>
       </div>
-      <div className="flex-1 overflow-auto">
+      <span className="sr-only" role="status">{reorderMessage}</span>
+      <div ref={lineListRef} className="flex-1 overflow-auto">
         {cart.length === 0 && (
           /* iOS empty order: accent magnifier, heavy title; tapping focuses search. */
           <button
@@ -3542,25 +3544,10 @@ export function PosClient({
             <div
               key={l.key}
               data-line={l.key}
-              onDragOver={(e) => {
-                if (!dragKey || dragKey === l.key) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-                if (overKey !== l.key) setOverKey(l.key);
-              }}
-              onDragLeave={() => { if (overKey === l.key) setOverKey(null); }}
-              onDrop={(e) => {
-                if (!dragKey) return;
-                e.preventDefault();
-                moveLine(dragKey, l.key);
-                setDragKey(null);
-                setOverKey(null);
-              }}
               className={cn(
                 "border-b border-border-soft last:border-0 transition-colors max-lg:border-0",
                 aiHighlightedProductIds.includes(l.product.id) && "bg-primary-50/80 shadow-[inset_3px_0_0_var(--primary-500)] dark:bg-primary-950/30",
-                dragKey === l.key && "opacity-50",
-                overKey === l.key && dragKey && dragKey !== l.key && "bg-primary-50/40 dark:bg-primary-950/20"
+                "data-dragging:relative data-dragging:z-20 data-dragging:rounded-lg data-dragging:border-transparent data-dragging:bg-surface data-dragging:shadow-lg data-dragging:ring-1 data-dragging:ring-inset data-dragging:ring-primary-500",
               )}
             >
               {/* iOS POSSelectedLine: thumbnail, name and stock with delete; then price, unit,
@@ -3640,19 +3627,16 @@ export function PosClient({
                 </button>
                 <span className="w-24 text-sm text-slate-400 shrink-0 truncate">{l.product.sku ?? ""}</span>
                 <div className="min-w-0 flex-1 flex items-center gap-1.5 max-[1439px]:basis-[calc(100%-11rem)]">
+                  {/* The padding is the hit area; the negative margins keep the columns in place. */}
                   <button
-                    draggable
-                    onDragStart={(e) => {
-                      setDragKey(l.key);
-                      e.dataTransfer.setData("pos/line", l.key);
-                      e.dataTransfer.effectAllowed = "move";
-                      const card = e.currentTarget.closest("[data-line]");
-                      if (card instanceof HTMLElement) e.dataTransfer.setDragImage(card, 24, 24);
-                    }}
-                    onDragEnd={() => { setDragKey(null); setOverKey(null); }}
-                    className="shrink-0 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing"
+                    type="button"
+                    {...lineHandleProps}
+                    disabled={isCameraQuoteDraft || cart.length < 2}
+                    title={t("pos.reorder.hint")}
+                    aria-label={t("pos.reorder.handle", { name: productDisplayName(l.product), position: idx + 1, total: cart.length })}
+                    className="-ml-2 -mr-1.5 grid h-11 shrink-0 cursor-grab touch-none select-none place-items-center rounded pl-2 pr-1.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:cursor-grabbing disabled:cursor-default disabled:opacity-40 disabled:hover:text-slate-400 dark:hover:text-slate-200"
                   >
-                    <GripVertical className="w-3.5 h-3.5" />
+                    <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                   {l.isQuickLine ? (
                     <span className={cn("inline-flex min-h-11 min-w-11 items-center gap-2 text-left text-sm font-medium whitespace-normal break-words", stockInsufficient && "text-er")}>
@@ -4359,31 +4343,8 @@ export function PosClient({
         {!isCameraQuoteDraft && orderLinesPanel}
       </div>
 
-      {/* right: cart — rộng hơn để thao tác đơn thoải mái, nhận thả SP từ danh sách */}
-      <PosCartScrollSurface
-        onDragOver={(e) => {
-          if (e.dataTransfer.types.includes("pos/product")) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "copy";
-            if (!dropHover) setDropHover(true);
-          }
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHover(false);
-        }}
-        onDrop={(e) => {
-          const id = e.dataTransfer.getData("pos/product");
-          setDropHover(false);
-          if (!id) return;
-          e.preventDefault();
-          const p = searchableProducts.find((x) => x.id === id);
-          if (p) selectProduct(p);
-        }}
-        className={cn(
-          "max-lg:hidden",
-          dropHover && "bg-primary-50/60 dark:bg-primary-950/30 border-l-primary-400"
-        )}
-      >
+      {/* right: cart — rộng hơn để thao tác đơn thoải mái */}
+      <PosCartScrollSurface className="max-lg:hidden">
         {/* customer + bảng giá */}
         <div className="p-3 border-b border-border space-y-2">
           <div className="flex gap-2">

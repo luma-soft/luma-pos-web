@@ -2795,6 +2795,11 @@
     "calcTiles": "Calc m²",
     "noItems": "No items yet",
     "emptyHint": "Find a product or scan a barcode to start a sale.",
+    "reorder": {
+      "hint": "Drag to reorder, or press ↑ ↓",
+      "handle": "Reorder {name}, line {position} of {total}",
+      "moved": "Moved {name} to line {position} of {total}"
+    },
     "subtotal": "Subtotal",
     "total": "Total",
     "checkout": "Checkout",
