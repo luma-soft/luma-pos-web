@@ -7,8 +7,6 @@ import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Box,
-  CalendarDays,
   Check,
   FileText,
   Info,
@@ -18,7 +16,6 @@ import {
   Plus,
   Search,
   Trash2,
-  Warehouse,
 } from "lucide-react";
 import { RowPreviewModal } from "@/components/data-table";
 import { SearchableSelect } from "@/components/combobox";
@@ -35,7 +32,6 @@ import { Routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type Tracking = "consumable" | "asset";
-type StockMode = "plan" | "reserve" | "issue";
 type InvoiceMode = "none" | "link" | "create";
 
 type InstallationDraft = {
@@ -49,18 +45,15 @@ type InstallationDraft = {
 
 type ProjectJob = { id: string; code: string; title: string };
 type ProjectOrder = { id: string; code: string; status: string };
-type WarehouseOption = { id: string; name: string; isDefault: boolean };
 
 export function ServiceInstallationBatchCreate({
   project,
   jobs,
   orders,
-  warehouses,
 }: {
   project: { id: string; name: string; customerId: string | null };
   jobs: ProjectJob[];
   orders: ProjectOrder[];
-  warehouses: WarehouseOption[];
 }) {
   const router = useRouter();
   const { products, status, refresh } = useProductCatalog();
@@ -69,10 +62,6 @@ export function ServiceInstallationBatchCreate({
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<InstallationDraft[]>([]);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
-  const [stockMode, setStockMode] = useState<StockMode>("plan");
-  const [warehouseId] = useState(
-    warehouses.find((warehouse) => warehouse.isDefault)?.id ?? warehouses[0]?.id ?? "",
-  );
   const [invoiceMode, setInvoiceMode] = useState<InvoiceMode>("none");
   const [materialOrderId, setMaterialOrderId] = useState("");
   const [locationLabel, setLocationLabel] = useState("");
@@ -100,12 +89,10 @@ export function ServiceInstallationBatchCreate({
   }, [products, query]);
   const activeDraft = drafts.find((draft) => draft.clientDraftId === activeDraftId) ?? drafts[0] ?? null;
   const linkedOrders = orders.filter((order) => order.status !== "quote" && order.status !== "cancelled");
-  const effectiveStockMode = invoiceMode === "none" ? stockMode : "plan";
   const canSubmit = Boolean(
     jobId
     && drafts.length > 0
     && !busy
-    && (effectiveStockMode === "plan" || warehouseId)
     && (invoiceMode !== "link" || materialOrderId),
   );
 
@@ -115,7 +102,6 @@ export function ServiceInstallationBatchCreate({
     setQuery("");
     setDrafts([]);
     setActiveDraftId(null);
-    setStockMode("plan");
     setInvoiceMode("none");
     setMaterialOrderId("");
     setLocationLabel("");
@@ -156,7 +142,6 @@ export function ServiceInstallationBatchCreate({
   function chooseInvoiceMode(next: InvoiceMode) {
     setInvoiceMode(next);
     if (next !== "link") setMaterialOrderId("");
-    if (next !== "none") setStockMode("plan");
   }
 
   async function submit() {
@@ -169,8 +154,8 @@ export function ServiceInstallationBatchCreate({
       projectId: project.id,
       jobId,
       requestId: requestIdRef.current,
-      stockMode: effectiveStockMode,
-      warehouseId: effectiveStockMode === "plan" ? null : warehouseId,
+      stockMode: "plan",
+      warehouseId: null,
       invoiceMode,
       materialOrderId: invoiceMode === "link" ? materialOrderId : null,
       locationLabel: locationLabel || undefined,
@@ -443,20 +428,8 @@ export function ServiceInstallationBatchCreate({
               </section>
             )}
 
-            <section className="border-b border-border-soft p-4 lg:p-5" aria-labelledby="installation-stock-title">
-              <h3 id="installation-stock-title" className="flex items-center gap-2 text-sm font-bold">4. Xử lý kho <Info className="h-4 w-4 text-slate-400" /></h3>
-              {invoiceMode !== "none" && (
-                <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">Kho sẽ được xử lý bởi hóa đơn để tránh trừ tồn hai lần.</p>
-              )}
-              <div className="mt-4 grid gap-2 md:grid-cols-3">
-                <ModeCard icon={CalendarDays} title="Chỉ lập kế hoạch" description="Không giữ hàng, không xuất kho" selected={effectiveStockMode === "plan"} onClick={() => setStockMode("plan")} disabled={invoiceMode !== "none"} />
-                <ModeCard icon={Box} title="Giữ hàng" description="Giữ tồn cho công trình" selected={effectiveStockMode === "reserve"} onClick={() => setStockMode("reserve")} disabled={invoiceMode !== "none"} />
-                <ModeCard icon={Warehouse} title="Xuất theo đã dùng" description="Trừ kho khi bấm Lưu" selected={effectiveStockMode === "issue"} onClick={() => setStockMode("issue")} disabled={invoiceMode !== "none"} />
-              </div>
-            </section>
-
             <section className="p-4 lg:p-5" aria-labelledby="installation-invoice-title">
-              <h3 id="installation-invoice-title" className="flex items-center gap-2 text-sm font-bold">5. Hóa đơn <Info className="h-4 w-4 text-slate-400" /></h3>
+              <h3 id="installation-invoice-title" className="flex items-center gap-2 text-sm font-bold">4. Hóa đơn <Info className="h-4 w-4 text-slate-400" /></h3>
               <div className="mt-4 grid gap-2 md:grid-cols-3">
                 <ModeCard icon={FileText} title="Chưa lập" description="Lưu vào công trình trước" selected={invoiceMode === "none"} onClick={() => chooseInvoiceMode("none")} />
                 <ModeCard icon={Link2} title="Liên kết hóa đơn" description="Gắn với hóa đơn hiện có" selected={invoiceMode === "link"} onClick={() => chooseInvoiceMode("link")} />
@@ -514,7 +487,7 @@ function ModeCard({
   onClick,
   disabled = false,
 }: {
-  icon: typeof Box;
+  icon: typeof Package;
   title: string;
   description: string;
   selected: boolean;
@@ -542,10 +515,6 @@ function errorLabel(error: string) {
   const labels: Record<string, string> = {
     "services.errors.projectRequired": "Công trình hoặc lệnh việc không hợp lệ.",
     "services.errors.relationMismatch": "Lệnh việc hoặc hóa đơn không thuộc công trình này.",
-    "services.errors.invalidMaterialUnit": "Đơn vị của một sản phẩm chưa được cấu hình đúng.",
-    "services.errors.materialWarehouseMismatch": "Vật tư đã được xử lý ở một kho khác.",
-    "services.errors.reservationExceedsPlan": "Số lượng giữ vượt quá kế hoạch vật tư.",
-    "services.errors.insufficientMaterialStock": "Kho không đủ số lượng để hoàn tất thao tác.",
     "services.errors.duplicateSerial": "Serial đã tồn tại trong hệ thống.",
     "errors.forbidden": "Bạn không có quyền thực hiện thao tác này.",
     "errors.notFound": "Không tìm thấy sản phẩm đã chọn.",

@@ -2,12 +2,15 @@ import {
   ChevronRight,
   ClipboardCheck,
   CheckCircle2,
+  FileCheck2,
   FileStack,
   House,
   Images,
   MapPin,
   NotebookPen,
+  Package,
   Server,
+  ShieldCheck,
   Wrench,
 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
@@ -19,6 +22,7 @@ import {
   InstalledAssetQuickCreate,
   ServiceChecklistEditor,
   ServiceJobEdit,
+  ServiceJobQuickCreate,
   ServiceJobStatusAction,
 } from "../../services/service-widgets";
 import { InstalledAssetPhotoThumbnail } from "./installed-asset-photo-thumbnail";
@@ -32,6 +36,15 @@ import { ProjectServiceTab, ProjectServiceTabButton, ProjectServiceTabs } from "
 import { ProjectNotesClient } from "./notes/project-notes-client";
 import { BUSINESS_TIME_ZONE } from "@/lib/dates/business-date";
 import { FitText } from "@/components/fit-text";
+import {
+  ProjectCostsSection,
+  ProjectHandoverSection,
+  ProjectMaintenanceSection,
+  ProjectMaterialsSection,
+  ProjectWarrantySection,
+  RelatedOrders,
+} from "./project-service-sections";
+import { ProjectCustomerRequests } from "./project-customer-requests";
 
 type ServiceOptions = Awaited<ReturnType<typeof getServiceFormOptions>>;
 
@@ -54,6 +67,7 @@ export async function ProjectSimpleExperience({
 }) {
   const t = await getTranslations();
   const { project, assets } = detail;
+  const openClaims = detail.claims.filter((claim) => claim.status !== "closed" && claim.status !== "void").length;
   const completed = project.status === "done";
   const installedCount = assets.filter((asset) => asset.status === "installed").length;
 
@@ -109,11 +123,19 @@ export async function ProjectSimpleExperience({
 
           <ProjectServiceTab id="jobs" label={t("services.tabs.jobs")} icon={<ClipboardCheck />} count={detail.jobs.length}>
             <section>
-              <header className="mb-4">
+              <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
                 <h2 className="font-semibold">{t("services.tabs.jobs")}</h2>
                 <p className="mt-1 text-xs text-slate-500">
                   {t("services.summary.openJobs", { count: detail.jobs.filter((job) => !["completed", "cancelled"].includes(job.status)).length })}
                 </p>
+                </div>
+                {canManage && (
+                  <ServiceJobQuickCreate
+                    projects={[{ id: project.id, name: project.name, serviceType: project.serviceType }]}
+                    assignees={serviceOptions.assigneeOptions}
+                  />
+                )}
               </header>
               {detail.jobs.length ? (
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
@@ -215,6 +237,37 @@ export async function ProjectSimpleExperience({
               )}
             </section>
           </ProjectServiceTab>
+
+          {canManage && (
+            <ProjectServiceTab id="materials" label={t("services.tabs.materialsAndCosts")} icon={<Package />} count={detail.materials.length}>
+              <div className="space-y-4">
+                <ProjectMaterialsSection detail={detail} serviceOptions={serviceOptions} t={t} />
+                <ProjectCostsSection detail={detail} serviceOptions={serviceOptions} t={t} />
+                {detail.orders.length > 0 && (
+                  <section className="overflow-hidden rounded-card border border-border bg-surface">
+                    <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{t("projects.relatedOrders")}</h2>
+                    <RelatedOrders orders={detail.orders} t={t} />
+                  </section>
+                )}
+              </div>
+            </ProjectServiceTab>
+          )}
+
+          {canManage && (
+            <ProjectServiceTab id="documents" label={t("services.documents.title")} icon={<FileCheck2 />} count={detail.handoverDocuments.length}>
+              <ProjectHandoverSection detail={detail} t={t} />
+            </ProjectServiceTab>
+          )}
+
+          {canManage && (
+            <ProjectServiceTab id="aftercare" label={t("services.tabs.aftercare")} icon={<ShieldCheck />} count={openClaims}>
+              <div className="space-y-4">
+                <ProjectWarrantySection detail={detail} t={t} />
+                <ProjectMaintenanceSection detail={detail} serviceOptions={serviceOptions} t={t} />
+                <ProjectCustomerRequests projectId={project.id} jobs={detail.jobs} />
+              </div>
+            </ProjectServiceTab>
+          )}
 
           <ProjectServiceTab id="media" label="Ảnh & tài liệu" icon={<Images />} count={detail.projectAttachments.length}>
             <CoordinatedProjectMediaPanel projectId={project.id} canManage={canManage} />

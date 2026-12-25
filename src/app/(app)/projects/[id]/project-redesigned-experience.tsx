@@ -95,7 +95,7 @@ export function ProjectRedesignedExperience({
           <ExecutionTab detail={detail} serviceOptions={serviceOptions} />
         </ProjectServiceTab>
         <ProjectServiceTab id="installation" label="Vật tư & thiết bị" icon={<PackageCheck />} count={tabs.installation}>
-          <InstallationTab detail={detail} cameraAssets={cameraAssets} serviceOptions={serviceOptions} />
+          <InstallationTab detail={detail} cameraAssets={cameraAssets} />
         </ProjectServiceTab>
         <ProjectServiceTab id="aftercare" label="Sau lắp đặt" icon={<ClipboardCheck />} count={tabs.aftercare}>
           <AftercareTab detail={detail} serviceOptions={serviceOptions} />
@@ -230,11 +230,9 @@ function ExecutionTab({ detail, serviceOptions }: { detail: ProjectDetail; servi
 function InstallationTab({
   detail,
   cameraAssets,
-  serviceOptions,
 }: {
   detail: ProjectDetail;
   cameraAssets: ProjectDetail["assets"];
-  serviceOptions: ServiceOptions;
 }) {
   const { project, jobs, assets, materials, orders } = detail;
   return (
@@ -247,7 +245,6 @@ function InstallationTab({
             project={{ id: project.id, name: project.name, customerId: project.customerId }}
             jobs={jobs.map((job) => ({ id: job.id, code: job.code, title: job.title }))}
             orders={orders.map((order) => ({ id: order.id, code: order.code, status: order.status }))}
-            warehouses={serviceOptions.warehouseOptions}
           />
         )}
       >

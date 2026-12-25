@@ -1,6 +1,7 @@
 "use server";
 
 import { requireStoreContext } from "@/lib/auth/store-context";
+import { hideProjectMoney } from "@/lib/services/project-money";
 import { getServiceProjectsPage } from "@/lib/data/services";
 import { parsePageSize } from "@/lib/pagination";
 import { requirePageFeature } from "@/lib/tenancy/page-feature";
@@ -11,5 +12,6 @@ export async function loadServiceProjectsPage(params: ServiceSearchParams, page:
   await requirePageFeature("field_services");
   const context = await requireStoreContext();
   const safePage = Number.isInteger(page) && page > 0 ? page : 1;
-  return (await getServiceProjectsPage(context.storeId, { ...serviceProjectsFilters(params), page: safePage, pageSize: parsePageSize(params.size) })).rows;
+  const { rows } = await getServiceProjectsPage(context.storeId, { ...serviceProjectsFilters(params), page: safePage, pageSize: parsePageSize(params.size) });
+  return rows.map((row) => hideProjectMoney(context.role, row));
 }

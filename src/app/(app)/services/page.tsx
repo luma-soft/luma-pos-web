@@ -14,6 +14,7 @@ import {
 } from "./service-widgets";
 import { parsePageSize } from "@/lib/pagination";
 import { requireStoreContext } from "@/lib/auth/store-context";
+import { hideProjectMoney } from "@/lib/services/project-money";
 import { requirePageFeature } from "@/lib/tenancy/page-feature";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export default async function ServicesPage({
     }),
     getServiceFormOptions(context.storeId),
   ]);
-  const projectRows = projectPage.rows;
+  const projectRows = projectPage.rows.map((row) => hideProjectMoney(context.role, row));
 
   return (
     <>

@@ -6608,7 +6608,9 @@
       "dispatch": "Dispatch",
       "reporting": "Service reports",
       "warranty": "Warranty",
-      "requests": "Customer requests"
+      "requests": "Customer requests",
+      "materialsAndCosts": "Materials & costs",
+      "aftercare": "Warranty & maintenance"
     },
     "dispatch": {
       "today": "Today",
@@ -6648,8 +6650,8 @@
       "resetReportRange": "Reset report range"
     },
     "requests": {
-      "title": "Customer requests & SLA",
-      "subtitle": "Triage, link work orders, and track response and resolution deadlines.",
+      "title": "Customer requests",
+      "subtitle": "Sent by the customer through a link. Link a work order, then move the status.",
       "code": "Code",
       "project": "Project",
       "request": "Request",
@@ -6664,15 +6666,30 @@
       "empty": "No customer requests yet.",
       "close": "Close",
       "contact": "Contact",
-      "evidence": "Evidence",
-      "privateFiles": "{count} private files",
+      "evidence": "Attachments",
+      "privateFiles": "{count} files",
       "linkedWorkOrder": "Linked work order",
       "notLinked": "Not linked",
       "internalNote": "Internal note",
       "saving": "Saving…",
       "saveNote": "Save note",
       "updateFailed": "Could not update the request. Check its status and linked work order.",
-      "openEvidenceFailed": "Could not open the evidence file."
+      "openEvidenceFailed": "Could not open the attachment.",
+      "createLink": "Create customer link",
+      "linkCopied": "Link copied. It works for 7 days.",
+      "linkReady": "Copy the link below for the customer. It works for 7 days.",
+      "linkFailed": "Could not create the link. Please try again.",
+      "responseLate": "Response overdue",
+      "resolutionLate": "Resolution overdue",
+      "statuses": {
+        "new": "New",
+        "triaged": "Accepted",
+        "scheduled": "Scheduled",
+        "in_progress": "In progress",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "void": "Void"
+      }
     },
     "types": {
       "camera": "Camera",
@@ -6809,7 +6826,8 @@
       "updateStatus": "Update warranty status",
       "noJob": "— No linked work order —",
       "noAsset": "— No linked asset —",
-      "empty": "No warranty cases yet."
+      "empty": "No warranty cases yet.",
+      "expired": "The warranty of this device ended on {date}. You can still accept the claim and charge for it."
     },
     "assets": {
       "create": "Record installed asset",

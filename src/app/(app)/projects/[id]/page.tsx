@@ -9,6 +9,7 @@ import { getSyncRelayConfig } from "@/lib/sync/config";
 import { ProjectDetailView } from "./project-detail-view";
 import { ProjectMobileNavActions } from "@/app/(app)/projects/[id]/project-mobile-nav-actions";
 import { requireStoreContext } from "@/lib/auth/store-context";
+import { hideProjectMoney } from "@/lib/services/project-money";
 
 export default async function ProjectDetailPage({
   params,
@@ -34,7 +35,7 @@ export default async function ProjectDetailPage({
       backLabel={t("common.back")}
       mobileActions={(
         <ProjectMobileNavActions
-          project={detail.project}
+          project={hideProjectMoney(context.role, detail.project)}
           customers={serviceOptions?.customerOptions ?? []}
           canEdit={Boolean(serviceOptions) && ["owner", "manager"].includes(context.role)}
           canDelete={["owner", "manager"].includes(context.role)}

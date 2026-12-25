@@ -124,7 +124,7 @@ export async function loadOfflineInsightsSnapshot(knownReturns: Record<string, s
   const technician = role === "technician";
   const fieldServices = Boolean(context.features.field_services);
   const loadServiceJobs = () => settle(async () => {
-    const actor = { userId: context.userId, role: context.role };
+    const actor = { userId: context.userId, role: context.role, storeId: context.storeId };
     const [today, week] = await Promise.all([
       getFieldServiceJobs({ actor, scope: "today" }),
       getFieldServiceJobs({ actor, scope: "week" }),

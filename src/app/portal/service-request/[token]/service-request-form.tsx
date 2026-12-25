@@ -63,6 +63,10 @@ export function ServiceRequestForm({
           setError(t("maxFiles"));
           return;
         }
+        // Without a photo the browser still sends an empty file, which the
+        // backend refuses.
+        form.delete("evidence");
+        for (const file of files) form.append("evidence", file);
         const response = await fetch(`/api/portal/service-request/${token}`, {
           method: "POST",
           body: form,

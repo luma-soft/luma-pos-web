@@ -5,6 +5,7 @@ import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { getProjectDetail } from "@/lib/data/projects";
 import { ProjectMobileNavActions } from "@/app/(app)/projects/[id]/project-mobile-nav-actions";
 import { requireStoreContext } from "@/lib/auth/store-context";
+import { hideProjectMoney } from "@/lib/services/project-money";
 import { getSyncRelayConfig } from "@/lib/sync/config";
 import { getServiceFormOptions } from "@/lib/data/services";
 import { ProjectDetailView } from "@/app/(app)/projects/[id]/project-detail-view";
@@ -33,7 +34,7 @@ export default async function ProjectDetailModalPage({
       backLabel={t("common.back")}
       mobileActions={(
         <ProjectMobileNavActions
-          project={detail.project}
+          project={hideProjectMoney(context.role, detail.project)}
           customers={serviceOptions?.customerOptions ?? []}
           canEdit={Boolean(serviceOptions) && ["owner", "manager"].includes(context.role)}
           canDelete={["owner", "manager"].includes(context.role)}

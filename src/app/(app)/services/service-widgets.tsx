@@ -88,7 +88,7 @@ import { fetchSyncRelayReceipts, submitSyncRelayEvent, SyncRelayRequestError } f
 type ProjectOption = { id: string; name: string; serviceType: string | null };
 type AssigneeOption = { id: string; name: string };
 type WarrantyJobOption = { id: string; projectId: string; code: string; title: string };
-type WarrantyAssetOption = { id: string; projectId: string; jobId: string | null; name: string; serialNumber: string | null };
+type WarrantyAssetOption = { id: string; projectId: string; jobId: string | null; name: string; serialNumber: string | null; warrantyEndsOn?: string | null };
 type WarehouseOption = { id: string; name: string; isDefault: boolean };
 type ServiceCostJobOption = { id: string; code: string; title: string };
 type ServiceCostStaffOption = { id: string; name: string };
@@ -620,6 +620,8 @@ export function WarrantyClaimQuickCreate({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const selectedAsset = assets.find((asset) => asset.id === assetId);
+
   async function submit() {
     if (!projectId || !title.trim() || busy) return;
     setBusy(true);
@@ -689,6 +691,11 @@ export function WarrantyClaimQuickCreate({
           <Field label={t("services.fields.issue")} required className="sm:col-span-2"><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
           <Field label={t("services.fields.schedule")} className="sm:col-span-2"><Input type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} /></Field>
           <Field label={t("services.fields.description")} className="sm:col-span-2"><Textarea value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
+          {selectedAsset?.warrantyEndsOn && selectedAsset.warrantyEndsOn < businessDateKey() && (
+            <p role="status" className="text-sm font-medium text-amber-700 sm:col-span-2">
+              {t("services.warranty.expired", { date: formatDate(selectedAsset.warrantyEndsOn) })}
+            </p>
+          )}
           {initial && (
             <>
               <Field label={t("services.fields.laborCharge")}><MoneyInput value={laborCharge} onChange={setLaborCharge} min={0} suffix="đ" /></Field>
@@ -1239,13 +1246,13 @@ export function ServiceMaterialEditor({
         )}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Select
+          <Field label={t("services.fields.job")}><Select
             value={jobId}
             onChange={(event) => setJobId(event.target.value)}
             options={jobs.map((job) => ({ value: job.id, label: `${job.code} · ${job.title}` }))}
             disabled={Boolean(initial)}
-          />
-          <SearchableSelect
+          /></Field>
+          <Field label={t("services.materials.product")}><SearchableSelect
             value={productId}
             showSearch
             allowClear={false}
@@ -1256,12 +1263,12 @@ export function ServiceMaterialEditor({
             options={products.map((product) => ({ value: product.id, label: `${product.brandName ? `${product.brandName} · ` : ""}${product.sku} · ${productDisplayName(product)}`, hint: product.categoryName ?? undefined }))}
             disabled={Boolean(initial)}
             placeholder={t("services.materials.product")}
-          />
-          <Input value={unitName} onChange={(event) => setUnitName(event.target.value)} placeholder={t("services.materials.unit")} disabled={Boolean(initial)} />
-          <div />
-          <NumberInput value={plannedQuantity} onChange={setPlannedQuantity} min={0} decimals={4} suffix={unitName} placeholder={t("services.materials.planned")} />
-          <NumberInput value={usedQuantity} onChange={setUsedQuantity} min={0} decimals={4} suffix={unitName} placeholder={t("services.materials.used")} />
-          <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder={t("customers.fields.note")} className="sm:col-span-2" />
+          /></Field>
+          <Field label={t("services.materials.unit")}><Input value={unitName} onChange={(event) => setUnitName(event.target.value)} disabled={Boolean(initial)} /></Field>
+          <div className="max-sm:hidden" />
+          <Field label={t("services.materials.planned")}><NumberInput value={plannedQuantity} onChange={setPlannedQuantity} min={0} decimals={4} suffix={unitName} /></Field>
+          <Field label={t("services.materials.used")}><NumberInput value={usedQuantity} onChange={setUsedQuantity} min={0} decimals={4} suffix={unitName} /></Field>
+          <Field label={t("customers.fields.note")} className="sm:col-span-2"><Textarea value={note} onChange={(event) => setNote(event.target.value)} /></Field>
           {error && <Text as="p" variant="destructive" size="xs" className="sm:col-span-2" text={error} />}
         </div>
       </RowPreviewModal>
@@ -1427,7 +1434,7 @@ export function ServiceMaterialReservation({
         )}
       >
         <div className="space-y-3">
-          <NumberInput value={quantity} onChange={setQuantity} min={0} max={remainingQuantity} decimals={4} suffix={material.unitName} placeholder={t("services.materials.reserveQuantity")} />
+          <Field label={t("services.materials.reserveQuantity")}><NumberInput value={quantity} onChange={setQuantity} min={0} max={remainingQuantity} decimals={4} suffix={material.unitName} /></Field>
           <Text as="p" size="sm" text={t("services.materials.reserveHint", { quantity: Number(remainingQuantity.toFixed(4)), unit: material.unitName })} />
         </div>
       </RowPreviewModal>
@@ -1467,7 +1474,7 @@ export function ServiceCostEditor({
   const [quantity, setQuantity] = useState<number | null>(initial ? Number(initial.quantity) : 1);
   const [unitCost, setUnitCost] = useState<number | null>(initial ? Number(initial.unitCost) : 0);
   const [staffId, setStaffId] = useState(initial?.staffId ?? "");
-  const [incurredOn, setIncurredOn] = useState(initial?.incurredOn ?? new Date().toISOString().slice(0, 10));
+  const [incurredOn, setIncurredOn] = useState(initial?.incurredOn ?? businessDateKey());
   const [note, setNote] = useState(initial?.note ?? "");
 
   async function submit() {
@@ -1531,7 +1538,7 @@ export function ServiceCostEditor({
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t("services.costs.type")}><Select value={type} onChange={(event) => setType(event.target.value)} options={["labor", "subcontractor", "transport", "other"].map((value) => ({ value, label: t(`services.costs.${value}` as never) }))} /></Field>
-          <Field label={t("services.fields.job")}><Select value={jobId} onChange={(event) => setJobId(event.target.value)} options={[{ value: "", label: t("services.jobs.noQuote") }, ...jobs.map((job) => ({ value: job.id, label: `${job.code} · ${job.title}` }))]} /></Field>
+          <Field label={t("services.fields.job")}><Select value={jobId} onChange={(event) => setJobId(event.target.value)} options={[{ value: "", label: t("services.assets.noJob") }, ...jobs.map((job) => ({ value: job.id, label: `${job.code} · ${job.title}` }))]} /></Field>
           <Field label={t("services.costs.description")} required className="sm:col-span-2"><Input value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
           <Field label={t("services.costs.quantity")}><NumberInput value={quantity} onChange={setQuantity} min={0} decimals={4} /></Field>
           <Field label={t("services.costs.unitCost")}><MoneyInput value={unitCost} onChange={setUnitCost} min={0} suffix="đ" /></Field>
@@ -1568,7 +1575,7 @@ export function ServiceHandoverEditor({
   const dialog = useConfirmDialog();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [type, setType] = useState(initial?.type ?? "acceptance");
+  const [type, setType] = useState(initial?.type ?? "handover");
   const [jobId, setJobId] = useState(initial?.jobId ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [content, setContent] = useState(initial?.content ?? "");
@@ -1624,11 +1631,17 @@ export function ServiceHandoverEditor({
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t("services.fields.type")}><Select value={type} onChange={(event) => setType(event.target.value)} options={["survey", "acceptance", "handover"].map((value) => ({ value, label: t(`services.documents.${value}` as never) }))} /></Field>
-          <Field label={t("services.fields.job")}><Select value={jobId} onChange={(event) => setJobId(event.target.value)} options={[{ value: "", label: t("services.fields.unassigned") }, ...jobs.map((job) => ({ value: job.id, label: `${job.code} · ${job.title}` }))]} /></Field>
+          <Field label={t("services.fields.job")}><Select value={jobId} onChange={(event) => setJobId(event.target.value)} options={[{ value: "", label: t("services.assets.noJob") }, ...jobs.map((job) => ({ value: job.id, label: `${job.code} · ${job.title}` }))]} /></Field>
           <Field label={t("services.documents.titleField")} required className="sm:col-span-2"><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
           <Field label={t("services.documents.content")} className="sm:col-span-2"><Textarea value={content} onChange={(event) => setContent(event.target.value)} className="min-h-28" /></Field>
           <Field label={t("services.documents.photoUrls")} className="sm:col-span-2"><Textarea value={photoUrls} onChange={(event) => setPhotoUrls(event.target.value)} className="min-h-20" /></Field>
-          <Field label={t("services.documents.signedBy")}><Input value={signedBy} onChange={(event) => setSignedBy(event.target.value)} /></Field>
+          <Field label={t("services.documents.signedBy")}><Input value={signedBy} onChange={(event) => {
+            const name = event.target.value;
+            setSignedBy(name);
+            // Same rule as the iPhone app: a named signer means the document is signed.
+            setStatus(name.trim() ? "signed" : "draft");
+            if (name.trim() && !signedAt) setSignedAt(businessDateKey());
+          }} /></Field>
           <Field label={t("services.documents.signedAt")}><Input type="date" value={signedAt} onChange={(event) => setSignedAt(event.target.value)} /></Field>
           <Field label={t("orders.cols.status")}><Select value={status} onChange={(event) => setStatus(event.target.value)} options={["draft", "signed"].map((value) => ({ value, label: t(`services.documents.status.${value}` as never) }))} /></Field>
         </div>
@@ -1672,7 +1685,7 @@ export function ServiceMaintenanceEditor({
   );
   const [title, setTitle] = useState(initial?.title ?? "");
   const [intervalDays, setIntervalDays] = useState<number | null>(initial?.intervalDays ?? 90);
-  const [nextDueOn, setNextDueOn] = useState(initial?.nextDueOn ?? new Date().toISOString().slice(0, 10));
+  const [nextDueOn, setNextDueOn] = useState(initial?.nextDueOn ?? businessDateKey());
   const [assignedTo, setAssignedTo] = useState(initial?.assignedTo ?? "");
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [note, setNote] = useState(initial?.note ?? "");

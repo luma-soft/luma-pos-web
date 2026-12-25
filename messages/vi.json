@@ -6608,7 +6608,9 @@
       "dispatch": "Điều phối",
       "reporting": "Báo cáo dịch vụ",
       "warranty": "Bảo hành",
-      "requests": "Yêu cầu khách hàng"
+      "requests": "Yêu cầu khách hàng",
+      "materialsAndCosts": "Vật tư & chi phí",
+      "aftercare": "Bảo hành & bảo trì"
     },
     "dispatch": {
       "today": "Hôm nay",
@@ -6648,8 +6650,8 @@
       "resetReportRange": "Đặt lại khoảng báo cáo"
     },
     "requests": {
-      "title": "Yêu cầu khách hàng & SLA",
-      "subtitle": "Triage, liên kết công việc và theo dõi hạn phản hồi/xử lý.",
+      "title": "Yêu cầu của khách",
+      "subtitle": "Khách gửi qua đường link. Liên kết lệnh việc rồi chuyển trạng thái.",
       "code": "Mã",
       "project": "Công trình",
       "request": "Yêu cầu",
@@ -6664,15 +6666,30 @@
       "empty": "Chưa có yêu cầu.",
       "close": "Đóng",
       "contact": "Liên hệ",
-      "evidence": "Evidence",
-      "privateFiles": "{count} tệp private",
-      "linkedWorkOrder": "Công việc liên kết",
+      "evidence": "Tệp đính kèm",
+      "privateFiles": "{count} tệp",
+      "linkedWorkOrder": "Lệnh việc liên kết",
       "notLinked": "Chưa liên kết",
       "internalNote": "Ghi chú nội bộ",
       "saving": "Đang lưu…",
       "saveNote": "Lưu ghi chú",
       "updateFailed": "Không thể cập nhật yêu cầu. Kiểm tra trạng thái và công việc liên kết.",
-      "openEvidenceFailed": "Không thể mở tệp evidence."
+      "openEvidenceFailed": "Không mở được tệp đính kèm.",
+      "createLink": "Tạo link gửi khách",
+      "linkCopied": "Đã sao chép link. Link dùng được trong 7 ngày.",
+      "linkReady": "Sao chép link dưới đây để gửi khách. Link dùng được trong 7 ngày.",
+      "linkFailed": "Không tạo được link. Vui lòng thử lại.",
+      "responseLate": "Quá hạn phản hồi",
+      "resolutionLate": "Quá hạn xử lý",
+      "statuses": {
+        "new": "Mới",
+        "triaged": "Đã tiếp nhận",
+        "scheduled": "Đã lên lịch",
+        "in_progress": "Đang xử lý",
+        "resolved": "Đã xử lý",
+        "closed": "Đã đóng",
+        "void": "Đã hủy"
+      }
     },
     "types": {
       "camera": "Camera",
@@ -6809,7 +6826,8 @@
       "updateStatus": "Cập nhật trạng thái bảo hành",
       "noJob": "— Không liên kết lệnh việc —",
       "noAsset": "— Không liên kết thiết bị —",
-      "empty": "Chưa có phiếu bảo hành nào."
+      "empty": "Chưa có phiếu bảo hành nào.",
+      "expired": "Thiết bị đã hết hạn bảo hành từ {date}. Vẫn có thể tiếp nhận và tính phí."
     },
     "assets": {
       "create": "Ghi nhận thiết bị",

@@ -10,6 +10,6 @@ export default async function ServiceJobsPage({ searchParams }: { searchParams: 
   await requirePageFeature("field_services");
   const [params, context] = await Promise.all([searchParams, requireStoreContext()]);
   const scope = params.scope === "week" ? "week" : "today";
-  const jobs = await getFieldServiceJobs({ actor: { userId: context.userId, role: context.role }, scope });
+  const jobs = await getFieldServiceJobs({ actor: { userId: context.userId, role: context.role, storeId: context.storeId }, scope });
   return <ServiceJobsView jobs={jobs} scope={scope} />;
 }
