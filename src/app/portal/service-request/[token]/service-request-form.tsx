@@ -38,7 +38,7 @@ export function ServiceRequestForm({
       <div className="mt-6 space-y-3 rounded-2xl bg-emerald-50 p-5 text-sm text-emerald-900">
         <p className="font-bold">{t("received")}</p>
         <dl className="grid gap-2 sm:grid-cols-2">
-          <div><dt className="text-xs font-semibold uppercase text-emerald-700">{t("status")}</dt><dd className="font-semibold">{statusView.status}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase text-emerald-700">{t("status")}</dt><dd className="font-semibold">{t.has(`statuses.${statusView.status}`) ? t(`statuses.${statusView.status}`) : statusView.status}</dd></div>
           {statusView.title && <div><dt className="text-xs font-semibold uppercase text-emerald-700">{t("request")}</dt><dd className="font-semibold">{statusView.title}</dd></div>}
           {statusView.responseDueAt && <div><dt className="text-xs font-semibold uppercase text-emerald-700">{t("estimatedResponse")}</dt><dd>{new Date(statusView.responseDueAt).toLocaleString(locale)}</dd></div>}
           {statusView.resolutionDueAt && <div><dt className="text-xs font-semibold uppercase text-emerald-700">{t("estimatedResolution")}</dt><dd>{new Date(statusView.resolutionDueAt).toLocaleString(locale)}</dd></div>}

@@ -63,6 +63,7 @@ export function ProjectHandoverSection({ detail, t }: Omit<SectionProps, "servic
 
 export function ProjectMaterialsSection({ detail, serviceOptions, t }: SectionProps) {
   const { jobs, materials } = detail;
+  const closedJobIds = new Set(jobs.filter((job) => job.status === "completed" || job.status === "cancelled").map((job) => job.id));
   return (
     <Section
       title={t("services.materials.title")}
@@ -82,7 +83,7 @@ export function ProjectMaterialsSection({ detail, serviceOptions, t }: SectionPr
               className="[&_button]:min-h-11 [&_h3]:break-words [&_h3]:whitespace-normal"
               actions={(
                 <div className="flex w-full flex-wrap items-center gap-2 [&_button]:min-h-11">
-                  <ServiceMaterialReservation material={material} warehouses={serviceOptions.warehouseOptions} />
+                  <ServiceMaterialReservation material={material} warehouses={serviceOptions.warehouseOptions} jobClosed={closedJobIds.has(material.jobId)} />
                   <ServiceMaterialStockSync material={material} warehouses={serviceOptions.warehouseOptions} />
                   <ServiceMaterialEditor
                     jobs={jobs.map((job) => ({ id: job.id, code: job.code, title: job.title }))}
@@ -107,7 +108,7 @@ export function ProjectMaterialsSection({ detail, serviceOptions, t }: SectionPr
               </div>
               <div className="flex items-center gap-3">
                 <Text size="sm" text={`${t("services.materials.used")}: ${Number(material.usedQuantity)} / ${Number(material.plannedQuantity)} ${material.unitName}`} />
-                <ServiceMaterialReservation material={material} warehouses={serviceOptions.warehouseOptions} />
+                <ServiceMaterialReservation material={material} warehouses={serviceOptions.warehouseOptions} jobClosed={closedJobIds.has(material.jobId)} />
                 <ServiceMaterialStockSync material={material} warehouses={serviceOptions.warehouseOptions} />
                 <ServiceMaterialEditor
                   jobs={jobs.map((job) => ({ id: job.id, code: job.code, title: job.title }))}
@@ -278,7 +279,7 @@ export function ProjectMaintenanceSection({ detail, serviceOptions, t }: Section
             <MobileRecordCard
               key={plan.id}
               title={plan.title}
-              subtitle={plan.assetName ?? t("services.assets.noProduct")}
+              subtitle={plan.assetName ?? t("services.maintenance.wholeProject")}
               status={(
                 <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${plan.isActive ? "bg-ok-soft text-ok" : "bg-surface-2 text-slate-500"}`}>
                   {t(plan.isActive ? "services.maintenance.active" : "services.maintenance.paused")}
@@ -299,7 +300,7 @@ export function ProjectMaintenanceSection({ detail, serviceOptions, t }: Section
             <div key={plan.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft pb-2 last:border-b-0">
               <div>
                 <Text as="div" size="sm" weight="medium" text={plan.title} />
-                <Text as="div" size="xs" variant="muted" text={`${plan.assetName ?? t("services.assets.noProduct")} · ${t("services.maintenance.nextDueOn")}: ${plan.nextDueOn}${plan.assignedToName ? ` · ${plan.assignedToName}` : ""}`} />
+                <Text as="div" size="xs" variant="muted" text={`${plan.assetName ?? t("services.maintenance.wholeProject")} · ${t("services.maintenance.nextDueOn")}: ${plan.nextDueOn}${plan.assignedToName ? ` · ${plan.assignedToName}` : ""}`} />
               </div>
               <ServiceMaintenanceEditor projectId={project.id} projectServiceType={project.serviceType} assets={assets.map((asset) => ({ id: asset.id, name: asset.name, serialNumber: asset.serialNumber }))} staff={serviceOptions.assigneeOptions} initial={plan} />
             </div>

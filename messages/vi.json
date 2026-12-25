@@ -6929,6 +6929,7 @@
       "create": "Thêm lịch bảo trì",
       "edit": "Sửa lịch bảo trì",
       "titleField": "Nội dung bảo trì",
+      "wholeProject": "Cả công trình",
       "interval": "Chu kỳ",
       "days": "ngày",
       "nextDueOn": "Ngày đến hạn",
@@ -7307,6 +7308,15 @@
     "title": "Yêu cầu hỗ trợ công trình",
     "received": "Đã nhận yêu cầu của bạn.",
     "status": "Trạng thái",
+    "statuses": {
+      "new": "Đã gửi, chờ tiếp nhận",
+      "triaged": "Đã tiếp nhận",
+      "scheduled": "Đã lên lịch",
+      "in_progress": "Đang xử lý",
+      "resolved": "Đã xử lý xong",
+      "closed": "Đã đóng",
+      "void": "Đã hủy"
+    },
     "request": "Yêu cầu",
     "estimatedResponse": "Phản hồi dự kiến",
     "estimatedResolution": "Xử lý dự kiến",

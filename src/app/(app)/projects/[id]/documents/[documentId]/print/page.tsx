@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Routes } from "@/lib/routes";
-import { formatDate } from "@/lib/utils";
 import { getProjectDetail } from "@/lib/data/projects";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { AutoPrint } from "@/components/print/auto-print";
@@ -31,7 +30,7 @@ export default async function PrintServiceDocumentPage({
           {document.photoUrls.length > 0 && <section className="mt-6"><h2 className="font-bold">{t("services.documents.photoUrls")}</h2><ul className="mt-2 list-disc space-y-1 pl-5 text-xs">{document.photoUrls.map((url) => <li key={url} className="break-all">{url}</li>)}</ul></section>}
           <section className="mt-16 flex justify-between text-center">
             <div className="w-1/2"><p>{t("services.documents.customerSign")}</p><div className="h-24" /><p className="font-semibold">{document.signedBy || ""}</p></div>
-            <div className="w-1/2"><p>{t("services.documents.companySign")}</p><div className="h-24" /><p className="font-semibold">{document.signedAt ? formatDate(document.signedAt) : ""}</p></div>
+            <div className="w-1/2"><p>{t("services.documents.companySign")}</p><div className="h-24" /><p className="font-semibold">{document.signedAt ? document.signedAt.split("-").reverse().join("/") : ""}</p></div>
           </section>
         </article>
       </div>

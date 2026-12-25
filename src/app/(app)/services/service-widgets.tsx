@@ -1368,6 +1368,7 @@ export function ServiceMaterialStockSync({
 export function ServiceMaterialReservation({
   material,
   warehouses,
+  jobClosed = false,
 }: {
   material: {
     id: string;
@@ -1379,6 +1380,7 @@ export function ServiceMaterialReservation({
     reservedWarehouseId: string | null;
   };
   warehouses: WarehouseOption[];
+  jobClosed?: boolean;
 }) {
   const dialog = useConfirmDialog();
   const t = useTranslations();
@@ -1416,7 +1418,7 @@ export function ServiceMaterialReservation({
       </div>
     );
   }
-  if (remainingQuantity <= 0 || warehouses.length === 0 || multiplier <= 0) return null;
+  if (jobClosed || remainingQuantity <= 0 || warehouses.length === 0 || multiplier <= 0) return null;
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} tx="services.materials.reserveStock" />
@@ -1718,7 +1720,7 @@ export function ServiceMaintenanceEditor({
         </div>
       )}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t("services.fields.assets")}><Select value={assetId} onChange={(event) => setAssetId(event.target.value)} options={[{ value: "", label: t("services.assets.noProduct") }, ...assets.map((asset) => ({ value: asset.id, label: `${asset.name}${asset.serialNumber ? ` · ${asset.serialNumber}` : ""}` }))]} /></Field>
+          <Field label={t("services.fields.assets")}><Select value={assetId} onChange={(event) => setAssetId(event.target.value)} options={[{ value: "", label: t("services.maintenance.wholeProject") }, ...assets.map((asset) => ({ value: asset.id, label: `${asset.name}${asset.serialNumber ? ` · ${asset.serialNumber}` : ""}` }))]} /></Field>
           <Field label={t("services.fields.assignee")}><Select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} options={[{ value: "", label: t("services.fields.unassigned") }, ...staff.map((person) => ({ value: person.id, label: person.name }))]} /></Field>
           <Field label={t("services.fields.type")}><Select value={serviceType} onChange={(event) => setServiceType(event.target.value)} options={[{ value: "", label: t("services.fields.type") }, ...concreteTypeOptions(t).filter((option) => projectServiceType === "mixed" || option.value === projectServiceType)]} /></Field>
           <Field label={t("services.maintenance.titleField")} required className="sm:col-span-2"><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>

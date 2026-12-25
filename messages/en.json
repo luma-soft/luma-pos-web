@@ -6929,6 +6929,7 @@
       "create": "Add maintenance plan",
       "edit": "Edit maintenance plan",
       "titleField": "Maintenance task",
+      "wholeProject": "Whole project",
       "interval": "Interval",
       "days": "days",
       "nextDueOn": "Next due date",
@@ -7307,6 +7308,15 @@
     "title": "Project support request",
     "received": "We received your request.",
     "status": "Status",
+    "statuses": {
+      "new": "Sent, awaiting review",
+      "triaged": "Accepted",
+      "scheduled": "Scheduled",
+      "in_progress": "In progress",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "void": "Canceled"
+    },
     "request": "Request",
     "estimatedResponse": "Estimated response",
     "estimatedResolution": "Estimated resolution",
