@@ -1,4 +1,5 @@
 import type { PosProduct } from "@/lib/data/pos";
+import { sourceStockByProduct } from "./source-stock";
 
 export type SharedPosDraftRecord = {
   id: string;
@@ -153,6 +154,9 @@ export function sharedPosRecordToDraft(record: SharedPosDraftRecord): Record<str
         shippingFee: number(tab.shippingFee),
         tax: number(tab.taxRate),
         priceBookId: text(tab.priceList) === "retail" ? "" : text(tab.priceList) ?? "",
+        stockByProduct: Object.fromEntries(
+          Object.entries(object(tab.sourceStockByProduct)).map(([productId, quantity]) => [productId, number(quantity)]),
+        ),
       }
     : undefined;
 
@@ -306,7 +310,7 @@ export function webDraftToSharedPayload(
     sourceOrderId: text(source.id) ?? text(draft.returnOrderId) ?? null,
     sourceMode: text(source.mode) === "return" ? "returnOrder" : text(source.mode) ?? null,
     sourceCode: text(source.code) ?? text(draft.returnOrderCode) ?? null,
-    sourceStockByProduct: {},
+    sourceStockByProduct: Object.fromEntries(sourceStockByProduct(draft.source as Parameters<typeof sourceStockByProduct>[0])),
     projectId: text(draft.projectId) ?? null,
     projectName: text(draft.projectName) ?? null,
     deliveryAddress: null,

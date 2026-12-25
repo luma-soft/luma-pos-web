@@ -151,6 +151,7 @@ import {
 import {
   PosAmountModeInput,
   PosStockQuantityTooltip,
+  usePosStockLines,
   PosSummaryAdjustRow,
 } from "@/components/pos/pos-summary-controls";
 import { PosProductThumbnail } from "@/components/pos/pos-product-thumbnail";
@@ -270,6 +271,8 @@ export type PosSourceInvoice = {
   refundBasis?: RefundBasis | null;
   /** Merge-on-save (mode "edit"): every invoice folded into this cart. */
   mergeOrderIds?: string[];
+  /** Set instead of items when the draft was started on another device. */
+  stockByProduct?: Record<string, number>;
   mergeOrderCodes?: string[];
   /** Source lines whose product could not be loaded (left out of the cart). */
   missingLineCount?: number;
@@ -1773,6 +1776,7 @@ export function PosClient({
     return stockById;
   }, [cart, catalogProducts, data.warehouse?.id, sourceInvoice]);
   const heldStockById = useMemo(() => sourceStockByProduct(sourceInvoice), [sourceInvoice]);
+  const stockLines = usePosStockLines();
   // Inventory sync includes inactive/draft/archived products. POS must not
   // surface them as sale choices, even when their SKU or barcode matches.
   const sellableCatalogProducts = useMemo(
@@ -3577,10 +3581,10 @@ export function PosClient({
                           <span className="ml-1.5 inline-flex rounded-full bg-ios-orange/12 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-ios-orange">{t("pos.quickLine.badge")}</span>
                         )}
                       </FitText>
-                      <span className={cn("mt-1 block text-[13px]", stockManaged && lineStock <= 0 ? "text-ios-red" : "text-ios-label-secondary")}>
+                      <span className={cn("mt-1 block text-[13px]", stockManaged && (stockInsufficient || lineStock <= 0) ? "text-ios-red" : "text-ios-label-secondary")}>
                         {stockManaged
-                          ? t("mobile.pos.stock", { stock: formatNumber(lineStock / (l.unitMultiplier || 1)), unit: l.unitName })
-                          : (l.product.sku ?? "")}
+                          ? t("mobile.pos.stock", { stock: formatNumber(lineOnHand / (l.unitMultiplier || 1)), unit: l.unitName })
+                          : l.product.productKind === "service" ? t("mobile.pos.service") : (l.product.sku ?? "")}
                       </span>
                       {linePriceBookName && (
                         <span className="mt-1 inline-flex rounded-full bg-ios-accent/10 px-1.5 py-0.5 text-[11px] font-semibold text-ios-accent">{linePriceBookName}</span>
@@ -3775,12 +3779,14 @@ export function PosClient({
                     maxQuantity: l.returnSoldQuantity,
                     onQuantityChange: (quantity) => setQty(l.key, quantity),
                     stockSummary: stockManaged
-                      ? t("mobile.pos.stockSummary", {
-                        stock: formatNumber(lineStock / (l.unitMultiplier || 1)),
-                        booked: formatNumber(lineBooked / (l.unitMultiplier || 1)),
-                        ordered: formatNumber(ordered / (l.unitMultiplier || 1)),
+                      ? stockLines({
+                        onHand: lineOnHand,
+                        returned: lineReturned,
+                        ordered,
+                        reserved: lineBooked,
                         unit: l.unitName,
-                      })
+                        unitMultiplier: l.unitMultiplier,
+                      }).join(" · ")
                       : null,
                     stockInsufficient,
                     unitOptions,
@@ -4148,7 +4154,7 @@ export function PosClient({
               renderItem={(result) => {
                 const p = result.product;
                 const resultUnit = result.unitName;
-                const { stock, booked } = cartLineStock({
+                const { stock, onHand, booked } = cartLineStock({
                   kind: sourceInvoice?.kind,
                   stock: Number(p.stock),
                   booked: Number(p.booked),
@@ -4175,7 +4181,7 @@ export function PosClient({
                           <div className={productSearchMetaClass}>{children.length} SKU con</div>
                         ) : null}
                         {stockManaged && <ProductSearchStockLabel
-                          quantity={stock}
+                          quantity={onHand}
                           unit={resultUnit ?? p.baseUnit}
                           unitMultiplier={Number(result.alternateUnit?.multiplier) || 1}
                           label={t("pos.stockLabel")}
@@ -4757,6 +4763,12 @@ export function PosClient({
         <VariantPickerModal
           parent={variantParent}
           priceBook={priceBook}
+          usableStock={(child) => cartLineStock({
+            kind: sourceInvoice?.kind,
+            stock: Number(child.stock),
+            booked: Number(child.booked),
+            held: heldStockById.get(child.id) ?? 0,
+          }).stock}
           onClose={() => setVariantParent(null)}
           onSelect={(child) => {
             addToCart(child);
@@ -5060,11 +5072,14 @@ function SepayCheckoutModal({
 function VariantPickerModal({
   parent,
   priceBook,
+  usableStock,
   onSelect,
   onClose,
 }: {
   parent: PosProduct;
   priceBook: PriceBook;
+  /** Warehouse stock plus what the invoice being edited gives back. */
+  usableStock: (product: PosProduct) => number;
   onSelect: (product: PosProduct) => void;
   onClose: () => void;
 }) {
@@ -5113,7 +5128,7 @@ function VariantPickerModal({
                     <span className="shrink-0 text-right">
                       <span className="block text-sm font-semibold text-primary-600 tabular-nums">{priceLabelFor(child, priceBook)}</span>
                       {stockManaged && (
-                        <span className={cn("block text-xs", stock <= 0 ? "text-er" : "text-slate-500")}>{formatNumber(stock)} {child.baseUnit}</span>
+                        <span className={cn("block text-xs", usableStock(child) <= 0 ? "text-er" : "text-slate-500")}>{formatNumber(stock)} {child.baseUnit}</span>
                       )}
                     </span>
                   </button>

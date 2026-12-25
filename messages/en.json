@@ -1484,7 +1484,7 @@
       "increase": "Increase quantity",
       "quantity": "Quantity",
       "editLineTitle": "Edit item",
-      "stockSummary": "On hand {stock} {unit} · Reserved {booked} {unit} · In order {ordered} {unit}",
+      "service": "Service",
       "stockWarning": "Quantity exceeds available stock.",
       "unit": "Unit",
       "priceBook": "Price book",

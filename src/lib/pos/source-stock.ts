@@ -1,13 +1,18 @@
 type SourceStockLine = { productId: string; quantity: number; unitMultiplier?: number };
+type StockSource = {
+  mode: string;
+  items?: readonly SourceStockLine[];
+  /** Base units per product, for a draft that came from another device without its source items. */
+  stockByProduct?: Readonly<Record<string, number>>;
+};
 
 /** Base-unit quantity per product that the document being edited already holds. */
-export function sourceStockByProduct(
-  source: { mode: string; items?: readonly SourceStockLine[] } | null | undefined,
-) {
+export function sourceStockByProduct(source: StockSource | null | undefined) {
   const held = new Map<string, number>();
   // A copy, a draft and a return hold nothing: only saving an edit gives stock back.
   if (source?.mode !== "edit") return held;
-  for (const item of source.items ?? []) {
+  if (!source.items) return new Map(Object.entries(source.stockByProduct ?? {}));
+  for (const item of source.items) {
     held.set(item.productId, (held.get(item.productId) ?? 0) + item.quantity * (item.unitMultiplier || 1));
   }
   return held;

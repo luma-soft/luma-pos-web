@@ -42,14 +42,7 @@ export function PosSummaryAdjustRow({
   );
 }
 
-export function PosStockQuantityTooltip({
-  onHand,
-  returned = 0,
-  ordered,
-  reserved,
-  unit,
-  unitMultiplier = 1,
-}: {
+type PosStockQuantities = {
   /** Stock in the warehouse now, in base units. */
   onHand: number;
   /** What the invoice being edited gives back when the edit is saved. */
@@ -59,19 +52,31 @@ export function PosStockQuantityTooltip({
   unit: string;
   /** Number of base units represented by one selected cart unit. */
   unitMultiplier?: number;
-}) {
+};
+
+/** Same lines, wording and order as the iOS line editor. */
+export function usePosStockLines() {
   const t = useTranslations("pos.stockTooltip");
-  const multiplier = Number.isFinite(unitMultiplier) && unitMultiplier > 0
-    ? unitMultiplier
-    : 1;
-  const amount = (baseQuantity: number) => `${formatNumber(baseQuantity / multiplier)} ${unit}`;
+  return ({ onHand, returned = 0, ordered, reserved, unit, unitMultiplier = 1 }: PosStockQuantities) => {
+    const multiplier = Number.isFinite(unitMultiplier) && unitMultiplier > 0
+      ? unitMultiplier
+      : 1;
+    const amount = (baseQuantity: number) => `${formatNumber(baseQuantity / multiplier)} ${unit}`;
+    return [
+      t("onHand", { amount: amount(onHand) }),
+      ...(returned > 0 ? [t("returned", { amount: amount(returned) })] : []),
+      t("ordered", { amount: amount(ordered) }),
+      t("reserved", { amount: amount(reserved) }),
+    ];
+  };
+}
+
+export function PosStockQuantityTooltip(quantities: PosStockQuantities) {
+  const stockLines = usePosStockLines();
 
   return (
     <div className="pointer-events-none absolute left-1/2 top-full z-[80] mt-2 min-w-40 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-slate-800 opacity-0 shadow-e2 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 dark:text-slate-100">
-      <div>{t("onHand", { amount: amount(onHand) })}</div>
-      {returned > 0 && <div>{t("returned", { amount: amount(returned) })}</div>}
-      <div>{t("ordered", { amount: amount(ordered) })}</div>
-      <div>{t("reserved", { amount: amount(reserved) })}</div>
+      {stockLines(quantities).map((line) => <div key={line}>{line}</div>)}
     </div>
   );
 }

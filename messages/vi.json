@@ -1484,7 +1484,7 @@
       "increase": "Tăng số lượng",
       "quantity": "Số lượng",
       "editLineTitle": "Chỉnh sửa sản phẩm",
-      "stockSummary": "Tồn {stock} {unit} · Đã giữ {booked} {unit} · Trong đơn {ordered} {unit}",
+      "service": "Dịch vụ",
       "stockWarning": "Số lượng vượt tồn kho hiện có.",
       "unit": "Đơn vị",
       "priceBook": "Bảng giá",
