@@ -1163,6 +1163,7 @@
  "pos.sepay.waitingManual",
  "pos.shipping",
  "pos.stockLabel",
+ "pos.stockTooltip",
  "pos.subtotal",
  "pos.tax",
  "pos.tempSlipTitle",

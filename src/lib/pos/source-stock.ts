@@ -17,10 +17,16 @@ export function sourceStockByProduct(
  * Stock a cart line can use. Saving an edit cancels the source first, so an
  * invoice puts back what it took and a booking releases what it reserved.
  * Same rule as the iOS line editor.
+ *
+ * `stock` is what the line may sell: `onHand` in the warehouse plus what the
+ * source invoice has `returned`.
  */
 export function cartLineStock(input: { kind: string | undefined; stock: number; booked: number; held: number }) {
+  const returned = input.kind === "invoice" ? input.held : 0;
   return {
-    stock: input.kind === "invoice" ? input.stock + input.held : input.stock,
+    stock: input.stock + returned,
+    onHand: input.stock,
+    returned,
     booked: input.kind === "booking" ? Math.max(0, input.booked - input.held) : input.booked,
   };
 }

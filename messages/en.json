@@ -2816,6 +2816,12 @@
       "wasteIncluded": "(incl. waste)"
     },
     "stockLabel": "Stock",
+    "stockTooltip": {
+      "onHand": "On hand: {amount}",
+      "returned": "Returned by original invoice: {amount}",
+      "ordered": "In order: {amount}",
+      "reserved": "Reserved: {amount}"
+    },
     "noProducts": "No products yet — add products before selling.",
     "walkInCustomer": "Walk-in customer",
     "projectPlaceholder": "Project (optional)…",

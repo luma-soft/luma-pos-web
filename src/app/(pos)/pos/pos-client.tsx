@@ -3525,7 +3525,7 @@ export function PosClient({
           const belowPurchasePrice = !isReturnDraft && isSellPriceBelowPurchase(eff.price, purchaseUnitPrice);
           const stockManaged = isProductStockManaged(l.product.categoryName, l.product.productKind);
           const ordered = orderedBaseQuantityByProduct.get(l.product.id) ?? 0;
-          const { stock: lineStock, booked: lineBooked } = cartLineStock({
+          const { stock: lineStock, onHand: lineOnHand, returned: lineReturned, booked: lineBooked } = cartLineStock({
             kind: sourceInvoice?.kind,
             stock: currentStockById.get(l.product.id) ?? Number(l.product.stock),
             booked: Number(l.product.booked),
@@ -3693,7 +3693,8 @@ export function PosClient({
                   />
                   {stockManaged && (
                     <PosStockQuantityTooltip
-                      stock={lineStock}
+                      onHand={lineOnHand}
+                      returned={lineReturned}
                       ordered={ordered}
                       reserved={lineBooked}
                       unit={l.unitName}

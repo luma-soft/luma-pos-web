@@ -2816,6 +2816,12 @@
       "wasteIncluded": "(đã + hao hụt)"
     },
     "stockLabel": "Tồn",
+    "stockTooltip": {
+      "onHand": "Tồn kho: {amount}",
+      "returned": "Hóa đơn gốc trả lại: {amount}",
+      "ordered": "Trong đơn: {amount}",
+      "reserved": "Đã giữ: {amount}"
+    },
     "noProducts": "Chưa có sản phẩm — thêm sản phẩm trước khi bán.",
     "walkInCustomer": "Khách lẻ",
     "projectPlaceholder": "Công trình (tùy chọn)…",

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@/components/ui/money-input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -42,28 +43,35 @@ export function PosSummaryAdjustRow({
 }
 
 export function PosStockQuantityTooltip({
-  stock,
+  onHand,
+  returned = 0,
   ordered,
   reserved,
   unit,
   unitMultiplier = 1,
 }: {
-  stock: number;
+  /** Stock in the warehouse now, in base units. */
+  onHand: number;
+  /** What the invoice being edited gives back when the edit is saved. */
+  returned?: number;
   ordered: number;
   reserved: number;
   unit: string;
   /** Number of base units represented by one selected cart unit. */
   unitMultiplier?: number;
 }) {
+  const t = useTranslations("pos.stockTooltip");
   const multiplier = Number.isFinite(unitMultiplier) && unitMultiplier > 0
     ? unitMultiplier
     : 1;
+  const amount = (baseQuantity: number) => `${formatNumber(baseQuantity / multiplier)} ${unit}`;
 
   return (
-    <div className="pointer-events-none absolute left-1/2 top-full z-[80] mt-2 min-w-40 -translate-x-1/2 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-slate-800 opacity-0 shadow-e2 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 dark:text-slate-100">
-      <div>{`Tồn: ${formatNumber(stock / multiplier)} ${unit}`}</div>
-      <div>{`Trong đơn: ${formatNumber(ordered / multiplier)} ${unit}`}</div>
-      <div>{`Đã giữ: ${formatNumber(reserved / multiplier)} ${unit}`}</div>
+    <div className="pointer-events-none absolute left-1/2 top-full z-[80] mt-2 min-w-40 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-slate-800 opacity-0 shadow-e2 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 dark:text-slate-100">
+      <div>{t("onHand", { amount: amount(onHand) })}</div>
+      {returned > 0 && <div>{t("returned", { amount: amount(returned) })}</div>}
+      <div>{t("ordered", { amount: amount(ordered) })}</div>
+      <div>{t("reserved", { amount: amount(reserved) })}</div>
     </div>
   );
 }
