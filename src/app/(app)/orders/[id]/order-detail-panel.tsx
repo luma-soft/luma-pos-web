@@ -451,9 +451,9 @@ export async function OrderDetailPanel({
                         {item.priceBookName && <div className="mt-1 text-xs font-normal text-slate-500">{item.priceBookName}</div>}
                         {item.note && <div className="mt-1 max-w-[420px] whitespace-pre-wrap break-words text-xs font-normal italic text-slate-500">{t("orders.lineNote", { note: item.note })}</div>}
                         {(order.returnedByItem[item.id] ?? 0) > 0 && (
-                          <span className="ml-2 text-xs font-normal text-warn">
+                          <div className="mt-1 text-xs font-normal text-warn">
                             {t("returns.returnedQty", { qty: formatNumber(order.returnedByItem[item.id]), unit: item.unitName })}
-                          </span>
+                          </div>
                         )}
                       </td>
                       <td className="px-3 py-3 text-slate-500">{item.unitName}</td>
