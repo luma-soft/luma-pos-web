@@ -182,7 +182,7 @@ function MobileStatistics({ statistics }: { statistics: RevenueStatistics }) {
             <p className="mt-2 text-[15px] text-ios-label-secondary">
               {tax.overThreshold ? t("crossed", { month: tax.crossedMonth ?? 0, amount: formatCurrency(totals.net - tax.threshold) }) : t("remaining", { amount: formatCurrency(tax.remaining) })}
             </p>
-            {tax.overMethodLimit && <p className="mt-2 text-[13px] text-ios-orange">{t("overMethodLimit")}</p>}
+            {tax.methodNotice && <p className="mt-2 text-[13px] text-ios-orange">{t(`methodNotice.${tax.methodNotice}`)}</p>}
           </div>
           <ValueRow label={t("vat")} value={tax.vat == null ? t("unknown") : formatCurrency(tax.vat)} />
           <ValueRow label={t("pit")} value={tax.pit == null ? t("unknown") : formatCurrency(tax.pit)} />

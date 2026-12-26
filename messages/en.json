@@ -267,7 +267,10 @@
       "thresholdTitle": "Tax threshold: 1 billion VND a year",
       "remaining": "{amount} left before tax applies.",
       "crossed": "Passed in month {month}, {amount} above the threshold.",
-      "overMethodLimit": "Revenue is above 3 billion VND. From next year income tax must be based on income (revenue less expenses).",
+      "methodNotice": {
+        "income_required": "Revenue is above 10 billion VND. From next year income tax must be based on income (revenue less expenses).",
+        "choice_from_2027": "Revenue is above 3 billion VND. From 2027, households with revenue up to 10 billion VND a year may choose to pay income tax on revenue or on income. The transition rules are still a draft, so check with the tax office before choosing."
+      },
       "vat": "Estimated VAT",
       "pit": "Estimated income tax",
       "unknown": "Not available",

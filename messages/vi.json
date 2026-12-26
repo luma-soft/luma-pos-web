@@ -267,7 +267,10 @@
       "thresholdTitle": "Ngưỡng chịu thuế 1 tỷ đồng/năm",
       "remaining": "Còn {amount} nữa mới phải nộp thuế.",
       "crossed": "Đã vượt ngưỡng từ tháng {month}, vượt {amount}.",
-      "overMethodLimit": "Doanh thu đã vượt 3 tỷ đồng. Từ năm sau phải tính thuế TNCN theo thu nhập (doanh thu trừ chi phí).",
+      "methodNotice": {
+        "income_required": "Doanh thu đã vượt 10 tỷ đồng. Từ năm sau phải tính thuế TNCN theo thu nhập (doanh thu trừ chi phí).",
+        "choice_from_2027": "Doanh thu đã vượt 3 tỷ đồng. Từ năm 2027, hộ có doanh thu đến 10 tỷ đồng/năm được chọn tính thuế TNCN theo doanh thu hoặc theo thu nhập. Quy định chuyển tiếp mới là dự thảo, hãy hỏi cơ quan thuế trước khi chọn."
+      },
       "vat": "Thuế GTGT ước tính",
       "pit": "Thuế TNCN ước tính",
       "unknown": "Chưa tính được",

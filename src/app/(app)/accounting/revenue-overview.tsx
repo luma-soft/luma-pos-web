@@ -63,7 +63,7 @@ function TaxThresholdCard({ estimate, revenue }: { estimate: NonNullable<Revenue
         {!estimate.overThreshold ? t("remaining", { amount: formatCurrency(estimate.remaining) })
           : t("crossed", { month: estimate.crossedMonth ?? 0, amount: formatCurrency(revenue - estimate.threshold) })}
       </p>
-      {estimate.overMethodLimit && <p className="mt-2 text-sm font-medium text-warn">{t("overMethodLimit")}</p>}
+      {estimate.methodNotice && <p className="mt-2 text-sm font-medium text-warn">{t(`methodNotice.${estimate.methodNotice}`)}</p>}
       <dl className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-3"><dt className="text-slate-500">{label}</dt><dd className="font-bold tabular-nums">{value == null ? t("unknown") : formatCurrency(value)}</dd></div>
