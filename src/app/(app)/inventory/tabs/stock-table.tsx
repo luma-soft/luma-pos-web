@@ -67,7 +67,7 @@ export function StockTable({ rows: serverRows, loadMore, stock }: {
       getRowId={(row) => row.id}
       minWidth="980px"
       onRowClick={(row) => router.push(Routes.productDetail(row.id), { scroll: false })}
-      rowClickColumnKey="product"
+      rowClickMode="row"
       mobileListClassName="max-lg:space-y-0 max-lg:bg-surface"
       mobileRowClassName="max-lg:rounded-none max-lg:border-0 max-lg:bg-[linear-gradient(var(--color-border),var(--color-border))] max-lg:bg-[length:100%_1px] max-lg:bg-left-bottom max-lg:bg-no-repeat"
       renderMobileRow={({ row }) => {
