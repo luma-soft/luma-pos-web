@@ -245,7 +245,7 @@ function MobileYearChart({ year, months }: { year: number; months: RevenueStatis
       </div>
       {hasPrevious && (
         <div className="mt-2 flex gap-4 text-[13px] text-ios-label-secondary">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-black/20 dark:bg-white/25" />{year - 1}</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-black/20 dark:bg-white/25" />{t("samePeriodYear", { year: String(year - 1) })}</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ios-accent" />{year}</span>
         </div>
       )}

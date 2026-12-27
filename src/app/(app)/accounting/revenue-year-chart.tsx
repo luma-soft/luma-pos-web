@@ -50,7 +50,7 @@ export function RevenueYearChart({ year, months }: { year: number; months: Reven
     <div>
       <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
         {([[year, COLORS.current], [year - 1, COLORS.previous]] as const).map(([label, color]) => (
-          <span key={label} className="inline-flex items-center gap-2"><span className="size-2.5 rounded-sm" style={{ backgroundColor: color }} />{t("yearLabel", { year: String(label) })}</span>
+          <span key={label} className="inline-flex items-center gap-2"><span className="size-2.5 rounded-sm" style={{ backgroundColor: color }} />{t(label === year ? "yearLabel" : "samePeriodYear", { year: String(label) })}</span>
         ))}
       </div>
       <div className="relative">
@@ -69,7 +69,7 @@ export function RevenueYearChart({ year, months }: { year: number; months: Reven
                 {month.previousNet !== 0 && <path d={columnPath(center + 1, y(0), y(month.previousNet))} fill={COLORS.previous} />}
                 <text x={center} y={H - 8} textAnchor="middle" fontSize="12" className="fill-slate-500 dark:fill-slate-400">{t("monthShort", { month: month.month })}</text>
                 <rect x={PAD.left + BAND * index} y={PAD.top} width={BAND} height={PLOT_H + PAD.bottom} fill="transparent" tabIndex={0} role="img"
-                  aria-label={`${t("monthOf", { month: month.month, year: String(year) })}: ${formatCurrency(month.net)}; ${t("yearLabel", { year: String(year - 1) })}: ${formatCurrency(month.previousNet)}`}
+                  aria-label={`${t("monthOf", { month: month.month, year: String(year) })}: ${formatCurrency(month.net)}; ${t("samePeriodYear", { year: String(year - 1) })}: ${formatCurrency(month.previousNet)}`}
                   className="outline-none focus-visible:stroke-primary-500" onPointerMove={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} />
               </g>
             );
@@ -81,7 +81,7 @@ export function RevenueYearChart({ year, months }: { year: number; months: Reven
             <div className="mb-1 font-bold">{t("monthOf", { month: hovered.month, year: String(year) })}</div>
             {([[year, hovered.net, COLORS.current], [year - 1, hovered.previousNet, COLORS.previous]] as const).map(([label, value, color]) => (
               <div key={label} className="flex items-center justify-between gap-4 py-0.5">
-                <span className="inline-flex items-center gap-2 text-slate-500"><span className="h-0.5 w-3" style={{ backgroundColor: color }} />{t("yearLabel", { year: String(label) })}</span>
+                <span className="inline-flex items-center gap-2 text-slate-500"><span className="h-0.5 w-3" style={{ backgroundColor: color }} />{t(label === year ? "yearLabel" : "samePeriodYear", { year: String(label) })}</span>
                 <span className="font-bold tabular-nums">{formatCurrency(value)}</span>
               </div>
             ))}
