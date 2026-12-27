@@ -108,7 +108,7 @@ export function TransferQr({ accounts, accountId, onAccountChange, amount, refer
   const arrived = useTransferArrived(reference, amount, account?.autoConfirm === true);
   const mobile = variant === "mobile";
   const sectionRef = useRef<HTMLElement>(null);
-  // Phones: the methods sit near the bottom of the page, so bring the code into view.
+  // The methods sit near the bottom of the checkout, so bring the code into view.
   useEffect(() => { sectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, []);
 
   if (!account) {
@@ -160,7 +160,8 @@ export function TransferQr({ accounts, accountId, onAccountChange, amount, refer
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 p-2">
+    // The scroll margin keeps the "paid" row under the code in view too.
+    <section ref={sectionRef} className="flex scroll-mb-16 items-center gap-3 rounded-lg border border-border bg-surface-2 p-2">
       {qr ? (
         <button
           type="button"
@@ -192,6 +193,6 @@ export function TransferQr({ accounts, accountId, onAccountChange, amount, refer
           {status}
         </div>
       </RowPreviewModal>
-    </div>
+    </section>
   );
 }

@@ -4148,6 +4148,8 @@ export function PosClient({
 
       {/* right: cart — rộng hơn để thao tác đơn thoải mái */}
       <PosCartScrollSurface className="max-lg:hidden">
+        {/* Cuộn khi màn hình thấp; mẫu in + nút thanh toán bên dưới luôn hiện */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain" data-pos-checkout-scroll>
         {/* customer + bảng giá */}
         <div className="p-3 border-b border-border space-y-2">
           <div className="flex gap-2">
@@ -4233,7 +4235,7 @@ export function PosClient({
 
         <div className="flex-1" />
 
-        {/* phương thức + nút — ghim đáy panel */}
+        {/* phương thức thanh toán */}
         <div className="p-3 border-t border-border space-y-2 text-sm">
           {isDraftEditMode ? (
             <div className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-slate-500">
@@ -4330,6 +4332,11 @@ export function PosClient({
               <span className="font-semibold tabular-nums">{formatCurrency(total)}</span>
             </div>
           )}
+        </div>
+        </div>
+
+        {/* mẫu in + nút — ghim đáy panel */}
+        <div className="shrink-0 p-3 border-t border-border space-y-2 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500">{t("pos.printTemplate")}</span>
             <Select
