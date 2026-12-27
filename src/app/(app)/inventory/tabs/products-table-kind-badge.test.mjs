@@ -30,6 +30,7 @@ mock.module("./product-selection", () => ({
   }),
 }));
 mock.module("@/components/data-table", () => ({
+  isRowControl: () => false,
   stopRowToggle() {},
   DataTableShell: (props) => {
     const columns = props.columns.filter((column) => ["product", "units", "salePrice", "stock"].includes(column.key));

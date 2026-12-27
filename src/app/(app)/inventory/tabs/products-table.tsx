@@ -59,6 +59,7 @@ import { AutoLinkText } from "@/components/ui/auto-link-text";
 import { Select } from "@/components/ui/select";
 import {
   DataTableShell,
+  isRowControl,
   stopRowToggle,
   type DataTableColumn,
 } from "@/components/data-table";
@@ -352,6 +353,7 @@ export function ProductsTable({
   const [allVariants, setAllVariants] = useState<Record<string, boolean>>({});
   // Phones enter selection mode with a long press, as on iOS; desktop keeps checkboxes.
   const [mobileSelecting, setMobileSelecting] = useState(false);
+  const [previewProduct, setPreviewProduct] = useState<ProductRow | null>(null);
   const mobileSelection = selectionEnabled && mobileSelecting;
   const expansionStorageKey = `luma:products:variants:${resetScrollKey ?? "default"}`;
 
@@ -452,6 +454,7 @@ export function ProductsTable({
       required: true,
       width: "44px",
       align: "center",
+      ignoreRowClick: true,
       render: (product) => (
         <SelectionCheckbox
           checked={selected(product)}
@@ -471,7 +474,7 @@ export function ProductsTable({
       cellClassName: "!whitespace-normal !overflow-visible",
       render: (product) => (
         <div className="flex items-center gap-2.5">
-          <ProductThumbnail product={product} />
+          <ProductThumbnailButton product={product} onOpen={() => setPreviewProduct(product)} />
           <div className="min-w-0">
             {groupOf(product) && (
               <button
@@ -554,7 +557,7 @@ export function ProductsTable({
         mobileListClassName="-mx-4 !space-y-0 border-t border-border bg-surface"
         mobileRowClassName="!rounded-none !border-0"
         onRowClick={(product) => groupOf(product) ? toggleGroup(product) : openProduct(product)}
-        rowClickColumnKey="product"
+        rowClickMode="row"
         rowClassName={(product) => cn(
           groupOf(product) && "bg-primary-50/60 hover:bg-primary-50 [&>td:last-child]:bg-primary-50/60 dark:bg-primary-950/40 dark:hover:bg-primary-950/60 dark:[&>td:last-child]:bg-primary-950/40",
           groupOf(product) && isExpanded(product) && "[&>td]:border-t [&>td]:border-primary-600 [&>td:first-child]:border-l [&>td:last-child]:border-r",
@@ -566,9 +569,9 @@ export function ProductsTable({
           return <Fragment>
             {members.map((member) => {
               const child: ProductRow = { ...member, variantGroup: undefined };
-              return <tr key={`${product.id}:${child.id}`} className={cn("border-t border-border-soft bg-surface hover:bg-surface-2 [&>td:first-child]:border-l [&>td:first-child]:border-primary-600 [&>td:last-child]:border-r [&>td:last-child]:border-primary-600", selectedIds.has(child.id) && "bg-primary-50 dark:bg-primary-950/40")}>
-                {visibleColumns.map((column) => <td key={column.key} className={cn("px-3 py-3 align-middle", column.align === "right" && "text-right tabular-nums", column.align === "center" && "text-center", typeof column.cellClassName === "function" ? column.cellClassName(child) : column.cellClassName)}>
-                  {column.key === "sku" ? <Link href={productDetailHref(child)} scroll={false} onClick={stopRowToggle} className="flex min-h-14 items-center gap-2.5 text-sm font-medium hover:text-primary-600"><ProductThumbnail product={child} /><span className="min-w-0 break-words">{child.sku}</span></Link>
+              return <tr key={`${product.id}:${child.id}`} onClick={(event) => { if (!isRowControl(event.target)) openProduct(child); }} className={cn("cursor-pointer border-t border-border-soft bg-surface hover:bg-surface-2 [&>td:first-child]:border-l [&>td:first-child]:border-primary-600 [&>td:last-child]:border-r [&>td:last-child]:border-primary-600", selectedIds.has(child.id) && "bg-primary-50 dark:bg-primary-950/40")}>
+                {visibleColumns.map((column) => <td key={column.key} onClick={column.ignoreRowClick ? stopRowToggle : undefined} className={cn("px-3 py-3 align-middle", column.ignoreRowClick && "cursor-default", column.align === "right" && "text-right tabular-nums", column.align === "center" && "text-center", typeof column.cellClassName === "function" ? column.cellClassName(child) : column.cellClassName)}>
+                  {column.key === "sku" ? <div className="flex min-h-14 items-center gap-2.5 text-sm font-medium"><ProductThumbnailButton product={child} onOpen={() => setPreviewProduct(child)} /><Link href={productDetailHref(child)} scroll={false} onClick={stopRowToggle} className="min-w-0 break-words hover:text-primary-600">{child.sku}</Link></div>
                     : column.key === "product" ? <Link href={productDetailHref(child)} scroll={false} onClick={stopRowToggle} className="block whitespace-normal font-medium hover:text-primary-600">
                       <span className="block break-words">{productDisplayName(child, " - ")}</span>
                       <span className="mt-1 block"><ProductKindBadge kind={child.productKind} /></span>
@@ -613,6 +616,13 @@ export function ProductsTable({
           </div>;
         }}
       />
+      {previewProduct && (
+        <ProductImagePreview
+          key={previewProduct.id}
+          product={previewProduct}
+          onClose={() => setPreviewProduct(null)}
+        />
+      )}
     </>
   );
 }
@@ -1043,6 +1053,41 @@ function ProductThumbnail({ product, largeOnMobile = false, tone }: { product: P
         </div>
       )}
     </div>
+  );
+}
+
+function productImages(product: ProductRow) {
+  return Array.isArray(product.imageUrls)
+    ? product.imageUrls.filter((url): url is string => typeof url === "string")
+    : [];
+}
+
+/** List thumbnail that opens the photo. Without a photo it stays part of the row. */
+function ProductThumbnailButton({ product, onOpen }: { product: ProductRow; onOpen: () => void }) {
+  const t = useTranslations();
+  if (productImages(product).length === 0) return <ProductThumbnail product={product} />;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={t("products.expand.imageZoom", { name: productDisplayName(product) })}
+      className="shrink-0 cursor-zoom-in rounded-lg transition hover:ring-2 hover:ring-primary-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+    >
+      <ProductThumbnail product={product} />
+    </button>
+  );
+}
+
+function ProductImagePreview({ product, onClose }: { product: ProductRow; onClose: () => void }) {
+  const [activeImage, setActiveImage] = useState(0);
+  return (
+    <ProductImageLightbox
+      productName={productDisplayName(product)}
+      imageUrls={productImages(product)}
+      activeImage={activeImage}
+      onActiveImageChange={setActiveImage}
+      onClose={onClose}
+    />
   );
 }
 

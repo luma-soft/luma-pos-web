@@ -145,6 +145,20 @@ describe("data table utility column", () => {
     expect(row.match(/<tr\b[^>]*>/)[0]).not.toContain("cursor-pointer");
   });
 
+  test("a row action covers the whole row except cells that opt out", () => {
+    const html = renderTable({
+      onRowClick() {}, rowClickMode: "row",
+      columns: [{ ...columns[0], ignoreRowClick: true }, columns[1]],
+    });
+    const row = html.match(/<tbody>([\s\S]*?)<\/tbody>/)[1].match(/<tr\b[^>]*>[\s\S]*?<\/tr>/)[0];
+    const cells = row.match(/<td\b[^>]*>/g);
+
+    expect(row.match(/<tr\b[^>]*>/)[0]).toContain("cursor-pointer");
+    expect(cells[0]).toContain("cursor-default");
+    expect(cells[1]).not.toContain("cursor-default");
+    expect(row).not.toContain("<button");
+  });
+
   test("does not make a whole row clickable when no action column is configured", () => {
     const html = renderTable({ onRowClick() {} });
     const shell = renderShell({ renderMobileRow: undefined, onRowClick() {} });

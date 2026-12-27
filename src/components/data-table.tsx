@@ -29,6 +29,8 @@ export type DataTableColumn<T> = {
   mobileRender?: (row: T) => ReactNode;
   sortable?: boolean;
   sortValue?: (row: T) => SortValue;
+  /** Clicks in this cell never trigger the whole-row action (e.g. around a small checkbox). */
+  ignoreRowClick?: boolean;
 };
 
 export type DataTableSummaryCell = {
@@ -45,6 +47,12 @@ type MobileRenderProps<T> = {
 
 export function stopRowToggle(event: SyntheticEvent) {
   event.stopPropagation();
+}
+
+/** A click on a link or control inside a clickable row belongs to that control, not to the row. */
+export function isRowControl(target: EventTarget) {
+  return target instanceof Element
+    && target.closest("a, button, input, select, textarea, [role='button'], [role='checkbox']") !== null;
 }
 
 export function resetDataTableScroll(region: { scrollTop: number }) {
@@ -632,16 +640,7 @@ export function DataTableShell<T>({
                         onClick={
                           wholeRowClickable
                             ? (event) => {
-                                const target = event.target;
-                                if (
-                                  target instanceof Element &&
-                                  target.closest(
-                                    "a, button, input, select, textarea, [role='button'], [role='checkbox']",
-                                  )
-                                ) {
-                                  return;
-                                }
-                                onRowClick?.(row);
+                                if (!isRowControl(event.target)) onRowClick?.(row);
                               }
                             : !onRowClick && (expandable || detailOpenable)
                               ? () => setExpanded(expanded ? null : id)
@@ -667,8 +666,10 @@ export function DataTableShell<T>({
                           return (
                             <td
                               key={column.key}
+                              onClick={wholeRowClickable && column.ignoreRowClick ? stopRowToggle : undefined}
                               className={cn(
                                 "px-3 py-3 align-middle",
+                                wholeRowClickable && column.ignoreRowClick && "cursor-default",
                                 column.wrap ? "whitespace-normal break-words" : "truncate",
                                 column.align === "right" && "text-right tabular-nums",
                                 column.align === "center" && "text-center",
