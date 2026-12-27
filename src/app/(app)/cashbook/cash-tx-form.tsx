@@ -18,15 +18,22 @@ import { useHideMobileTabBar } from "@/components/mobile-tabbar-visibility";
 import { MobileFormHeader } from "@/components/mobile-form-header";
 import { MobileGroupedSection } from "@/components/mobile-pushed-screen";
 import { LumaWebPicker } from "@/app/(app)/sales/tabs/filter-drawer-shared";
+import { transferAccountOption, type TransferAccountOption } from "@/components/use-transfer-accounts";
 import { cn } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 
-export function CashTxForm() {
+export function CashTxForm({ bankAccounts }: {
+  /** Enabled accounts a bank voucher can go through, default first. */
+  bankAccounts: TransferAccountOption[];
+}) {
   const t = useTranslations();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<"in" | "out">("out");
   const [fund, setFund] = useState<"cash" | "bank">("cash");
+  const [chosenAccountId, setBankAccountId] = useState("");
+  const bankAccountId = (bankAccounts.find((account) => account.id === chosenAccountId) ?? bankAccounts.find((account) => account.isDefault) ?? bankAccounts[0])?.id ?? "";
+  const accountOptions = bankAccounts.map(transferAccountOption);
   const [amount, setAmount] = useState(0);
   const [category, setCategory] = useState<"expense" | "other" | "debt_collect" | "supplier_payment">("expense");
   const [counterparty, setCounterparty] = useState("");
@@ -40,7 +47,7 @@ export function CashTxForm() {
     if (amount <= 0 || !note.trim() || busy) return;
     setBusy(true);
     setError("");
-    const res = await settleAction(createCashTx({ type, fund, amount, category, counterparty, note, occurredAt: documentTimePayload(occurredAt) }));
+    const res = await settleAction(createCashTx({ type, fund, bankAccountId: fund === "bank" ? bankAccountId || null : null, amount, category, counterparty, note, occurredAt: documentTimePayload(occurredAt) }));
     setBusy(false);
     if (res.ok) {
       setOpen(false);
@@ -73,6 +80,10 @@ export function CashTxForm() {
                   {segmented(type, [["in", t("mobile.finance.in")], ["out", t("mobile.finance.out")]], setType)}
                   {segmented(fund, [["cash", t("mobile.finance.cash")], ["bank", t("mobile.finance.bank")]], setFund)}
                 </div>
+                {fund === "bank" && accountOptions.length > 0 && (
+                  <LumaWebPicker name="bankAccountId" ariaLabel={t("cashbook.account")} rowLabel={t("cashbook.account")} value={bankAccountId}
+                    options={accountOptions} onChange={setBankAccountId} />
+                )}
                 <LumaWebPicker name="category" ariaLabel={t("mobile.finance.category")} rowLabel={t("mobile.finance.category")} value={category}
                   options={(["expense", "debt_collect", "supplier_payment", "other"] as const).map((key) => ({ value: key, label: t(`mobile.finance.cat.${key}`) }))}
                   onChange={(value) => setCategory(value as typeof category)} />
@@ -131,6 +142,9 @@ export function CashTxForm() {
           { value: "bank", label: t("cashbook.fundBank") },
         ]}
       />
+      {fund === "bank" && accountOptions.length > 0 && (
+        <Select aria-label={t("cashbook.account")} value={bankAccountId} onValueChange={setBankAccountId} options={accountOptions} />
+      )}
       <Select
         value={category}
         onChange={(e) => setCategory(e.target.value as "expense" | "other" | "debt_collect" | "supplier_payment")}

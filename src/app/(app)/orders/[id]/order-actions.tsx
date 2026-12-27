@@ -11,6 +11,8 @@ import { sendOrderInvoiceZalo } from "@/lib/actions/zalo";
 import { unmergeOrder } from "@/lib/actions/order-edit";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { MoneyInput } from "@/components/ui/money-input";
+import { Select } from "@/components/ui/select";
+import { transferAccountOption, useTransferAccounts } from "@/components/use-transfer-accounts";
 import { formatCurrency, cn } from "@/lib/utils";
 import { Routes } from "@/lib/routes";
 import { buttonVariants, modalActionSizeClassName } from "@/components/ui/button-variants";
@@ -167,6 +169,7 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
   const router = useRouter();
   const [amount, setAmount] = useState(remaining);
   const [method, setMethod] = useState<"cash" | "bank_transfer" | "card">("cash");
+  const [chosenAccountId, setBankAccountId] = useState("");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -176,6 +179,13 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
   const [clientRequestId, setClientRequestId] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
   const layer = useModalLayer({ open, onEscape: () => setOpen(false), elementRef: dialogRef });
+
+  // The money must land in a known account, as when selling at the counter.
+  const isTransfer = method === "bank_transfer";
+  const { accounts, failed: accountsFailed } = useTransferAccounts(open && isTransfer);
+  const bankAccountId = (accounts?.find((account) => account.id === chosenAccountId) ?? accounts?.find((account) => account.isDefault) ?? accounts?.[0])?.id;
+  // Without a connection the list cannot load; the payment is then queued without an account.
+  const awaitingAccounts = isTransfer && !accounts && !accountsFailed;
 
   useEffect(() => {
     if (!open) return;
@@ -212,13 +222,14 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
   }, [layer, open]);
 
   async function submit() {
-    if (amount <= 0 || amount > remaining || busy) return;
+    if (amount <= 0 || amount > remaining || busy || awaitingAccounts) return;
     setBusy(true);
     setError("");
     const res = await settleAction((submitPayment ?? addPayment)({
       orderId,
       amount,
       method,
+      ...(isTransfer && bankAccountId ? { bankAccountId } : {}),
       reference: reference || undefined,
       note: note || undefined,
       clientRequestId,
@@ -323,6 +334,27 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
                 </div>
               </div>
 
+              {isTransfer && (
+                <div className="space-y-1.5">
+                  <label htmlFor="order-payment-account" className="block text-sm font-medium text-slate-600 dark:text-slate-300">{t("pos.transfer.account")}</label>
+                  {accounts && accounts.length > 0 ? (
+                    <Select
+                      id="order-payment-account"
+                      aria-label={t("pos.transfer.account")}
+                      value={bankAccountId}
+                      onValueChange={setBankAccountId}
+                      options={accounts.map(transferAccountOption)}
+                      rootClassName="w-full"
+                      className="w-full"
+                    />
+                  ) : (
+                    <p className="text-sm text-slate-500">
+                      {awaitingAccounts ? t("common.loading") : accounts ? t("orders.detail.noTransferAccount") : t("orders.detail.transferAccountsFailed")}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <label className="block space-y-1.5 text-sm font-medium text-slate-600 dark:text-slate-300">
                 {t("orders.detail.referenceLabel")}
                 <input
@@ -357,7 +389,7 @@ export function PaymentForm({ orderId, remaining, submitPayment }: {
               <button
                 type="button"
                 onClick={submit}
-                disabled={busy || amount <= 0 || amount > remaining}
+                disabled={busy || amount <= 0 || amount > remaining || awaitingAccounts}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 text-sm font-semibold text-white transition hover:bg-primary-700 disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}

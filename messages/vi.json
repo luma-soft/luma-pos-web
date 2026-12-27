@@ -938,7 +938,8 @@
         "settings_cashier_pin_updated": "Cập nhật mã thu ngân",
         "service_maintenance_occurrence_created": "Tự tạo công việc bảo trì",
         "service_maintenance_occurrence_overdue": "Kỳ bảo trì quá hạn",
-        "service_maintenance_occurrence_completed": "Hoàn tất kỳ bảo trì"
+        "service_maintenance_occurrence_completed": "Hoàn tất kỳ bảo trì",
+        "payment_transfer_dismissed": "Bỏ qua tiền chuyển khoản đã ghi nhận"
       },
       "fields": {
         "quantity": "Số lượng",
@@ -1879,7 +1880,8 @@
         "settings_cashier_pin_updated": "Cập nhật mã thu ngân",
         "service_maintenance_occurrence_created": "Tự tạo công việc bảo trì",
         "service_maintenance_occurrence_overdue": "Kỳ bảo trì quá hạn",
-        "service_maintenance_occurrence_completed": "Hoàn tất kỳ bảo trì"
+        "service_maintenance_occurrence_completed": "Hoàn tất kỳ bảo trì",
+        "payment_transfer_dismissed": "Bỏ qua tiền chuyển khoản đã ghi nhận"
       },
       "sources": {
         "manual": "Thủ công",
@@ -2530,17 +2532,7 @@
       "change": "Tiền thừa",
       "remaining": "Còn phải thu",
       "fullDebtNotice": "Toàn bộ đơn sẽ ghi công nợ cho khách.",
-      "confirm": "Xác nhận",
-      "createQr": "Tạo mã QR",
-      "creatingQr": "Đang tạo mã QR…",
-      "scanQr": "Khách quét mã để thanh toán",
-      "waitingForPayment": "Đang kiểm tra giao dịch…",
-      "manualConfirm": "Xác nhận thủ công",
-      "manualConfirmTitle": "Xác nhận đã nhận tiền?",
-      "closePending": "Đóng mã QR",
-      "pendingCloseTitle": "Thanh toán đang chờ",
-      "pendingCloseMessage": "Mã QR đang chờ vẫn có thể nhận được tiền. Nếu đóng, hệ thống sẽ ngừng theo dõi mã này.",
-      "pendingCloseConfirm": "Đóng mã QR"
+      "confirm": "Xác nhận"
     }
   },
   "toolsCenter": {
@@ -2868,30 +2860,23 @@
     },
     "sepay": {
       "title": "Quét VietQR để thanh toán",
-      "paymentMethod": "Chuyển khoản",
-      "preparing": "Đang chuẩn bị mã QR...",
-      "invoice": "Hóa đơn {code}",
-      "scanHint": "Mở app ngân hàng và quét mã",
-      "qrAlt": "Mã thanh toán VietQR",
-      "transferDetails": "Thông tin chuyển khoản",
       "bank": "Ngân hàng",
       "account": "Tài khoản",
       "name": "Tên",
-      "reference": "Nội dung",
-      "waiting": "Đang chờ SePay xác nhận...",
-      "waitingManual": "Chờ thu ngân kiểm tra và xác nhận",
-      "confirmed": "Đã xác nhận thanh toán",
-      "manualConfirm": "Xác nhận đã chuyển khoản",
-      "manualConfirming": "Đang xác nhận…",
-      "manualConfirmHint": "Chỉ xác nhận sau khi kiểm tra tài khoản đã nhận đủ số tiền.",
-      "manualConfirmed": "Đã xác nhận thủ công",
-      "checkingHint": "Hải Đăng POS tự động kiểm tra giao dịch mới.",
-      "confirmFailed": "Chưa xác nhận được chuyển khoản. Hãy thử lại.",
-      "saveAgain": "Lưu lại hóa đơn",
-      "trackLater": "Theo dõi sau",
-      "onlineRequired": "Thanh toán VietQR cần có kết nối mạng.",
-      "createFailed": "Không tạo được thanh toán VietQR.",
-      "invalidAmount": "Số tiền thanh toán VietQR phải lớn hơn 0."
+      "reference": "Nội dung"
+    },
+    "transfer": {
+      "title": "Quét VietQR để thanh toán",
+      "qrAlt": "Mã thanh toán VietQR",
+      "enlarge": "Phóng to mã QR cho khách quét",
+      "account": "Tài khoản nhận tiền",
+      "content": "Nội dung",
+      "received": "Đã nhận tiền",
+      "noAmount": "Nhập số tiền chuyển khoản lớn hơn 0.",
+      "noAccount": "Chưa có tài khoản nhận tiền đang bật, nên không có mã QR. Thêm tài khoản trong Cài đặt để sổ quỹ biết tiền vào đâu.",
+      "bankWithoutQr": "Ngân hàng này chưa có mã VietQR.",
+      "onlineRequired": "Thanh toán chuyển khoản cần có kết nối mạng.",
+      "connectionLost": "Mất kết nối nên chưa rõ hóa đơn đã lưu chưa. Bấm thanh toán lại, hóa đơn không bị lưu hai lần."
     },
     "saveQuote": "Lưu báo giá",
     "placeBooking": "Đặt hàng",
@@ -4341,7 +4326,9 @@
       "cancelRefundHint": "Hủy các phiếu thu của đơn, chi trả lại khách {refund}.",
       "cancelRefundPartialHint": "Chi trả lại khách {refund}. {kept} thu qua phiếu thu nợ được giữ làm tiền khách gửi.",
       "cancelKeepCredit": "Giữ làm tiền khách gửi",
-      "cancelKeepCreditHint": "Giữ lại {amount} khách đã trả, trừ vào công nợ của khách."
+      "cancelKeepCreditHint": "Giữ lại {amount} khách đã trả, trừ vào công nợ của khách.",
+      "noTransferAccount": "Chưa có tài khoản đang bật. Khoản thu vẫn được ghi nhưng sổ quỹ không biết tài khoản nào.",
+      "transferAccountsFailed": "Không tải được danh sách tài khoản. Khoản thu sẽ ghi vào quỹ Ngân hàng, chưa rõ tài khoản."
     },
     "errors": {
       "nothingToPay": "Đơn này không còn gì để thu.",
@@ -5572,7 +5559,11 @@
     "errors": {
       "bankAccountNotFound": "Chưa cấu hình tài khoản ngân hàng SePay đang bật.",
       "notConfirmable": "Thanh toán này không thể xác nhận.",
-      "referenceConflict": "Yêu cầu thanh toán đã được dùng với nội dung khác. Hãy tải lại đơn."
+      "referenceConflict": "Yêu cầu thanh toán đã được dùng với nội dung khác. Hãy tải lại đơn.",
+      "transferAlreadySaved": "Mã QR này đã được dùng cho một hóa đơn đã lưu. Kiểm tra danh sách hóa đơn trước khi thu lại.",
+      "eventAlreadyMatched": "Khoản tiền này đã được xử lý.",
+      "eventNotVerified": "Khoản tiền này chưa được ngân hàng xác thực.",
+      "amountMismatch": "Số tiền không khớp với hóa đơn."
     }
   },
   "settings": {
@@ -6416,7 +6407,28 @@
       "other": "Khác"
     },
     "notePlaceholder": "Diễn giải (bắt buộc)…",
-    "unitLabel": "giao dịch"
+    "unitLabel": "giao dịch",
+    "account": "Tài khoản",
+    "accounts": "Tài khoản ngân hàng",
+    "accountUnknown": "Chưa rõ tài khoản",
+    "accountUnknownHint": "Giao dịch ngân hàng không ghi tài khoản nào, thường là phiếu cũ.",
+    "unclaimed": {
+      "title": "{count} khoản chuyển khoản chưa có hóa đơn",
+      "hint": "Tiền đã vào tài khoản nhưng chưa khớp hóa đơn nào nên chưa có trong sổ quỹ. Tiền đã thu trên hóa đơn rồi thì chọn Bỏ qua để không ghi hai lần.",
+      "noContent": "Không có nội dung chuyển khoản",
+      "wrongAmount": "Khác số tiền trên hóa đơn. Mở hóa đơn đó để kiểm tra lại.",
+      "record": "Ghi vào sổ quỹ",
+      "dismiss": "Bỏ qua",
+      "showAll": "Xem cả {count} khoản",
+      "showLess": "Thu gọn",
+      "recordTitle": "Ghi khoản tiền vào sổ quỹ",
+      "dismissTitle": "Bỏ qua khoản tiền này",
+      "recordHint": "Tạo phiếu thu ngân hàng cho đúng tài khoản đã nhận tiền.",
+      "dismissHint": "Khoản này sẽ không hiện ở đây nữa và không ghi vào sổ quỹ.",
+      "reason": "Lý do",
+      "recordPlaceholder": "Ví dụ: khách đặt cọc",
+      "dismissPlaceholder": "Ví dụ: đã thu trên hóa đơn DH…"
+    }
   },
   "financialVoucherCancellation": {
     "cancelAction": "Hủy phiếu",

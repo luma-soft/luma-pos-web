@@ -938,7 +938,8 @@
         "settings_cashier_pin_updated": "Update cashier PIN",
         "service_maintenance_occurrence_created": "Generate maintenance job",
         "service_maintenance_occurrence_overdue": "Maintenance occurrence overdue",
-        "service_maintenance_occurrence_completed": "Complete maintenance occurrence"
+        "service_maintenance_occurrence_completed": "Complete maintenance occurrence",
+        "payment_transfer_dismissed": "Dismissed an accounted-for transfer"
       },
       "fields": {
         "quantity": "Quantity",
@@ -1879,7 +1880,8 @@
         "settings_cashier_pin_updated": "Update cashier PIN",
         "service_maintenance_occurrence_created": "Generate maintenance job",
         "service_maintenance_occurrence_overdue": "Maintenance occurrence overdue",
-        "service_maintenance_occurrence_completed": "Complete maintenance occurrence"
+        "service_maintenance_occurrence_completed": "Complete maintenance occurrence",
+        "payment_transfer_dismissed": "Dismissed an accounted-for transfer"
       },
       "sources": {
         "manual": "Manual",
@@ -2530,17 +2532,7 @@
       "change": "Change",
       "remaining": "Remaining",
       "fullDebtNotice": "The full order will be recorded as customer debt.",
-      "confirm": "Confirm",
-      "createQr": "Create QR code",
-      "creatingQr": "Creating QR code…",
-      "scanQr": "Scan to pay",
-      "waitingForPayment": "Checking for the payment…",
-      "manualConfirm": "Confirm manually",
-      "manualConfirmTitle": "Confirm payment received?",
-      "closePending": "Close QR code",
-      "pendingCloseTitle": "Payment pending",
-      "pendingCloseMessage": "The QR code can still receive money. If you close it, this payment is no longer tracked.",
-      "pendingCloseConfirm": "Close QR code"
+      "confirm": "Confirm"
     }
   },
   "toolsCenter": {
@@ -2868,30 +2860,23 @@
     },
     "sepay": {
       "title": "Scan VietQR to pay",
-      "paymentMethod": "Bank transfer",
-      "preparing": "Preparing QR code...",
-      "invoice": "Invoice {code}",
-      "scanHint": "Open your banking app and scan",
-      "qrAlt": "VietQR payment code",
-      "transferDetails": "Transfer details",
       "bank": "Bank",
       "account": "Account",
       "name": "Name",
-      "reference": "Reference",
-      "waiting": "Waiting for SePay confirmation...",
-      "waitingManual": "Waiting for cashier to check and confirm",
-      "confirmed": "Payment confirmed",
-      "manualConfirm": "Confirm transfer received",
-      "manualConfirming": "Confirming…",
-      "manualConfirmHint": "Only confirm after checking that the full amount has arrived.",
-      "manualConfirmed": "Manually confirmed",
-      "checkingHint": "Hải Đăng POS is checking for new transactions automatically.",
-      "confirmFailed": "The transfer could not be confirmed. Try again.",
-      "saveAgain": "Save invoice again",
-      "trackLater": "Check later",
-      "onlineRequired": "VietQR payment requires an online connection.",
-      "createFailed": "Could not create VietQR payment.",
-      "invalidAmount": "VietQR payment amount must be greater than zero."
+      "reference": "Reference"
+    },
+    "transfer": {
+      "title": "Scan VietQR to pay",
+      "qrAlt": "VietQR payment code",
+      "enlarge": "Enlarge the QR for the customer",
+      "account": "Receiving account",
+      "content": "Content",
+      "received": "Money received",
+      "noAmount": "Enter a transfer amount above 0.",
+      "noAccount": "No receiving account is enabled, so there is no QR code. Add one in Settings so the cashbook knows where the money went.",
+      "bankWithoutQr": "This bank has no VietQR code.",
+      "onlineRequired": "Transfer payments need a network connection.",
+      "connectionLost": "Connection lost, so it is unclear whether the invoice was saved. Press pay again; it will not be saved twice."
     },
     "saveQuote": "Save quote",
     "placeBooking": "Place booking",
@@ -4341,7 +4326,9 @@
       "cancelRefundHint": "Cancel the order's receipts and pay {refund} back to the customer.",
       "cancelRefundPartialHint": "Pay {refund} back. {kept} collected by debt receipts stays as customer credit.",
       "cancelKeepCredit": "Keep as customer credit",
-      "cancelKeepCreditHint": "Keep the {amount} paid and deduct it from the customer's debt."
+      "cancelKeepCreditHint": "Keep the {amount} paid and deduct it from the customer's debt.",
+      "noTransferAccount": "No account is enabled. The payment is still recorded, but the cashbook will not know the account.",
+      "transferAccountsFailed": "Could not load the accounts. The payment goes to the bank fund without an account."
     },
     "errors": {
       "nothingToPay": "Nothing left to collect.",
@@ -5572,7 +5559,11 @@
     "errors": {
       "bankAccountNotFound": "No enabled SePay bank account is configured.",
       "notConfirmable": "This payment cannot be confirmed.",
-      "referenceConflict": "This payment request was already used with different details. Reload the order."
+      "referenceConflict": "This payment request was already used with different details. Reload the order.",
+      "transferAlreadySaved": "This QR code already belongs to a saved invoice. Check the invoice list before collecting again.",
+      "eventAlreadyMatched": "This transfer has already been handled.",
+      "eventNotVerified": "The bank has not verified this transfer.",
+      "amountMismatch": "The amount does not match the invoice."
     }
   },
   "settings": {
@@ -6416,7 +6407,28 @@
       "other": "Other"
     },
     "notePlaceholder": "Description (required)…",
-    "unitLabel": "transactions"
+    "unitLabel": "transactions",
+    "account": "Account",
+    "accounts": "Bank accounts",
+    "accountUnknown": "Account unknown",
+    "accountUnknownHint": "Bank entries that name no account, usually older vouchers.",
+    "unclaimed": {
+      "title": "{count, plural, one {# transfer} other {# transfers}} without an invoice",
+      "hint": "The money arrived but matches no invoice, so it is not in the cashbook yet. If it was already collected on an invoice, choose Dismiss so it is not counted twice.",
+      "noContent": "No transfer content",
+      "wrongAmount": "Differs from the invoice amount. Open that invoice to check.",
+      "record": "Add to cashbook",
+      "dismiss": "Dismiss",
+      "showAll": "Show all {count}",
+      "showLess": "Show less",
+      "recordTitle": "Add this money to the cashbook",
+      "dismissTitle": "Dismiss this transfer",
+      "recordHint": "Creates a bank receipt for the account that received the money.",
+      "dismissHint": "It will no longer be listed here and is not added to the cashbook.",
+      "reason": "Reason",
+      "recordPlaceholder": "For example: customer deposit",
+      "dismissPlaceholder": "For example: already collected on invoice DH…"
+    }
   },
   "financialVoucherCancellation": {
     "cancelAction": "Cancel voucher",

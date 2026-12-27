@@ -25,7 +25,8 @@ export default async function PrintCashTransactionPage({ params, searchParams }:
     ? (sizeParam as PaperSize)
     : template.paperDefault;
   const incoming = transaction.type === "in";
-  const fund = transaction.fund === "cash" ? "Tiền mặt" : "Ngân hàng";
+  const fund = transaction.fund === "cash" ? "Tiền mặt"
+    : ["Ngân hàng", transaction.bankCode, transaction.bankAccountNumber].filter(Boolean).join(" ");
   const cancellationNote = transaction.status === "cancelled"
     ? ` · ĐÃ HỦY${transaction.cancellationReason ? ` · Lý do: ${transaction.cancellationReason}` : ""}`
     : "";

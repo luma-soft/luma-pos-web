@@ -32,7 +32,7 @@ function switchTarget(target?: string, id?: string) {
     case "shift":
       return SHIFT_MANAGEMENT_UI_ENABLED ? "/finance?tab=shifts" : Routes.Finance;
     case "paymentReconciliation":
-      return "/finance?tab=payments";
+      return "/finance?tab=cashbook";
     case "services":
       return id ? `${Routes.Services}?job=${encodeURIComponent(id)}` : Routes.Services;
     default:

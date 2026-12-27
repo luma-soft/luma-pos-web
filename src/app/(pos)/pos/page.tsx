@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { LayoutDashboard } from "lucide-react";
 import { getPosData } from "@/lib/data/pos";
+import { getEnabledPaymentBankAccounts } from "@/lib/data/payment-bank-accounts";
 import { CAMERA_QUOTE_UTILITY_SKUS } from "@/lib/data/camera-quote-constants";
 import { getStoreSettings } from "@/lib/data/settings";
 import { getOrder } from "@/lib/data/orders";
@@ -254,7 +255,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
   ];
   const defaultSort = await getProductSortPreference(context.storeId, context.role);
   const syncRelayEnabled = getSyncRelayConfig().enabled;
-  const [data, settings, t, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates] = await Promise.all([
+  const [data, bankAccounts, settings, t, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates] = await Promise.all([
     getPosData(context.storeId, {
       includeProductIds,
       // Lines already sold on the invoice(s) being edited/merged stay loadable
@@ -271,6 +272,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
       userId: context.userId,
       sort: defaultSort,
     }),
+    getEnabledPaymentBankAccounts(context.storeId),
     getStoreSettings(context.storeId),
     getTranslations(),
     getPrintTemplatesForDoc(context.storeId, "order"),
@@ -330,6 +332,15 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
           syncRelayEnabled={syncRelayEnabled}
           canRecoverLegacyOutbox={context.role === "owner" || context.role === "manager"}
           data={data}
+          transferAccounts={bankAccounts.map((account) => ({
+            id: account.id,
+            bankCode: account.bankCode,
+            gateway: account.gateway,
+            accountNumber: account.accountNumber,
+            accountName: account.accountName,
+            isDefault: account.isDefault,
+            autoConfirm: account.provider === "sepay" && account.webhookEnabled && settings.prefs.payments.sepayNotificationsEnabled,
+          }))}
           orderPrintTemplates={orderPrintTemplates}
           quotePrintTemplates={quotePrintTemplates}
           bookingPrintTemplates={bookingPrintTemplates}

@@ -14,11 +14,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { TriangleAlert, Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, ShieldCheck, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle, Clock3 } from "lucide-react";
+import { TriangleAlert, Search, Plus, ListPlus, Trash2, Loader2, ShoppingCart, X, GripVertical, WifiOff, RefreshCw, Printer, CheckCircle2, FileText, ClipboardList, UserPlus, RotateCcw, MoreHorizontal, Pencil, ChevronDown, SlidersHorizontal, Star, UserRound, PackagePlus, Sparkles, Package, Minus, AlertTriangle } from "lucide-react";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { editSettlement } from "@/lib/pos/edit-settlement";
 import { calculateRefund, pickReturnLines, type RefundBasis } from "@backend/lib/returns/refund-allocation";
 import { OverpaySummary, type OverpayChoice } from "@/components/pos/overpay-summary";
+import { preloadQrEncoder, TransferQr, type TransferAccount } from "@/components/pos/transfer-qr";
+import { createTransferReference } from "@/lib/pos/transfer-reference";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { Combobox } from "@/components/combobox";
@@ -165,7 +167,6 @@ import { isSellPriceBelowPurchase, purchasePriceForSoldUnit } from "@/lib/pos/be
 import { calculateTaxBreakdown } from "@/lib/tax/calculations";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { sortProductsBySort } from "@/lib/product-sort-policy";
-import { sameOriginVietQrImageUrl } from "@/lib/payments/vietqr";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { unitResultScanFields } from "@/lib/scan-match";
 
@@ -232,24 +233,6 @@ type PosPrintJob = {
   shareHref?: string | null;
   /** Invoice note, printed under the totals. */
   note?: string | null;
-};
-type SepayCheckout = {
-  paymentId: string;
-  orderId: string | null;
-  orderCode: string;
-  reference: string;
-  amount: number;
-  qrImageUrl: string;
-  status: string;
-  /** False when SePay auto-confirmation is off; the cashier must confirm the transfer. Missing = legacy server (auto). */
-  autoConfirm?: boolean;
-  bankAccount: {
-    bankCode: string;
-    gateway: string | null;
-    accountNumber: string;
-    subAccount: string | null;
-    accountName: string;
-  };
 };
 type PosCustomer = PosData["customers"][number];
 export type PosSourceInvoice = {
@@ -332,6 +315,10 @@ interface PosDraft {
   paidInput: number | null;
   /** New sale paid above the total: give change or keep it as customer credit. */
   overpay?: OverpayChoice;
+  /** Transfer content in this draft's QR; one per invoice, so it stays put while the cart changes. */
+  transferReference?: string;
+  /** Account that receives the transfer; empty = the store's default. */
+  transferAccountId?: string;
   note?: string;
   returnOrderId?: string;
   returnOrderCode?: string;
@@ -668,6 +655,7 @@ export function PosClient({
   syncRelayEnabled,
   canRecoverLegacyOutbox,
   data,
+  transferAccounts = [],
   orderPrintTemplates,
   quotePrintTemplates,
   bookingPrintTemplates,
@@ -685,6 +673,8 @@ export function PosClient({
   syncRelayEnabled: boolean;
   canRecoverLegacyOutbox: boolean;
   data: PosData;
+  /** Enabled bank accounts a customer can transfer to, default first. */
+  transferAccounts?: TransferAccount[];
   orderPrintTemplates: PrintTemplate[];
   quotePrintTemplates: PrintTemplate[];
   bookingPrintTemplates: PrintTemplate[];
@@ -732,36 +722,9 @@ export function PosClient({
   const [pricingConflictId, setPricingConflictId] = useState<string | null>(null);
   const [refreshingPricing, setRefreshingPricing] = useState(false);
   const [pricingRoutePending, startPricingRefresh] = useTransition();
-  const [sepayCheckout, setSepayCheckout] = useState<SepayCheckout | null>(null);
-  const [sepayCheckoutLoading, setSepayCheckoutLoading] = useState(false);
-  const [sepayCheckoutAmount, setSepayCheckoutAmount] = useState(0);
-  const [sepayFinalizing, setSepayFinalizing] = useState(false);
-  const sepayActive = sepayCheckout !== null || sepayCheckoutLoading;
-  const sepayReceived = sepayCheckout !== null && ["confirmed", "reconciled", "manual_confirmed"].includes(sepayCheckout.status);
-  const sepaySetupAttemptRef = useRef(0);
-  const sepayFinalizingRef = useRef<string | null>(null);
+  // The QR must be there the moment a transfer is chosen.
+  useEffect(() => { void preloadQrEncoder(); }, []);
   const unansweredRequestRef = useRef<UnansweredRequest | null>(null);
-  const submitOrderRef = useRef<(
-    mode: "sale" | "quote" | "booking",
-    selectedPayMethod?: PayMethod,
-    paymentSessionId?: string,
-  ) => Promise<void>>(async () => undefined);
-  const finalizeSepayCheckout = useCallback(async (checkout: SepayCheckout) => {
-    if (
-      sepayFinalizingRef.current === checkout.paymentId
-      || !["confirmed", "reconciled", "manual_confirmed"].includes(checkout.status)
-    ) return;
-    sepayFinalizingRef.current = checkout.paymentId;
-    setSepayFinalizing(true);
-    try {
-      await submitOrderRef.current("sale", "bank_transfer", checkout.paymentId);
-    } finally {
-      if (sepayFinalizingRef.current === checkout.paymentId) {
-        sepayFinalizingRef.current = null;
-        setSepayFinalizing(false);
-      }
-    }
-  }, []);
   // Read out by screen readers after a line is moved.
   const [reorderMessage, setReorderMessage] = useState("");
   const phone = usePhoneLayout();
@@ -1214,36 +1177,6 @@ export function PosClient({
     };
   }, [defaultDraftTaxRate, initialSourceInvoice, storageScope]);
 
-  useEffect(() => {
-    if (!sepayCheckout || sepayCheckout.status !== "pending") return;
-    let cancelled = false;
-    const id = window.setInterval(async () => {
-      try {
-        const response = await fetch(`/api/payments/sepay/${sepayCheckout.paymentId}`, { cache: "no-store" });
-        const result = await response.json() as { ok: boolean; data?: { status?: string } };
-        if (cancelled || !result.ok || !result.data?.status) return;
-        setSepayCheckout((current) =>
-          current?.paymentId === sepayCheckout.paymentId ? { ...current, status: result.data?.status ?? current.status } : current
-        );
-        if (["confirmed", "reconciled", "manual_confirmed"].includes(result.data.status)) {
-          window.clearInterval(id);
-          const confirmedCheckout = {
-            ...sepayCheckout,
-            status: result.data.status,
-          };
-          setSepayCheckout(confirmedCheckout);
-          void finalizeSepayCheckout(confirmedCheckout);
-        }
-      } catch {
-        // Polling is best-effort; webhook remains source of truth.
-      }
-    }, 2500);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [sepayCheckout, finalizeSepayCheckout]);
-
   const active = invoices.find((i) => i.id === activeId) ?? invoices[0];
   const sourceInvoice = active.source ?? null;
   const {
@@ -1342,7 +1275,11 @@ export function PosClient({
   const setTaxRate = (v: number) => patchActive({ taxRate: v });
   const setShippingFee = (v: number) => patchActive({ shippingFee: v });
   const setOrderNote = (v: string) => patchActive({ note: v });
-  const setPayMethod = (v: PayMethod) => patchActive({ payMethod: v });
+  const setPayMethod = (v: PayMethod) => patchActive((draft) => ({
+    payMethod: v,
+    ...(v === "bank_transfer" && !draft.transferReference ? { transferReference: createTransferReference() } : {}),
+  }));
+  const setTransferAccountId = (v: string) => patchActive({ transferAccountId: v });
   const setPaidInput = (v: number | null) => patchActive({ paidInput: v });
   const setOverpayChoice = (v: OverpayChoice) => patchActive({ overpay: v });
 
@@ -1688,6 +1625,7 @@ export function PosClient({
           syncRelayEnabled,
           canRecoverLegacyOutbox,
           data,
+          transferAccounts,
           orderPrintTemplates,
           quotePrintTemplates,
           bookingPrintTemplates,
@@ -1699,7 +1637,7 @@ export function PosClient({
       }).then((saved) => { if (saved) warmOfflineShell(); });
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [offlineBoot, offlineSyncEnabled, storageScope, storeId, syncRelayEnabled, canRecoverLegacyOutbox, data, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates, posPrefs, taxPrefs, cameraQuoteSettings]);
+  }, [offlineBoot, offlineSyncEnabled, storageScope, storeId, syncRelayEnabled, canRecoverLegacyOutbox, data, transferAccounts, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates, posPrefs, taxPrefs, cameraQuoteSettings]);
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [legacyOutboxCount, setLegacyOutboxCount] = useState(0);
@@ -2142,6 +2080,10 @@ export function PosClient({
   // The unpaid part becomes debt, so it needs a saved customer. Existing invoices being edited keep theirs.
   const partialNeedsCustomer = isInvoiceDraft && payMethod !== "credit" && remaining > 0 && !customerId
     && sourceInvoice?.mode !== "edit" && sourceInvoice?.mode !== "draft_edit";
+  // The QR follows the account and amount on screen; the sale never waits for the bank.
+  const transferAccount = transferAccounts.find((account) => account.id === active.transferAccountId) ?? transferAccounts[0] ?? null;
+  const transferReference = active.transferReference ?? "";
+  const transferQrVisible = isInvoiceDraft && sourceInvoice?.mode !== "draft_edit" && payMethod === "bank_transfer" && !(isPaidInvoiceEdit && amountDue <= 0);
   const owedNotice = payMethod === "credit" || remaining <= 0
     ? null
     : partialNeedsCustomer ? t("pos.errors.partialNeedsCustomer") : t("pos.willOweAmount", { amount: formatCurrency(remaining) });
@@ -2818,66 +2760,6 @@ export function PosClient({
     }
   }
 
-  async function startSepayCheckout() {
-    if (submitting || sepayCheckout || sepayCheckoutLoading) return;
-    if (cart.some((line) => line.isQuickLine)) {
-      setError(t("pos.quickLine.cannotSubmit"));
-      return;
-    }
-    const amount = Math.min(Math.max(0, paidFieldValue - paidOffset), amountDue);
-    // Checked before the customer transfers anything, never after.
-    if (amount <= 0) {
-      setError(t("pos.sepay.invalidAmount"));
-      return;
-    }
-    if (amount < amountDue && !customerId && sourceInvoice?.mode !== "edit" && sourceInvoice?.mode !== "draft_edit") {
-      setError(t("pos.errors.partialNeedsCustomer"));
-      return;
-    }
-    const attempt = ++sepaySetupAttemptRef.current;
-    setSepayCheckout(null);
-    setSepayCheckoutAmount(amount);
-    setSepayCheckoutLoading(true);
-    setError("");
-    try {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setError(t("pos.sepay.onlineRequired"));
-        return;
-      }
-      const response = await fetch("/api/payments/sepay", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          amount,
-          // Draft ids repeat across reloads and devices, so each QR gets its own id.
-          clientRequestId: `web-pos:${makeClientId()}`,
-          note: `POS ${activeId}`,
-        }),
-      });
-      const result = await response.json() as {
-        ok: boolean;
-        data?: Omit<SepayCheckout, "orderId" | "orderCode">;
-        error?: string;
-      };
-      if (sepaySetupAttemptRef.current !== attempt) return;
-      if (!response.ok || !result.ok || !result.data) {
-        setError(result.error ? t(result.error) : t("pos.sepay.createFailed"));
-        return;
-      }
-      setSepayCheckout({
-        ...result.data,
-        orderId: null,
-        orderCode: `#${activeId}`,
-      });
-    } catch {
-      if (sepaySetupAttemptRef.current === attempt) setError(t("pos.sepay.createFailed"));
-    } finally {
-      if (sepaySetupAttemptRef.current === attempt) {
-        setSepayCheckoutLoading(false);
-      }
-    }
-  }
-
   /** Current catalog rows of the cart; products no longer for sale are returned by name. */
   async function loadCurrentCartProducts() {
     const selectedProducts = [...new Map(cart.map((line) => [line.product.id, line.product])).values()];
@@ -2899,11 +2781,7 @@ export function PosClient({
     if (discontinued.length > 0) setError(t("pos.pricingConflict.discontinued", { names: discontinued.join(", ") }));
   }
 
-  async function submitOrder(
-    mode: "sale" | "quote" | "booking",
-    selectedPayMethod = payMethod,
-    paymentSessionId?: string,
-  ) {
+  async function submitOrder(mode: "sale" | "quote" | "booking") {
     if (cart.length === 0 || !data.warehouse || submitting || refreshingPricing || pricingRoutePending) return;
     if (cart.some((line) => line.isQuickLine)) {
       setError(t("pos.quickLine.cannotSubmit"));
@@ -2916,35 +2794,29 @@ export function PosClient({
       return;
     }
     // Stop here so the cashier sees the new total before collecting money.
-    if (!paymentSessionId && !priceBookRules.isCurrentNow(invoiceBook)) {
+    if (!priceBookRules.isCurrentNow(invoiceBook)) {
       leavePriceBook("pos.priceBookRules.ended");
       return;
     }
-    // Nothing left to collect on an edited paid invoice: no QR to open.
+    // An edited paid invoice may have nothing left to collect.
     const nothingToCollect = isPaidInvoiceEdit && amountDue <= 0;
-    if (submitMode === "sale" && selectedPayMethod === "bank_transfer" && !paymentSessionId && !nothingToCollect) {
-      // Opening the QR flow is a preview-only action. The real sale is sent
-      // back through this function only with a confirmed session id.
-      await startSepayCheckout();
-      return;
-    }
     if (cart.some((line) => !Number.isFinite(basePriceFor(line.product, line.priceBook ?? priceBook, data.priceBooks)))) {
       setError(t("pricing.errors.priceUnavailable"));
       return;
     }
     const isCheckoutMode = submitMode === "sale";
-    const selectedPaid = selectedPayMethod === "credit" ? 0 : Math.max(0, paidFieldValue - paidOffset);
+    const selectedPaid = payMethod === "credit" ? 0 : Math.max(0, paidFieldValue - paidOffset);
     const selectedPayableAmount = Math.min(Math.max(0, selectedPaid), amountDue);
-    if (submitMode === "sale" && selectedPayMethod === "credit" && !customerId) {
+    if (submitMode === "sale" && payMethod === "credit" && !customerId) {
       setError(t("pos.errors.creditNeedsCustomer"));
       return;
     }
-    if (submitMode === "sale" && !paymentSessionId && partialNeedsCustomer) {
+    if (submitMode === "sale" && partialNeedsCustomer) {
       setError(t("pos.errors.partialNeedsCustomer"));
       return;
     }
-    if (submitMode === "sale" && selectedPayMethod === "bank_transfer" && selectedPayableAmount <= 0 && !nothingToCollect) {
-      setError(t("pos.sepay.invalidAmount"));
+    if (submitMode === "sale" && payMethod === "bank_transfer" && selectedPayableAmount <= 0 && !nothingToCollect) {
+      setError(t("pos.transfer.noAmount"));
       return;
     }
     if (sourceInvoice && typeof navigator !== "undefined" && !navigator.onLine) {
@@ -2981,16 +2853,15 @@ export function PosClient({
           : effPrice(line).price,
       })),
       expectedPricing: buildExpectedPosPricing(cart, (line) => effPrice(line).price),
-      paymentPending: isCheckoutMode && selectedPayMethod === "bank_transfer" && !paymentSessionId && !nothingToCollect,
-      paymentSessionId,
       payment: {
-        method: isCheckoutMode && selectedPayMethod === "bank_transfer"
-          ? paymentSessionId || nothingToCollect ? "bank_transfer" : "credit"
-          : isCheckoutMode ? selectedPayMethod : "credit",
-        amount: isCheckoutMode && selectedPayMethod === "bank_transfer"
-          ? paymentSessionId ? selectedPayableAmount : 0
-          : isCheckoutMode ? (isPaidInvoiceEdit && !(overpaid > 0 && overpayChoice === "credit") ? selectedPayableAmount : paid) : 0,
-        ...(isCheckoutMode && selectedPayMethod !== "bank_transfer" && overpaid > 0 ? { excess: overpayChoice } : {}),
+        method: isCheckoutMode ? payMethod : "credit",
+        // A transfer is the amount in the QR, never more than what is due.
+        amount: !isCheckoutMode ? 0
+          : payMethod === "bank_transfer" || (isPaidInvoiceEdit && !(overpaid > 0 && overpayChoice === "credit")) ? selectedPayableAmount : paid,
+        ...(isCheckoutMode && payMethod === "bank_transfer" && selectedPayableAmount > 0 && transferAccount
+          ? { bankAccountId: transferAccount.id, reference: transferReference || undefined }
+          : {}),
+        ...(isCheckoutMode && payMethod !== "bank_transfer" && overpaid > 0 ? { excess: overpayChoice } : {}),
         // Edits: the amount is money collected now, on top of what was paid.
         ...(sourceInvoice?.mode === "edit" ? { scope: "additional" as const } : {}),
       },
@@ -3009,9 +2880,9 @@ export function PosClient({
 
     // Offline: chỉ xếp những đơn có thể gửi an toàn qua hàng đợi POS.
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      if (selectedPayMethod === "bank_transfer") {
+      if (payMethod === "bank_transfer") {
         setSubmittingMode(null);
-        setError(t("pos.sepay.onlineRequired"));
+        setError(t("pos.transfer.onlineRequired"));
         return;
       }
       if (!offlineQueueable) {
@@ -3057,51 +2928,6 @@ export function PosClient({
           return;
         }
         void productCatalog.refresh();
-        if (submitMode === "sale" && selectedPayMethod === "bank_transfer" && !paymentSessionId && !nothingToCollect) {
-          const paymentRes = await fetch("/api/payments/sepay", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              orderId: res.data.id,
-              amount: selectedPayableAmount,
-              note: res.data.code,
-            }),
-          });
-          const paymentJson = await paymentRes.json() as {
-            ok: boolean;
-            data?: Omit<SepayCheckout, "orderId" | "orderCode">;
-            error?: string;
-          };
-          setSubmittingMode(null);
-          if (!paymentJson.ok || !paymentJson.data) {
-            setError(paymentJson.error ? t(paymentJson.error) : t("pos.sepay.createFailed"));
-            return;
-          }
-          const paymentQr: PrintPaymentQr = {
-            title: t("pos.sepay.title"),
-            qrImageUrl: sameOriginVietQrImageUrl(paymentJson.data.qrImageUrl),
-            bankLabel: t("pos.sepay.bank"),
-            accountLabel: t("pos.sepay.account"),
-            nameLabel: t("pos.sepay.name"),
-            referenceLabel: t("pos.sepay.reference"),
-            bankName: paymentJson.data.bankAccount.gateway ?? paymentJson.data.bankAccount.bankCode,
-            accountNumber: paymentJson.data.bankAccount.accountNumber,
-            accountName: paymentJson.data.bankAccount.accountName,
-            reference: paymentJson.data.reference,
-          };
-          const printJob = buildPrintJob({
-            template: printTemplateForType("order"),
-            title: t("print.titles.order"),
-            code: res.data.code,
-            paymentQr,
-            shareHref: `${Routes.order(res.data.id)}/print`,
-          });
-          closeInvoice(activeId);
-          finishSourceSession(activeId);
-          setSepayCheckout({ ...paymentJson.data, orderId: res.data.id, orderCode: res.data.code, });
-          startPrint(printJob);
-          return;
-        }
         const submittedPrintType: PosPrintDocType = submitMode === "quote" ? "quote" : submitMode === "booking" ? "booking" : "order";
         const submittedTemplate = printTemplateForType(submittedPrintType);
         const printJob = buildPrintJob({
@@ -3111,18 +2937,13 @@ export function PosClient({
           shareHref: `${Routes.order(res.data.id)}/print`,
         });
         setSubmittingMode(null);
-        if (paymentSessionId) {
-          setSepayFinalizing(false);
-          setSepayCheckout(null);
-          setSepayCheckoutLoading(false);
-        }
         closeInvoice(activeId);
         finishSourceSession(activeId);
         startPrint(printJob);
       } catch {
         // The server already created the order. Never enqueue it again after a payment/print error.
         setSubmittingMode(null);
-        setError(t(selectedPayMethod === "bank_transfer" ? "pos.sepay.createFailed" : "errors.serverError"));
+        setError(t("errors.serverError"));
       }
     } else if (res.kind === "rejected") {
       if (directOutboxLocalId) {
@@ -3149,10 +2970,12 @@ export function PosClient({
         setPricingConflictId(activeId);
         void explainPricingConflict();
       }
+      // This QR already paid a saved invoice; whatever is collected next needs its own.
+      if (res.error === "payments.errors.transferAlreadySaved") patchActive({ transferReference: createTransferReference() });
     } else {
-      if (selectedPayMethod === "bank_transfer") {
+      if (payMethod === "bank_transfer") {
         setSubmittingMode(null);
-        setError(t("pos.sepay.createFailed"));
+        setError(t("pos.transfer.connectionLost"));
         return;
       }
       // mất mạng giữa chừng → xếp hàng offline
@@ -3160,50 +2983,10 @@ export function PosClient({
     }
   }
 
-  useEffect(() => {
-    submitOrderRef.current = submitOrder;
-  });
-
-  /** Stops watching the QR. The order stays an unpaid draft. */
-  function closeSepayCheckout() {
-    if (sepayFinalizing) return;
-    if (sepayCheckoutLoading) sepaySetupAttemptRef.current += 1;
-    setSepayCheckoutLoading(false);
-    setSepayCheckout(null);
-  }
-
-  async function selectPayMethod(method: PayMethod) {
+  function selectPayMethod(method: PayMethod) {
     if (submitting) return;
-    if (sepayCheckout || sepayCheckoutLoading) {
-      // Phones show the QR in the page, so another method can be picked while it waits.
-      if (!phone || method === "bank_transfer" || sepayReceived) return;
-      closeSepayCheckout();
-    }
     setError("");
     setPayMethod(method);
-    if (method === "bank_transfer" && isInvoiceDraft && !(isPaidInvoiceEdit && amountDue <= 0)) {
-      await startSepayCheckout();
-    }
-  }
-
-  async function confirmSepayPaymentManually() {
-    const checkout = sepayCheckout;
-    if (!checkout || ["confirmed", "reconciled", "manual_confirmed"].includes(checkout.status)) return null;
-    try {
-      const response = await fetch(`/api/payments/sepay/${checkout.paymentId}/confirm`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reason: "pos_manual_confirmation" }),
-      });
-      const result = await response.json() as { ok: boolean; data?: unknown; error?: string };
-      if (!result.ok) return result.error ? t(result.error) : t("pos.sepay.confirmFailed");
-      const confirmedCheckout = { ...checkout, status: "manual_confirmed" };
-      setSepayCheckout((current) => current?.paymentId === checkout.paymentId ? confirmedCheckout : current);
-      void finalizeSepayCheckout(confirmedCheckout);
-      return null;
-    } catch {
-      return t("pos.sepay.confirmFailed");
-    }
   }
 
   /** Refresh choices only. The cashier explicitly reselects a unit/book; manual prices remain untouched. */
@@ -3993,8 +3776,8 @@ export function PosClient({
             type="button"
             disabled={cart.length === 0}
             onClick={() => {
-              // Like CheckoutSheet.swift: checkout opens on cash unless a QR payment is still waiting.
-              if (!sepayActive && payMethod !== "cash") setPayMethod("cash");
+              // Like CheckoutSheet.swift: checkout opens on cash.
+              if (payMethod !== "cash") setPayMethod("cash");
               setMobileView("cart");
             }}
             className="flex h-[54px] min-w-0 flex-[1.2] items-center justify-center rounded-[14px] bg-ios-accent px-3 text-[17px] font-bold text-white disabled:bg-black/[0.06] disabled:text-ios-label-secondary dark:disabled:bg-white/[0.1]"
@@ -4463,7 +4246,7 @@ export function PosClient({
                   <button
                     key={m}
                     type="button"
-                    onClick={() => void selectPayMethod(m)}
+                    onClick={() => selectPayMethod(m)}
                     className={cn(
                       "py-1.5 rounded-lg text-xs font-medium border",
                       payMethod === m
@@ -4487,7 +4270,7 @@ export function PosClient({
                   <button
                     key={m}
                     type="button"
-                    onClick={() => void selectPayMethod(m)}
+                    onClick={() => selectPayMethod(m)}
                     className={cn(
                       "py-1.5 rounded-lg text-xs font-medium border",
                       payMethod === m
@@ -4499,6 +4282,16 @@ export function PosClient({
                   </button>
                 ))}
               </div>
+
+              {transferQrVisible && (
+                <TransferQr
+                  accounts={transferAccounts}
+                  accountId={transferAccount?.id ?? ""}
+                  onAccountChange={setTransferAccountId}
+                  amount={payableAmount}
+                  reference={transferReference}
+                />
+              )}
 
               {/* Sửa hóa đơn dùng đúng UI như tạo hóa đơn: ô "khách trả" là tổng khách đã trả */}
               <div className="flex justify-between items-center gap-2">
@@ -4587,7 +4380,7 @@ export function PosClient({
               </button>
             </div>
             <button
-              disabled={(isReturnDraft ? !hasReturnQuantity : cart.length === 0) || submitting || refreshingPricing || pricingRoutePending || !data.warehouse || !!sepayCheckout || sepayCheckoutLoading}
+              disabled={(isReturnDraft ? !hasReturnQuantity : cart.length === 0) || submitting || refreshingPricing || pricingRoutePending || !data.warehouse}
               onClick={submitActiveDraft}
               className="col-span-2 flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-2 py-3 text-center text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50 lg:col-span-1 lg:min-h-0 lg:px-0 lg:text-base"
             >
@@ -4632,15 +4425,7 @@ export function PosClient({
         <PosMobileCheckout
           title={t(isQuoteDraft ? "mobile.checkout.quoteTitle" : "mobile.checkout.title")}
           subtitle={[draftDisplayLabel(active, Math.max(0, invoices.findIndex((inv) => inv.id === activeId))), customer?.name].filter(Boolean).join(" · ")}
-          locked={sepayActive}
-          onBack={async () => {
-            if (sepayFinalizing) return;
-            if (sepayActive) {
-              if (!await confirm({ title: t("mobile.checkout.pendingCloseTitle"), description: t("mobile.checkout.pendingCloseMessage"), confirmLabel: t("mobile.checkout.pendingCloseConfirm"), variant: "warning" })) return;
-              closeSepayCheckout();
-            }
-            setMobileView("catalog");
-          }}
+          onBack={() => setMobileView("catalog")}
           pricing={{
             heading: t(isQuoteDraft ? "pos.quotePricingDetails" : "pos.paymentDetails"),
             subtotal,
@@ -4668,7 +4453,7 @@ export function PosClient({
               label: isReturnDraft && key === "credit" ? t("returns.refundMethods.debt_deduct") : t(`mobile.checkout.${key}`),
             })),
             selected: payMethod,
-            onSelect: (method) => void selectPayMethod(method),
+            onSelect: (method) => selectPayMethod(method),
             paid: isReturnDraft ? null : {
               value: paidFieldValue,
               // Typing the full amount makes the field follow the total again.
@@ -4698,18 +4483,16 @@ export function PosClient({
               isCredit: payMethod === "credit",
               owedNotice,
             },
-            qr: sepayActive ? {
-              amount: sepayCheckout?.amount ?? sepayCheckoutAmount,
-              imageUrl: sepayCheckout?.qrImageUrl ?? null,
-              bankName: sepayCheckout ? sepayCheckout.bankAccount.gateway ?? sepayCheckout.bankAccount.bankCode : "",
-              accountName: sepayCheckout?.bankAccount.accountName ?? "",
-              accountNumber: sepayCheckout?.bankAccount.accountNumber ?? "",
-              reference: sepayCheckout?.reference ?? "",
-              received: sepayReceived,
-              autoConfirm: sepayCheckout?.autoConfirm !== false,
-              owedNotice,
-              onManualConfirm: confirmSepayPaymentManually,
-            } : null,
+            qr: transferQrVisible ? (
+              <TransferQr
+                variant="mobile"
+                accounts={transferAccounts}
+                accountId={transferAccount?.id ?? ""}
+                onAccountChange={setTransferAccountId}
+                amount={payableAmount}
+                reference={transferReference}
+              />
+            ) : null,
           }}
           notice={isDraftEditMode ? t("pos.invoiceEdit.draftPaymentHint") : isMergeMode ? t("pos.invoiceEdit.mergeFootnote") : isEditMode ? t("pos.invoiceEdit.editFootnote") : undefined}
           timeField={saleTimeField}
@@ -4729,32 +4512,11 @@ export function PosClient({
           error={error || pricingConflictId === activeId ? <>{error}{pricingConflictAction}</> : null}
           onPrint={() => doPrint()}
           printDisabled={(isReturnDraft && !hasReturnQuantity) || submitting}
-          confirmLabel={sepayActive
-            ? t(sepayReceived ? "mobile.checkout.confirm" : "mobile.checkout.closePending")
-            : sourcePrimaryLabel ?? (isInvoiceDraft && payMethod === "bank_transfer"
-              ? t("mobile.checkout.createQr")
-              : isInvoiceDraft || isReturnDraft ? t("mobile.checkout.confirm") : primaryActionLabel)}
-          confirmTone={sepayActive && !sepayReceived ? "tinted" : "primary"}
-          confirmDisabled={(isReturnDraft && !hasReturnQuantity) || submitting || sepayFinalizing || refreshingPricing || pricingRoutePending || !data.warehouse || partialNeedsCustomer}
-          submitting={submittingMode !== null || sepayFinalizing}
-          onConfirm={() => {
-            if (!sepayActive) return void submitActiveDraft();
-            // Money already arrived but saving the order failed: save again with the same session.
-            if (sepayReceived && sepayCheckout) return void finalizeSepayCheckout(sepayCheckout);
-            closeSepayCheckout();
-          }}
-        />
-      )}
-      {sepayActive && !showMobileCheckout && (
-        <SepayCheckoutModal
-          checkout={sepayCheckout}
-          amount={sepayCheckout?.amount ?? sepayCheckoutAmount}
-          loading={sepayCheckoutLoading}
-          saving={sepayFinalizing}
-          error={error || null}
-          onSave={() => { if (sepayCheckout) void finalizeSepayCheckout(sepayCheckout); }}
-          onManualConfirm={confirmSepayPaymentManually}
-          onClose={closeSepayCheckout}
+          confirmLabel={sourcePrimaryLabel
+            ?? (isInvoiceDraft || isReturnDraft ? t("mobile.checkout.confirm") : primaryActionLabel)}
+          confirmDisabled={(isReturnDraft && !hasReturnQuantity) || submitting || refreshingPricing || pricingRoutePending || !data.warehouse || partialNeedsCustomer}
+          submitting={submittingMode !== null}
+          onConfirm={() => void submitActiveDraft()}
         />
       )}
 
@@ -4922,150 +4684,6 @@ export function PosClient({
         document.body
       )}
     </div>
-  );
-}
-
-function SepayCheckoutModal({
-  checkout,
-  amount,
-  loading,
-  saving,
-  error,
-  onSave,
-  onManualConfirm,
-  onClose,
-}: {
-  checkout: SepayCheckout | null;
-  amount: number;
-  loading: boolean;
-  saving: boolean;
-  error: string | null;
-  onSave: () => void;
-  onManualConfirm: () => Promise<string | null>;
-  onClose: () => void;
-}) {
-  const t = useTranslations();
-  const confirmed = checkout != null && ["confirmed", "reconciled", "manual_confirmed"].includes(checkout.status);
-  const manuallyConfirmed = checkout?.status === "manual_confirmed";
-  const sepayDialogRef = useRef<HTMLDivElement>(null);
-  useModalLayer({ onEscape: onClose, elementRef: sepayDialogRef });
-  const autoConfirm = checkout?.autoConfirm !== false;
-  const [manualConfirming, setManualConfirming] = useState(false);
-  const [manualError, setManualError] = useState<string | null>(null);
-
-  async function confirmManually() {
-    if (!checkout || manualConfirming || confirmed) return;
-    setManualConfirming(true);
-    setManualError(null);
-    const error = await onManualConfirm();
-    if (error) setManualError(error);
-    setManualConfirming(false);
-  }
-
-  return (
-    <>
-      <div className="fixed inset-0 z-[90] bg-slate-950/45" />
-      <div ref={sepayDialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pos-sepay-title"
-        className="fixed inset-x-3 top-1/2 z-[100] mx-auto max-h-[min(92dvh,720px)] max-w-xl -translate-y-1/2 overflow-auto rounded-2xl border border-border bg-surface shadow-e2 sm:inset-x-0"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
-          <div>
-            <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-600">{t("pos.sepay.paymentMethod")}</div>
-            <div id="pos-sepay-title" className="text-base font-bold">{t("pos.sepay.title")}</div>
-            <div className="mt-1 text-xs text-slate-500">
-              {loading ? t("pos.sepay.preparing") : checkout ? t("pos.sepay.invoice", { code: checkout.orderCode }) : null}
-            </div>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t("common.close")} className="grid h-11 w-11 place-items-center rounded-lg text-slate-400 hover:bg-surface-2 hover:text-slate-600 lg:h-8 lg:w-8">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="grid gap-5 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] sm:p-5">
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-primary-100 bg-primary-50/60 p-3 dark:border-primary-900/50 dark:bg-primary-950/20">
-              <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-primary-700 dark:text-primary-300">
-                <span>{t("pos.sepay.scanHint")}</span>
-                <span className="rounded-full bg-white px-2 py-1 text-[11px] tabular-nums text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">{formatCurrency(amount)}</span>
-              </div>
-              <div className="mx-auto grid max-w-[260px] place-items-center rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-                {checkout ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={checkout.qrImageUrl} alt={t("pos.sepay.qrAlt")} className="aspect-square w-full object-contain" />
-                ) : (
-                  <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 text-sm text-slate-500">
-                    <Loader2 className="h-7 w-7 animate-spin text-primary-600" />
-                    <span>{t("pos.sepay.preparing")}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className={cn(
-              "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold",
-              confirmed ? "bg-ok-soft text-ok" : autoConfirm || loading ? "bg-in-soft text-in" : "bg-surface-2 text-slate-600 dark:text-slate-300"
-            )}>
-              {confirmed ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : autoConfirm || loading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Clock3 className="h-4 w-4 shrink-0" />}
-              <span>{loading ? t("pos.sepay.preparing") : manuallyConfirmed ? t("pos.sepay.manualConfirmed") : confirmed ? t("pos.sepay.confirmed") : autoConfirm ? t("pos.sepay.waiting") : t("pos.sepay.waitingManual")}</span>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {checkout ? (
-              <>
-                <div className="rounded-xl border border-border bg-canvas p-3 text-xs">
-                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{t("pos.sepay.transferDetails")}</div>
-                  <div className="flex justify-between gap-3 border-t border-border/70 py-2"><span className="text-slate-500">{t("pos.sepay.bank")}</span><span className="text-right font-semibold">{checkout.bankAccount.gateway ?? checkout.bankAccount.bankCode}</span></div>
-                  <div className="flex justify-between gap-3 border-t border-border/70 py-2"><span className="text-slate-500">{t("pos.sepay.account")}</span><span className="text-right font-mono font-semibold">{checkout.bankAccount.accountNumber}</span></div>
-                  <div className="flex justify-between gap-3 border-t border-border/70 py-2"><span className="text-slate-500">{t("pos.sepay.name")}</span><span className="text-right font-semibold">{checkout.bankAccount.accountName}</span></div>
-                  <div className="flex justify-between gap-3 border-t border-border/70 py-2"><span className="text-slate-500">{t("pos.sepay.reference")}</span><span className="text-right font-mono font-semibold">{checkout.reference}</span></div>
-                </div>
-                {!confirmed && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
-                    <div className="flex gap-2 text-xs leading-5 text-amber-900 dark:text-amber-100">
-                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{t("pos.sepay.manualConfirmHint")}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void confirmManually()}
-                      disabled={manualConfirming}
-                      className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
-                    >
-                      {manualConfirming && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {manualConfirming ? t("pos.sepay.manualConfirming") : t("pos.sepay.manualConfirm")}
-                    </button>
-                    {manualError && <div className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{manualError}</div>}
-                  </div>
-                )}
-                {!confirmed && autoConfirm && <div className="text-xs leading-5 text-slate-500">{t("pos.sepay.checkingHint")}</div>}
-              </>
-            ) : (
-              <div className="flex min-h-32 items-center justify-center rounded-xl border border-border bg-canvas p-4 text-center text-sm text-slate-500">
-                {t("pos.sepay.preparing")}
-              </div>
-            )}
-          </div>
-
-          {/* Money arrived but the invoice was not saved: keep the payment and save again. */}
-          {confirmed && !saving && error && (
-            <div className="space-y-3 sm:col-span-2">
-              <div role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</div>
-              <button type="button" onClick={onSave} className="min-h-11 w-full rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
-                {t("pos.sepay.saveAgain")}
-              </button>
-            </div>
-          )}
-          <button className={cn(
-            "sm:col-span-2 min-h-11 w-full rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-surface-2",
-            confirmed ? "bg-surface-2" : "bg-surface"
-          )} type="button" onClick={onClose}>
-            {t("pos.sepay.trackLater")}
-          </button>
-        </div>
-      </div>
-    </>
   );
 }
 

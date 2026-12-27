@@ -36,7 +36,7 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
     { key: "date", label: t("orders.cols.date"), defaultVisible: true, width: "160px", render: (row) => <span className="text-slate-500">{formatDate(row.createdAt)}</span> },
     { key: "category", label: t("cashbook.cols.category"), defaultVisible: true, render: (row) => <Category row={row} /> },
     { key: "note", label: t("cashbook.cols.note"), defaultVisible: true, render: (row) => <Note row={row} /> },
-    { key: "fund", label: t("cashbook.cols.fund"), defaultVisible: true, render: (row) => <span className="text-slate-500">{row.fund === "cash" ? t("cashbook.fundCash") : t("cashbook.fundBank")}</span> },
+    { key: "fund", label: t("cashbook.cols.fund"), defaultVisible: true, render: (row) => <span className="text-slate-500">{fundLabel(row, t)}</span> },
     {
       key: "amount",
       label: t("cashbook.cols.amount"),
@@ -72,7 +72,7 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
               </span>
             </span>
             <span className="mt-1 line-clamp-2 block text-[15px] text-ios-label-secondary">{t(`cashbook.categories.${row.category}` as never)} · {row.note ?? "—"}</span>
-            <span className="mt-1 block truncate text-[12px] text-ios-label-tertiary">{formatDate(row.createdAt)} · {row.code} · {row.fund === "cash" ? t("cashbook.fundCash") : t("cashbook.fundBank")}</span>
+            <span className="mt-1 block truncate text-[12px] text-ios-label-tertiary">{formatDate(row.createdAt)} · {row.code} · {fundLabel(row, t)}</span>
           </span>
         </button>
       )}
@@ -82,7 +82,7 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
         <div className="grid gap-4 bg-surface px-4 py-4 md:grid-cols-4">
           <Info label={t("cashbook.cols.code")} value={row.code} />
           <Info label={t("orders.cols.date")} value={formatDate(row.createdAt)} />
-          <Info label={t("cashbook.cols.fund")} value={row.fund === "cash" ? t("cashbook.fundCash") : t("cashbook.fundBank")} />
+          <Info label={t("cashbook.cols.fund")} value={fundLabel(row, t)} />
           <Info label={t("cashbook.cols.amount")} value={`${row.type === "in" ? "+" : "-"} ${formatCurrency(Number(row.amount))}`} tone={row.type === "in" ? "ok" : "er"} />
           <Info label={t("financialVoucherCancellation.statusLabel")} value={row.status === "cancelled" ? t("financialVoucherCancellation.cancelled") : t("financialVoucherCancellation.confirmed")} />
           <Info label={row.type === "in" ? t("cashbook.payer") : t("cashbook.recipient")} value={row.counterparty ?? "—"} />
@@ -110,6 +110,12 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
     {loadMoreFooter}
     </>
   );
+}
+
+/** "Tiền mặt", or the bank fund with the account the money went through. */
+function fundLabel(row: CashbookRow, t: ReturnType<typeof useTranslations>) {
+  if (row.fund === "cash") return t("cashbook.fundCash");
+  return row.bankAccountNumber ? `${row.bankCode} · ${row.bankAccountNumber}` : t("cashbook.fundBank");
 }
 
 function canCancelCashbookRow(row: CashbookRow) {

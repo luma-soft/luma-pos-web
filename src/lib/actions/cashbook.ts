@@ -22,3 +22,15 @@ export async function cancelCashTx(...args: Parameters<typeof backend.cancelCash
 export async function cancelCashTransactionForUser(...args: Parameters<typeof backend.cancelCashTransactionForUser>): Promise<Awaited<ReturnType<typeof backend.cancelCashTransactionForUser>>> {
   return callBackend("lib/actions/cashbook.ts#cancelCashTransactionForUser", args);
 }
+
+export async function getUnclaimedTransfers(...args: Parameters<typeof backend.getUnclaimedTransfers>): Promise<Awaited<ReturnType<typeof backend.getUnclaimedTransfers>>> {
+  return callBackend("lib/actions/cashbook.ts#getUnclaimedTransfers", args);
+}
+
+export async function resolveTransfer(...args: Parameters<typeof backend.resolveTransfer>): Promise<Awaited<ReturnType<typeof backend.resolveTransfer>>> {
+  return callBackend("lib/actions/cashbook.ts#resolveTransfer", args);
+}
+
+export async function resolveTransferForUser(...args: Parameters<typeof backend.resolveTransferForUser>): Promise<Awaited<ReturnType<typeof backend.resolveTransferForUser>>> {
+  return callBackend("lib/actions/cashbook.ts#resolveTransferForUser", args);
+}
