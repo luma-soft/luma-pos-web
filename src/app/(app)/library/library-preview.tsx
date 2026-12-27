@@ -112,7 +112,7 @@ export function LibraryPreview({
   );
   return (
     <LibraryDialog
-      wide
+      wide="viewer"
       fixedHeight
       phoneViewer={phoneViewer}
       keepOpen={noteDirty}
@@ -216,7 +216,7 @@ export function LibraryPreview({
           />
         </PhoneFileInfoSheet>
       )}
-      <div className={cn("grid min-w-0 sm:h-full sm:min-h-0 sm:grid-cols-[minmax(0,1fr)_240px] sm:grid-rows-[minmax(0,1fr)]", phoneViewer && "max-lg:hidden")}>
+      <div className={cn("grid min-w-0 sm:h-full sm:min-h-0 sm:grid-cols-[minmax(0,1fr)_240px] lg:grid-cols-[minmax(0,1fr)_320px] sm:grid-rows-[minmax(0,1fr)]", phoneViewer && "max-lg:hidden")}>
         <div
           role="region"
           aria-label={current.title}

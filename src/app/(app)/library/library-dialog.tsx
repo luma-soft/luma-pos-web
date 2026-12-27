@@ -29,7 +29,8 @@ export function LibraryDialog({
   busy?: boolean;
   /** Unsaved text inside: only the close button closes, not Escape or a click outside. */
   keepOpen?: boolean;
-  wide?: boolean;
+  /** "viewer" takes most of the screen width, for reading a file. */
+  wide?: boolean | "viewer";
   /** Preview panes own desktop scrolling inside a stable viewport-sized frame. */
   fixedHeight?: boolean;
   placement?: "center" | "drawer";
@@ -92,7 +93,7 @@ export function LibraryDialog({
         placement === "center" && (fixedHeight
           ? "sm:h-[min(800px,calc(100dvh-4rem))]"
           : "sm:h-fit"),
-        placement === "center" && wide && "sm:max-w-5xl",
+        placement === "center" && wide && (wide === "viewer" ? "sm:max-w-[min(1440px,calc(100vw-4rem))]" : "sm:max-w-5xl"),
         phoneViewer && "max-lg:m-0 max-lg:max-h-none max-lg:h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:border-0",
         phoneViewer === "image" && "max-lg:bg-black max-lg:text-white",
         phoneViewer === "document" && "max-lg:bg-canvas",
