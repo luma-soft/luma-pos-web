@@ -3,6 +3,9 @@ import { mediaLibraryItemInputSchema } from "@/lib/media/library-schema";
 import { MEDIA_LIBRARY_PRESETS, type MediaLibraryPreset } from "@/lib/media/library-source-types";
 import type { MediaLibraryAlbum, MediaLibraryItem } from "@/lib/media/library-types";
 
+/** Same limit as the note column and the library API. */
+export const MEDIA_LIBRARY_NOTE_MAX_LENGTH = 500;
+
 export type LibraryAlbumSelection = { album: string; source: MediaLibraryPreset | "" };
 
 export function libraryManualAlbums(albums: readonly MediaLibraryAlbum[]) {
@@ -19,6 +22,11 @@ export function libraryAlbumSelection(entry: MediaLibraryAlbum): LibraryAlbumSel
 
 export function libraryCanDelete(item: MediaLibraryItem, canManage: boolean) {
   return !item.source && (item.canDelete ?? canManage);
+}
+
+/** Files linked from products or projects keep their notes at the source. */
+export function libraryCanEditNote(item: Pick<MediaLibraryItem, "source">, canManage: boolean) {
+  return canManage && !item.source;
 }
 
 export function libraryCanExtractMetadata(item: MediaLibraryItem, canManage: boolean) {

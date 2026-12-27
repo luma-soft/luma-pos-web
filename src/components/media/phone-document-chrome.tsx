@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDownToLine, Info, Trash2, X } from "lucide-react";
+import { useKeyboardFrame } from "@/components/use-keyboard-inset";
 import { cn } from "@/lib/utils";
 
 /** Top bar of the phone document reader, like the iOS one: close, title, info and download. */
@@ -50,16 +51,27 @@ export function PhoneDocumentHeader({ title, subtitle, downloadHref, onClose, on
 }
 
 /** Bottom sheet with the file details, shown over a phone viewer. */
-export function PhoneFileInfoSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function PhoneFileInfoSheet({ keepOpen = false, onClose, children }: {
+  /** Unsaved text inside: a tap outside does not close the sheet. */
+  keepOpen?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const t = useTranslations("mediaLibrary");
   const common = useTranslations("common");
+  const keyboard = useKeyboardFrame();
   return (
-    <div className="fixed inset-0 z-10 flex items-end bg-black/40 lg:hidden" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-10 flex items-end bg-black/40 lg:hidden"
+      style={keyboard.inset ? { paddingBottom: keyboard.inset } : undefined}
+      onClick={() => { if (!keepOpen) onClose(); }}
+    >
       <div
         role="dialog"
         aria-label={t("info")}
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[80dvh] w-full flex-col rounded-t-[22px] bg-canvas text-foreground"
+        style={keyboard.inset ? { maxHeight: keyboard.visibleHeight - 16 } : undefined}
       >
         <div className="flex items-center gap-3 px-ios-inset pb-1 pt-3">
           <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{t("info")}</h2>

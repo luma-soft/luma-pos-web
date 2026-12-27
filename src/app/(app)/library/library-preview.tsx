@@ -25,18 +25,21 @@ import type { MediaFileMetadata } from "@/lib/media/file-metadata-types";
 import type { MediaLibraryItem } from "@/lib/media/library-types";
 import { cn } from "@/lib/utils";
 import { LibraryDialog } from "./library-dialog";
-import { formatLibraryBytes, libraryCanDelete, libraryCanExtractMetadata, libraryImageDisplayUrl, libraryItemSizeKnown, libraryItemSourcePreset, libraryItemUploadedAt, libraryPdfUrls, libraryRequest } from "./library-utils";
+import { LibraryNote } from "./library-note";
+import { formatLibraryBytes, libraryCanDelete, libraryCanEditNote, libraryCanExtractMetadata, libraryImageDisplayUrl, libraryItemSizeKnown, libraryItemSourcePreset, libraryItemUploadedAt, libraryPdfUrls, libraryRequest } from "./library-utils";
 
 export function LibraryPreview({
   item,
   canManage,
   onClose,
   onDelete,
+  onNoteSaved,
 }: {
   item: MediaLibraryItem;
   canManage: boolean;
   onClose: () => void;
   onDelete: () => void;
+  onNoteSaved: (id: string, note: string | null) => void;
 }) {
   const t = useTranslations("mediaLibrary");
   const common = useTranslations("common");
@@ -46,7 +49,11 @@ export function LibraryPreview({
   const [zoomed, setZoomed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
-  const current = resolved ?? item;
+  const [savedNote, setSavedNote] = useState<string | null>();
+  const [noteDirty, setNoteDirty] = useState(false);
+  const latest = resolved ?? item;
+  // A lookup started before the save may still answer with the old note.
+  const current = savedNote === undefined ? latest : { ...latest, note: savedNote };
   const phone = usePhoneLayout();
   // Phones show images in the iOS LumaImageViewer (black, full screen, own
   // chrome) and PDFs in the iOS document reader.
@@ -82,6 +89,15 @@ export function LibraryPreview({
     }
     return next.metadata ?? null;
   }
+  async function saveNote(note: string) {
+    await libraryRequest("/api/mobile/library", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, note }),
+    });
+    setSavedNote(note || null);
+    onNoteSaved(item.id, note || null);
+  }
   const retry = () => {
     setFailed(false);
     setAttempt((value) => value + 1);
@@ -99,6 +115,7 @@ export function LibraryPreview({
       wide
       fixedHeight
       phoneViewer={phoneViewer}
+      keepOpen={noteDirty}
       title={current.title}
       description={`${albumLabel} · ${sizeLabel}`}
       onClose={onClose}
@@ -188,12 +205,14 @@ export function LibraryPreview({
         />
       )}
       {phoneViewer && infoOpen && (
-        <PhoneFileInfoSheet onClose={() => setInfoOpen(false)}>
+        <PhoneFileInfoSheet keepOpen={noteDirty} onClose={() => setInfoOpen(false)}>
           <LibraryPreviewDetails
             item={current}
             canManage={canManage}
             extractionReady={Boolean(resolved || (!current.source && failed))}
             onExtract={extract}
+            onSaveNote={saveNote}
+            onNoteDirtyChange={setNoteDirty}
           />
         </PhoneFileInfoSheet>
       )}
@@ -263,17 +282,21 @@ export function LibraryPreview({
           canManage={canManage}
           extractionReady={Boolean(resolved || (!current.source && failed))}
           onExtract={extract}
+          onSaveNote={saveNote}
+          onNoteDirtyChange={setNoteDirty}
         />
       </div>
     </LibraryDialog>
   );
 }
 
-export function LibraryPreviewDetails({ item, canManage, extractionReady = true, onExtract }: {
+export function LibraryPreviewDetails({ item, canManage, extractionReady = true, onExtract, onSaveNote, onNoteDirtyChange }: {
   item: MediaLibraryItem;
   canManage: boolean;
   extractionReady?: boolean;
   onExtract: (signal: AbortSignal) => Promise<MediaFileMetadata | null>;
+  onSaveNote: (note: string) => Promise<void>;
+  onNoteDirtyChange: (dirty: boolean) => void;
 }) {
   const t = useTranslations("mediaLibrary");
   const fileInfo = useTranslations("fileInfo");
@@ -293,16 +316,11 @@ export function LibraryPreviewDetails({ item, canManage, extractionReady = true,
             <p className="break-words">{t("linkedSource", { source: item.source.label })}</p>
             <p>{t("sourceReadOnlyHint")}</p>
           </div>}
-          {item.note && (
-            <div>
-              <h3 className="text-xs font-semibold text-slate-500">
-                {t("note")}
-              </h3>
-              <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6">
-                {item.note}
-              </p>
-            </div>
-          )}
+          <LibraryNote
+            note={item.note}
+            onSave={libraryCanEditNote(item, canManage) ? onSaveNote : undefined}
+            onDirtyChange={onNoteDirtyChange}
+          />
           {item.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {item.tags.map((tag) => (

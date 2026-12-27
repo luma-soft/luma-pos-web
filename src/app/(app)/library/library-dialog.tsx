@@ -15,6 +15,7 @@ export function LibraryDialog({
   children,
   footer,
   busy = false,
+  keepOpen = false,
   wide = false,
   fixedHeight = false,
   placement = "center",
@@ -26,6 +27,8 @@ export function LibraryDialog({
   children: ReactNode;
   footer?: ReactNode;
   busy?: boolean;
+  /** Unsaved text inside: only the close button closes, not Escape or a click outside. */
+  keepOpen?: boolean;
   wide?: boolean;
   /** Preview panes own desktop scrolling inside a stable viewport-sized frame. */
   fixedHeight?: boolean;
@@ -40,7 +43,7 @@ export function LibraryDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   useModalLayer({
     onEscape: () => {
-      if (!busy) onClose();
+      if (!busy && !keepOpen) onClose();
     },
     elementRef: dialogRef,
   });
@@ -68,10 +71,10 @@ export function LibraryDialog({
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) onClose();
+        if (!busy && !keepOpen) onClose();
       }}
       onClick={(event) => {
-        if (event.target !== event.currentTarget || busy) return;
+        if (event.target !== event.currentTarget || busy || keepOpen) return;
         const rect = event.currentTarget.getBoundingClientRect();
         if (
           event.clientX < rect.left ||

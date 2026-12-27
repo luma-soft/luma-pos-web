@@ -628,6 +628,10 @@ export function MediaLibraryClient({
           canManage={snapshot.canManage}
           onClose={() => setPreviewId(null)}
           onDelete={() => void removeItem(preview)}
+          onNoteSaved={(id, note) => setSnapshot((current) => ({
+            ...current,
+            items: current.items.map((entry) => entry.id === id ? { ...entry, note } : entry),
+          }))}
         />
       )}
     </div>

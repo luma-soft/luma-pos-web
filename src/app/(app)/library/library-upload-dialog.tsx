@@ -4,7 +4,6 @@ import NextImage from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  ChevronDown,
   FileText,
   Film,
   Image as ImageIcon,
@@ -29,6 +28,7 @@ import {
   libraryFileTitle,
   libraryMetadataValid,
   libraryRequest,
+  MEDIA_LIBRARY_NOTE_MAX_LENGTH,
 } from "./library-utils";
 import type { LibraryNotice } from "./media-library-client";
 
@@ -336,39 +336,33 @@ export function LibraryUploadDialog({
             </div>
           )}
           <p className="text-xs leading-5 text-slate-500">{t("albumHint")}</p>
-          <details className="group border-t border-border pt-1">
-            <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-between text-sm font-medium [&::-webkit-details-marker]:hidden">
-              {t("optionalDetails")}
-              <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
-            </summary>
-            <div className="space-y-4 pt-2">
-              <Field label={t("note")}>
-                <Textarea
-                  aria-label={t("note")}
-                  rows={2}
-                  maxLength={500}
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder={t("notePlaceholder")}
-                  disabled={busy}
-                />
-              </Field>
-              <Field label={t("tags")}>
-                <TagInput
-                  aria-label={t("tags")}
-                  value={tags}
-                  onChange={setTags}
-                  maxTags={12}
-                  maxTagLength={40}
-                  placeholder={t("tagsPlaceholder")}
-                  disabled={busy}
-                />
-              </Field>
-              <p className="text-xs leading-5 text-slate-500">
-                {t("tagsHint")}
-              </p>
-            </div>
-          </details>
+          <div className="space-y-4 border-t border-border pt-4">
+            <Field
+              label={t("note")}
+              hint={files.length > 1 ? t("noteSharedHint", { count: files.length }) : undefined}
+            >
+              <Textarea
+                aria-label={t("note")}
+                rows={3}
+                maxLength={MEDIA_LIBRARY_NOTE_MAX_LENGTH}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={t("notePlaceholder")}
+                disabled={busy}
+              />
+            </Field>
+            <Field label={t("tags")} hint={t("tagsHint")}>
+              <TagInput
+                aria-label={t("tags")}
+                value={tags}
+                onChange={setTags}
+                maxTags={12}
+                maxTagLength={40}
+                placeholder={t("tagsPlaceholder")}
+                disabled={busy}
+              />
+            </Field>
+          </div>
         </section>
       </div>
       {(error || !validMetadata || progress) && (

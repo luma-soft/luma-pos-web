@@ -502,7 +502,6 @@
     "addFiles": "Add files",
     "dropHint": "Drag files here, or tap to choose",
     "albumHint": "Choose an existing album or enter a name to create one.",
-    "optionalDetails": "Notes and tags",
     "tagsHint": "Press Enter to add · Up to 12 tags, 40 characters each",
     "metadataError": "Check the album (80 characters), note (500 characters), and up to 12 tags (40 characters each).",
     "fileRetryHint": "Not uploaded yet · This file will be retried",
@@ -518,7 +517,10 @@
     "albumPlaceholder": "For example: Living room pendant lights",
     "albumAll": "All albums",
     "existingAlbums": "Existing albums",
-    "note": "Shared note",
+    "note": "Note",
+    "addNote": "Add note",
+    "editNote": "Edit note",
+    "noteSharedHint": "Shared by the {count} selected files. You can edit each file's note when viewing it.",
     "notePlaceholder": "Model details, brand, reference price...",
     "tags": "Tags",
     "tagsPlaceholder": "Add a tag, for example: decorative lighting",
@@ -556,7 +558,8 @@
       "upload": "Could not upload this file. Please try again.",
       "delete": "Could not delete this file. Please try again.",
       "save": "Could not download the photos. Please try again.",
-      "share": "Could not share the photos. Please try again."
+      "share": "Could not share the photos. Please try again.",
+      "note": "Could not save the note. Please try again."
     },
     "info": "Info"
   },

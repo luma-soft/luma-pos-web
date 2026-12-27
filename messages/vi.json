@@ -502,7 +502,6 @@
     "addFiles": "Thêm tệp",
     "dropHint": "Kéo thả tệp vào đây, hoặc chạm để chọn",
     "albumHint": "Chọn album có sẵn hoặc nhập tên để tạo album mới.",
-    "optionalDetails": "Ghi chú và nhãn",
     "tagsHint": "Nhấn Enter để thêm · Tối đa 12 nhãn, 40 ký tự mỗi nhãn",
     "metadataError": "Kiểm tra album (80 ký tự), ghi chú (500 ký tự) và tối đa 12 nhãn (40 ký tự/nhãn).",
     "fileRetryHint": "Chưa tải xong · Sẽ thử lại tệp này",
@@ -518,7 +517,10 @@
     "albumPlaceholder": "Ví dụ: Đèn thả phòng khách",
     "albumAll": "Tất cả album",
     "existingAlbums": "Album đang có",
-    "note": "Ghi chú chung",
+    "note": "Ghi chú",
+    "addNote": "Thêm ghi chú",
+    "editNote": "Sửa ghi chú",
+    "noteSharedHint": "Dùng chung cho {count} tệp đang chọn. Có thể sửa riêng từng tệp khi xem.",
     "notePlaceholder": "Thông tin mẫu, hãng, giá tham khảo...",
     "tags": "Nhãn",
     "tagsPlaceholder": "Thêm nhãn, ví dụ: đèn trang trí",
@@ -556,7 +558,8 @@
       "upload": "Không thể tải tệp lên. Hãy thử lại.",
       "delete": "Không thể xóa tệp. Hãy thử lại.",
       "save": "Không thể lưu ảnh. Hãy thử lại.",
-      "share": "Không thể chia sẻ ảnh. Hãy thử lại."
+      "share": "Không thể chia sẻ ảnh. Hãy thử lại.",
+      "note": "Không thể lưu ghi chú. Hãy thử lại."
     },
     "info": "Thông tin"
   },
