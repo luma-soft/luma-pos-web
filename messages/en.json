@@ -243,6 +243,7 @@
     "stats": {
       "yearPicker": "Choose year",
       "yearLabel": "Year {year}",
+      "samePeriodYear": "Same period {year}",
       "net": "Net revenue",
       "sales": "Sales",
       "returns": "Returns",

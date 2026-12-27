@@ -243,6 +243,7 @@
     "stats": {
       "yearPicker": "Chọn năm",
       "yearLabel": "Năm {year}",
+      "samePeriodYear": "Cùng kỳ {year}",
       "net": "Doanh thu thuần",
       "sales": "Bán hàng",
       "returns": "Trả hàng",

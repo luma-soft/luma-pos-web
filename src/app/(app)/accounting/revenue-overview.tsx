@@ -98,7 +98,7 @@ function RevenuePeriodTable({ data }: { data: RevenueStatistics }) {
           <thead className="bg-surface-2 text-xs font-bold text-slate-500">
             <tr>
               <th scope="col" className="px-4 py-3 text-left">{t("period")}</th>
-              {[t("invoices"), t("sales"), t("returns"), t("net"), t("yearLabel", { year: String(year - 1) }), t("cumulative")].map((label) => <th key={label} scope="col" className="px-4 py-3 text-right">{label}</th>)}
+              {[t("invoices"), t("sales"), t("returns"), t("net"), t("samePeriodYear", { year: String(year - 1) }), t("cumulative")].map((label) => <th key={label} scope="col" className="px-4 py-3 text-right">{label}</th>)}
             </tr>
           </thead>
           <tbody>
