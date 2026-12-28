@@ -10,6 +10,11 @@ export type Mode = (typeof modes)[number];
 export const defaultMode: Mode = "light";
 export const MODE_COOKIE = "ui_mode";
 
+/** Desktop sidebar: shown or hidden (below lg the sidebar is a drawer and ignores this). */
+export const sidebarStates = ["expanded", "collapsed"] as const;
+export type SidebarState = (typeof sidebarStates)[number];
+export const SIDEBAR_COOKIE = "ui_sidebar";
+
 export const themeMeta: Record<Theme, { label: string; swatch: string }> = {
   luma:    { label: "Luma",       swatch: "oklch(0.52 0.10 180)" },
   ocean:   { label: "Ocean",      swatch: "oklch(0.546 0.245 262.881)" },

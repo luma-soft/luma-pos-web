@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { ModeSwitcher } from "@/components/mode-switcher";
 import { AppNav } from "@/components/app-nav";
+import { SidebarToggle } from "@/components/sidebar-toggle";
 import { MobileNavBackdrop } from "@/components/mobile-nav";
 import { MobileTabBar } from "@/components/mobile-tabbar";
 import { PullToRefresh } from "@/components/pull-to-refresh";
@@ -13,7 +14,7 @@ import { AiAssistantLauncher } from "@/components/ai-assistant-launcher";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
 import { Text } from "@/components/ui/text";
 import { Routes } from "@/lib/routes";
-import { getTheme, getMode } from "@/lib/theme/cookie";
+import { getTheme, getMode, getSidebarState } from "@/lib/theme/cookie";
 import { getStoreSettings } from "@/lib/data/settings";
 import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { requireStoreContext } from "@/lib/auth/store-context";
@@ -52,13 +53,14 @@ export default async function AppLayout({
   const context = contextResult.value;
   const role = context.role;
 
-  const [store, catalogRevision, initialDefaultSort, t, theme, mode] = await Promise.all([
+  const [store, catalogRevision, initialDefaultSort, t, theme, mode, sidebar] = await Promise.all([
     getStoreSettings(context.storeId),
     getProductCatalogRevision(context.storeId),
     getProductSortPreference(context.storeId, role),
     getTranslations(),
     getTheme(),
     getMode(),
+    getSidebarState(),
   ]);
   if (!store.onboarded) redirect("/onboarding");
   const catalogScopeId = productCatalogScopeId(context.storeId, user.id, role);
@@ -71,8 +73,9 @@ export default async function AppLayout({
       <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
       <MobileNavBackdrop />
 
-      <aside className="app-sidebar w-60 shrink-0 bg-surface border-r border-border flex flex-col sticky top-0 h-dvh overflow-hidden">
-        <div className="flex items-center gap-2.5 px-4 py-4 border-b border-border">
+      <SidebarToggle initial={sidebar} />
+      <aside id="app-sidebar" className="app-sidebar w-60 shrink-0 bg-surface border-r border-border flex flex-col sticky top-0 h-dvh overflow-hidden">
+        <div className="flex items-center gap-2.5 px-4 py-4 border-b border-border lg:pr-12">
           <div className="w-9 h-9 rounded-xl shrink-0 grid place-items-center text-white font-extrabold bg-gradient-to-br from-primary-600 to-primary-400">
             H
           </div>

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import {
   defaultTheme, THEME_COOKIE, themes, type Theme,
   defaultMode, MODE_COOKIE, modes, type Mode,
+  SIDEBAR_COOKIE, type SidebarState,
 } from "./config";
 
 export async function getTheme(): Promise<Theme> {
@@ -28,4 +29,8 @@ export async function setMode(mode: Mode) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
+}
+
+export async function getSidebarState(): Promise<SidebarState> {
+  return (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed" ? "collapsed" : "expanded";
 }

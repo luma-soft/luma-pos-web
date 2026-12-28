@@ -3,7 +3,7 @@ import Script from "next/script";
 import { getLocale, getMessages, getTimeZone } from "next-intl/server";
 import { clientMessages } from "@/i18n/client-messages";
 import { IntlClientProvider } from "@/i18n/intl-client-provider";
-import { getTheme, getMode } from "@/lib/theme/cookie";
+import { getTheme, getMode, getSidebarState } from "@/lib/theme/cookie";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
 import { PageScrollbarWidth } from "@/components/page-scrollbar-width";
@@ -42,12 +42,14 @@ export default async function RootLayout({
   const timeZone = await getTimeZone();
   const theme = await getTheme();
   const mode = await getMode();
+  const sidebar = await getSidebarState();
 
   return (
     <html
       lang={locale}
       data-theme={theme}
       data-mode={mode}
+      data-sidebar={sidebar}
       data-scroll-behavior="smooth"
       className="h-full antialiased"
       suppressHydrationWarning

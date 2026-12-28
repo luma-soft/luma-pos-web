@@ -1,4 +1,4 @@
-import { MODE_COOKIE, THEME_COOKIE, modes, themes } from "./config";
+import { MODE_COOKIE, SIDEBAR_COOKIE, THEME_COOKIE, modes, sidebarStates, themes } from "./config";
 
 /**
  * Appearance preferences mirrored to localStorage.
@@ -10,7 +10,7 @@ import { MODE_COOKIE, THEME_COOKIE, modes, themes } from "./config";
  */
 const STORAGE_PREFIX = "luma:pref:";
 
-export function persistAppearancePreference(name: typeof THEME_COOKIE | typeof MODE_COOKIE, value: string) {
+export function persistAppearancePreference(name: typeof THEME_COOKIE | typeof MODE_COOKIE | typeof SIDEBAR_COOKIE, value: string) {
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
   try {
     localStorage.setItem(`${STORAGE_PREFIX}${name}`, value);
@@ -25,4 +25,5 @@ function r(n,a,k){var v=null;try{v=localStorage.getItem(p+n)}catch(e){}if(!v||a.
 if(document.cookie.indexOf(n+"="+encodeURIComponent(v))<0)document.cookie=n+"="+encodeURIComponent(v)+"; path=/; max-age=31536000; samesite=lax"}
 r(${JSON.stringify(THEME_COOKIE)},${JSON.stringify(themes)},"data-theme");
 r(${JSON.stringify(MODE_COOKIE)},${JSON.stringify(modes)},"data-mode");
+r(${JSON.stringify(SIDEBAR_COOKIE)},${JSON.stringify(sidebarStates)},"data-sidebar");
 if(d.getAttribute("data-mode")==="system"){d.setAttribute("data-mode",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}}catch(e){}})()`;

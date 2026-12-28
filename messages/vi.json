@@ -177,6 +177,8 @@
     "heroStat3": "In hóa đơn mọi khổ"
   },
   "nav": {
+    "hideSidebar": "Ẩn menu",
+    "showSidebar": "Hiện menu",
     "dashboard": "Tổng quan",
     "pos": "Bán hàng (POS)",
     "orders": "Đơn hàng",

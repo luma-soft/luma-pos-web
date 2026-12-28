@@ -177,6 +177,8 @@
     "heroStat3": "Invoices in every paper size"
   },
   "nav": {
+    "hideSidebar": "Hide menu",
+    "showSidebar": "Show menu",
     "dashboard": "Dashboard",
     "pos": "Point of Sale",
     "orders": "Orders",

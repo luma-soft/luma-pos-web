@@ -484,6 +484,28 @@ input[type="number"] {
   [data-mobilenav="open"] .mobile-nav-backdrop { display: block; }
 }
 
+/* Desktop: sidebar hidden or shown by SidebarToggle (data-sidebar on <html>). */
+@media (min-width: 1024px) {
+  .sidebar-toggle { position: fixed; top: 16px; left: calc(15rem - 2.75rem); width: 36px; height: 36px; }
+  [data-sidebar="collapsed"] .app-sidebar { display: none; }
+  /* The button becomes a slim strip in the page flow, so it never covers a title or filter. */
+  [data-sidebar="collapsed"] .sidebar-toggle {
+    position: sticky;
+    top: 0;
+    left: 0;
+    flex-shrink: 0;
+    align-items: flex-start;
+    width: 32px;
+    height: 100dvh;
+    padding: 26px 0 0;
+    border-right: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface);
+    translate: none;
+  }
+  [data-sidebar="collapsed"] .sidebar-toggle:hover { background: var(--color-surface-2); }
+}
+
 /* Mobile ergonomics: avoid iOS zoom, keep form targets comfortably tappable. */
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
