@@ -21,3 +21,7 @@ test("the default account star has a selected visual state", () => {
     /<Star className=\{cn\("w-3\.5 h-3\.5", account\.isDefault && "fill-current"\)\}/,
   );
 });
+
+test("a reload keeps the shown accounts, with their message and open form", () => {
+  assert.match(source, /accountsLoading=\{Boolean\(lazyLoading\.payments\) && !bankAccounts\}/);
+});
