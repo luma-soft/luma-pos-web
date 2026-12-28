@@ -5165,6 +5165,9 @@
         "products": "{count} sản phẩm"
       },
       "invoiceProfit": {
+        "mobileTitle": "Lợi nhuận đơn",
+        "totalQuantity": "Tổng SL: {count}",
+        "openOrder": "Mở chi tiết đơn {code}",
         "title": "Lợi nhuận đơn {code}",
         "close": "Đóng",
         "loading": "Đang tải lợi nhuận đơn",

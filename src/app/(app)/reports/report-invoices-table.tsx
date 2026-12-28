@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FileText, PackageOpen } from "lucide-react";
 import { DataTableShell, type DataTableColumn } from "@/components/data-table";
 import { OrderDetailLink } from "@/components/order-detail-link";
@@ -10,24 +9,13 @@ import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { ReportInvoiceRow } from "@/lib/data/reports";
 import { ReportMobileRow, reportMobileListClassName, reportMobileRowClassName } from "./report-detail-tables";
-import { beginOrderOpen } from "@/components/order-detail-opening";
 import { useReportFormat } from "./report-format";
 import type { ReportReturnPeriod } from "./report-invoice-actions";
 import { ReportInvoiceProfitModal } from "./report-invoice-profit-modal";
 
 export function ReportInvoicesTable({ rows, returnPeriod }: { rows: ReportInvoiceRow[]; returnPeriod?: ReportReturnPeriod }) {
   const t = useTranslations();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [profitRow, setProfitRow] = useState<ReportInvoiceRow | null>(null);
-
-  function openInvoice(row: ReportInvoiceRow) {
-    const next = new URLSearchParams(searchParams.toString());
-    next.set("detailOrderId", row.id);
-    beginOrderOpen(`${pathname}?${next.toString()}`);
-    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-  }
 
   const columns: DataTableColumn<ReportInvoiceRow>[] = [
     {
@@ -115,7 +103,7 @@ export function ReportInvoicesTable({ rows, returnPeriod }: { rows: ReportInvoic
         onRowClick={setProfitRow}
         rowClickMode="row"
         empty={<div className="rounded-card border border-dashed border-border p-12 text-center text-sm text-slate-400">{t("dashboard.noData")}</div>}
-        renderMobileRow={({ row }) => <ReportInvoiceMobileRow row={row} onOpen={() => openInvoice(row)} />}
+        renderMobileRow={({ row }) => <ReportInvoiceMobileRow row={row} onOpen={() => setProfitRow(row)} />}
         mobileListClassName={reportMobileListClassName}
         mobileRowClassName={reportMobileRowClassName}
       />

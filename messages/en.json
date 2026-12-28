@@ -5165,6 +5165,9 @@
         "products": "{count} products"
       },
       "invoiceProfit": {
+        "mobileTitle": "Order profit",
+        "totalQuantity": "Total qty: {count}",
+        "openOrder": "Open order {code}",
         "title": "Profit of order {code}",
         "close": "Close",
         "loading": "Loading order profit",
