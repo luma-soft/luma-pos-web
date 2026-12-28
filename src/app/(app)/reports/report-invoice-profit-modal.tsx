@@ -38,7 +38,7 @@ export function ReportInvoiceProfitModal({ row, returnPeriod, onClose }: {
       title={t("title", { code: row.code })}
       subtitle={`${formatDate(row.createdAt)} · ${row.customerName}`}
       closeLabel={t("close")}
-      panelClassName="sm:max-w-6xl"
+      panelClassName="sm:max-w-[1600px]"
       size="xl"
       bodyClassName="p-0 sm:p-0"
       footer={<p className="text-xs text-slate-500">{t("note")}</p>}
@@ -73,15 +73,15 @@ const profitClass = (value: number) => value >= 0 ? "text-ok" : "text-er";
 export function ReportInvoiceProfitTable({ data }: { data: ReportInvoiceLines }) {
   const t = useTranslations("reports.d.invoiceProfit");
   return (
-    <table className="w-full min-w-[860px] table-fixed text-sm">
+    <table className="w-full min-w-[1080px] table-fixed text-sm">
       <colgroup>
-        <col style={{ width: "140px" }} />
-        <col />
-        <col style={{ width: "90px" }} />
-        <col style={{ width: "130px" }} />
-        <col style={{ width: "130px" }} />
-        <col style={{ width: "130px" }} />
-        <col style={{ width: "145px" }} />
+        <col style={{ width: "11%" }} />
+        <col style={{ width: "32%" }} />
+        <col style={{ width: "8%" }} />
+        <col style={{ width: "12%" }} />
+        <col style={{ width: "12%" }} />
+        <col style={{ width: "12%" }} />
+        <col style={{ width: "13%" }} />
       </colgroup>
       <thead>
         <tr className="text-left text-xs text-slate-500 dark:text-slate-300">
