@@ -5164,6 +5164,23 @@
         "open": "Open order {code} with {count} products",
         "products": "{count} products"
       },
+      "invoiceProfit": {
+        "title": "Profit of order {code}",
+        "close": "Close",
+        "loading": "Loading order profit",
+        "failed": "Could not load the profit of this order.",
+        "retry": "Try again",
+        "note": "Prices are after the order discount, before VAT.",
+        "sku": "Code",
+        "product": "Product",
+        "quantity": "Qty",
+        "unitPrice": "Price",
+        "unitCost": "Cost",
+        "unitProfit": "Profit/unit",
+        "profit": "Profit",
+        "productCount": "Products: {count}",
+        "returned": "Returned"
+      },
       "csv": {
         "code": "Order",
         "date": "Date",

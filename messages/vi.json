@@ -5164,6 +5164,23 @@
         "open": "Mở chi tiết đơn {code}, gồm {count} sản phẩm",
         "products": "{count} sản phẩm"
       },
+      "invoiceProfit": {
+        "title": "Lợi nhuận đơn {code}",
+        "close": "Đóng",
+        "loading": "Đang tải lợi nhuận đơn",
+        "failed": "Không tải được lợi nhuận của đơn này.",
+        "retry": "Thử lại",
+        "note": "Giá bán đã trừ phần giảm giá của đơn, chưa gồm VAT.",
+        "sku": "Mã hàng",
+        "product": "Tên hàng",
+        "quantity": "SL",
+        "unitPrice": "Giá bán",
+        "unitCost": "Giá vốn",
+        "unitProfit": "Lợi nhuận/SP",
+        "profit": "Lợi nhuận",
+        "productCount": "SL mặt hàng: {count}",
+        "returned": "Trả hàng"
+      },
       "csv": {
         "code": "Mã đơn",
         "date": "Ngày",

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FileText, PackageOpen } from "lucide-react";
@@ -11,12 +12,15 @@ import type { ReportInvoiceRow } from "@/lib/data/reports";
 import { ReportMobileRow, reportMobileListClassName, reportMobileRowClassName } from "./report-detail-tables";
 import { beginOrderOpen } from "@/components/order-detail-opening";
 import { useReportFormat } from "./report-format";
+import type { ReportReturnPeriod } from "./report-invoice-actions";
+import { ReportInvoiceProfitModal } from "./report-invoice-profit-modal";
 
-export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
+export function ReportInvoicesTable({ rows, returnPeriod }: { rows: ReportInvoiceRow[]; returnPeriod?: ReportReturnPeriod }) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [profitRow, setProfitRow] = useState<ReportInvoiceRow | null>(null);
 
   function openInvoice(row: ReportInvoiceRow) {
     const next = new URLSearchParams(searchParams.toString());
@@ -30,21 +34,21 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       key: "code",
       label: t("orders.cols.code"),
       required: true,
-      width: "180px",
+      width: "174px",
       render: (invoice) => <OrderSummaryLink row={invoice} />,
     },
     {
       key: "date",
       label: t("orders.cols.date"),
       defaultVisible: true,
-      width: "170px",
+      width: "142px",
       render: (invoice) => <span className="text-slate-500">{formatDate(invoice.createdAt)}</span>,
     },
     {
       key: "customer",
       label: t("orders.cols.customer"),
       defaultVisible: true,
-      width: "280px",
+      width: "138px",
       wrap: true,
       render: (invoice) => <PartnerDetailLink kind="customer" partnerId={invoice.customerId} name={invoice.customerName} openInCurrentTab className="whitespace-normal break-words font-medium" />,
     },
@@ -52,7 +56,7 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       key: "status",
       label: t("orders.cols.status"),
       defaultVisible: true,
-      width: "140px",
+      width: "108px",
       render: (invoice) => <OrderStatus status={invoice.status} />,
     },
     {
@@ -60,7 +64,7 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       label: t("reports.d.kpi.netRevenue"),
       defaultVisible: true,
       align: "right",
-      width: "160px",
+      width: "146px",
       cellClassName: "font-medium",
       render: (invoice) => formatCurrency(Number(invoice.total)),
     },
@@ -69,7 +73,7 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       label: t("reports.d.kpi.cost"),
       defaultVisible: true,
       align: "right",
-      width: "160px",
+      width: "116px",
       render: (invoice) => formatCurrency(invoice.cost),
     },
     {
@@ -77,7 +81,7 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       label: t("reports.profit"),
       defaultVisible: true,
       align: "right",
-      width: "160px",
+      width: "126px",
       cellClassName: (invoice) => cn("font-semibold", Number(invoice.profit) >= 0 ? "text-ok" : "text-er"),
       render: (invoice) => formatCurrency(Number(invoice.profit)),
     },
@@ -86,7 +90,7 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       label: t("reports.d.cols.margin"),
       defaultVisible: true,
       align: "right",
-      width: "120px",
+      width: "96px",
       render: (invoice) => `${invoice.margin.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`,
     },
     {
@@ -94,26 +98,29 @@ export function ReportInvoicesTable({ rows }: { rows: ReportInvoiceRow[] }) {
       label: t("reports.d.cols.refunds"),
       defaultVisible: true,
       align: "right",
-      width: "140px",
+      width: "144px",
       render: (invoice) => invoice.refund > 0 ? formatCurrency(invoice.refund) : "—",
     },
   ];
 
   return (
-    <DataTableShell
-      tableId="reports.invoices"
-      rows={rows}
-      columns={columns}
-      getRowId={(invoice) => invoice.id}
-      minWidth="900px"
-      minHeight={420}
-      onRowClick={openInvoice}
-      rowClickMode="row"
-      empty={<div className="rounded-card border border-dashed border-border p-12 text-center text-sm text-slate-400">{t("dashboard.noData")}</div>}
-      renderMobileRow={({ row }) => <ReportInvoiceMobileRow row={row} onOpen={() => openInvoice(row)} />}
-      mobileListClassName={reportMobileListClassName}
-      mobileRowClassName={reportMobileRowClassName}
-    />
+    <>
+      <DataTableShell
+        tableId="reports.invoices"
+        rows={rows}
+        columns={columns}
+        getRowId={(invoice) => invoice.id}
+        minWidth="900px"
+        minHeight={420}
+        onRowClick={setProfitRow}
+        rowClickMode="row"
+        empty={<div className="rounded-card border border-dashed border-border p-12 text-center text-sm text-slate-400">{t("dashboard.noData")}</div>}
+        renderMobileRow={({ row }) => <ReportInvoiceMobileRow row={row} onOpen={() => openInvoice(row)} />}
+        mobileListClassName={reportMobileListClassName}
+        mobileRowClassName={reportMobileRowClassName}
+      />
+      {profitRow && <ReportInvoiceProfitModal key={profitRow.id} row={profitRow} returnPeriod={returnPeriod} onClose={() => setProfitRow(null)} />}
+    </>
   );
 }
 
@@ -141,7 +148,7 @@ function OrderSummaryLink({ row, mobile = false }: { row: ReportInvoiceRow; mobi
       orderId={row.id}
       ariaLabel={t("open", { code: row.code, count })}
       className={cn(
-        "pointer-events-auto relative z-10 inline-flex max-w-full min-w-11 flex-col items-start justify-center rounded-md px-2 -ml-2 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
+        "pointer-events-auto relative z-10 inline-flex max-w-[calc(100%+1rem)] min-w-11 flex-col items-start justify-center rounded-md px-2 -mx-2 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
         mobile ? "min-h-11" : "min-h-10",
       )}
     >

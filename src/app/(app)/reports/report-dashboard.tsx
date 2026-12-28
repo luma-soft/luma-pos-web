@@ -23,6 +23,7 @@ import type {
 } from "@/lib/data/reports";
 import { KpiCarousel, OrderTrendChart, ReportChartTitle, TrendChart } from "./report-charts";
 import { useReportFormat } from "./report-format";
+import type { ReportReturnPeriod } from "./report-invoice-actions";
 import { ReportInvoicesTable } from "./report-invoices-table";
 import { ReportCustomersTable, ReportInventoryTable, ReportProductsTable } from "./report-detail-tables";
 import { reportKpiCardClass, reportKpiGridClass, reportKpiLabelClass, reportSurfaceClass, reportSurfaceTitleClass } from "./report-layout";
@@ -78,7 +79,7 @@ export function OverviewReport({ data }: { data: ReportsData }) {
   );
 }
 
-export function OrdersReport({ data, rows }: { data: ReportsData; rows: ReportInvoiceRow[] }) {
+export function OrdersReport({ data, rows, returnPeriod }: { data: ReportsData; rows: ReportInvoiceRow[]; returnPeriod?: ReportReturnPeriod }) {
   const f = useReportFormat();
   const { t } = f;
   const status = data.orderStatus;
@@ -104,7 +105,7 @@ export function OrdersReport({ data, rows }: { data: ReportsData; rows: ReportIn
       </div>
       <HourHeatmap data={data} />
       <ReportSurface title={t("invoiceList")} flush>
-        <ReportInvoicesTable rows={rows} />
+        <ReportInvoicesTable rows={rows} returnPeriod={returnPeriod} />
       </ReportSurface>
     </div>
   );

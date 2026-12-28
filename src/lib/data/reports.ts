@@ -4,7 +4,7 @@
 import "server-only";
 import type * as backend from "@backend/lib/data/reports";
 import { callBackend } from "@/lib/backend/rpc";
-export type { ReportFilters, ReportInvoiceRow, ReportProductRow, ReportCustomerRow, ReportsData, ReportInventory, ReportInventoryRow } from "@backend/lib/data/reports";
+export type { ReportFilters, ReportInvoiceRow, ReportInvoiceLines, ReportInvoiceLine, ReportProductRow, ReportCustomerRow, ReportsData, ReportInventory, ReportInventoryRow } from "@backend/lib/data/reports";
 
 export async function getReports(...args: Parameters<typeof backend.getReports>): Promise<Awaited<ReturnType<typeof backend.getReports>>> {
   return callBackend("lib/data/reports.ts#getReports", args);
@@ -12,6 +12,10 @@ export async function getReports(...args: Parameters<typeof backend.getReports>)
 
 export async function getReportInvoices(...args: Parameters<typeof backend.getReportInvoices>): Promise<Awaited<ReturnType<typeof backend.getReportInvoices>>> {
   return callBackend("lib/data/reports.ts#getReportInvoices", args);
+}
+
+export async function getReportInvoiceLines(...args: Parameters<typeof backend.getReportInvoiceLines>): Promise<Awaited<ReturnType<typeof backend.getReportInvoiceLines>>> {
+  return callBackend("lib/data/reports.ts#getReportInvoiceLines", args);
 }
 
 export async function getReportProducts(...args: Parameters<typeof backend.getReportProducts>): Promise<Awaited<ReturnType<typeof backend.getReportProducts>>> {

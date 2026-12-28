@@ -10,6 +10,8 @@ mock.module("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+mock.module("./report-invoice-actions.ts", () => ({ loadReportInvoiceLines: async () => null }));
+
 const { ReportInvoicesTable } = await import("./report-invoices-table.tsx");
 const { ReportCustomersTable } = await import("./report-detail-tables.tsx");
 
