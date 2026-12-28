@@ -36,10 +36,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## GitHub Actions workflows
 
-- Chỉ được giữ workflow `.github/workflows/keep-supabase-alive.yml` để giữ Supabase hoạt động.
-- Tuyệt đối không tự ý tạo mới, khôi phục hoặc bổ sung GitHub Actions workflow khác khi chưa được người dùng phê duyệt rõ ràng, kể cả CI, lint, typecheck, build, test hay parity checks.
+- Repo không dùng GitHub Actions workflow nào.
+- Tuyệt đối không tự ý tạo mới, khôi phục hoặc bổ sung GitHub Actions workflow khi chưa được người dùng phê duyệt rõ ràng, kể cả CI, lint, typecheck, build, test hay parity checks.
 - Khi cần kiểm tra code, ưu tiên chạy thủ công trong môi trường phát triển; không thiết lập workflow tự động trên GitHub.
-- Không sửa/xóa workflow keep-alive Supabase khi không có yêu cầu cụ thể từ người dùng.
 
 ## Picker và dropdown hiển thị cho người dùng
 
