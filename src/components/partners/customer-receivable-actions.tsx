@@ -1,9 +1,9 @@
 "use client";
 
-import { useImperativeHandle, useMemo, useState, useTransition, type Ref } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useState, useTransition, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
+import { CheckCircle2, MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
 import { settleAction } from "@/lib/settle-action";
 import { collectCustomerReceivable, createCustomerReceivableEntry } from "@/lib/actions/receivables";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -69,8 +69,10 @@ export function CustomerReceivableActions({
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [qr, setQr] = useState<{ imageUrl: string; reference: string; amount: number } | null>(null);
+  const [qr, setQr] = useState<{ paymentId: string; imageUrl: string; reference: string; amount: number } | null>(null);
   const phone = usePhoneLayout();
+  const router = useRouter();
+  const qrPaid = useDebtQrPaid(qr?.paymentId ?? null, () => router.refresh());
 
   async function open(next: Mode) {
     setMode(next);
@@ -101,7 +103,7 @@ export function CustomerReceivableActions({
       });
       const json = await response.json();
       if (!response.ok || !json.ok || !json.data?.qrImageUrl) throw new Error();
-      setQr({ imageUrl: json.data.qrImageUrl, reference: json.data.reference, amount: json.data.amount }); setMode(null);
+      setQr({ paymentId: json.data.paymentId, imageUrl: json.data.qrImageUrl, reference: json.data.reference, amount: json.data.amount }); setMode(null);
     } catch {
       setError("Không tạo được QR. Vui lòng kiểm tra số tiền.");
     } finally {
@@ -139,10 +141,42 @@ export function CustomerReceivableActions({
       {qr && <PartnerDebtDialog title="QR thanh toán" onClose={() => setQr(null)}><div className="space-y-3 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- provider-returned VietQR URL is not a Next image asset. */}
         <img src={qr.imageUrl} alt="QR thanh toán" className="mx-auto h-64 w-64 rounded-lg border border-border" />
-        <p className="text-sm">{formatCurrency(qr.amount)}</p><p className="text-xs text-slate-500">Mã tham chiếu: {qr.reference}</p><p className="text-xs text-slate-500">QR này áp dụng cho hóa đơn còn nợ cũ nhất.</p>
+        <p className="text-sm">{formatCurrency(qr.amount)}</p><p className="text-xs text-slate-500">Mã tham chiếu: {qr.reference}</p>{qrPaid
+          ? <p role="status" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-ok"><CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />Đã nhận tiền, hóa đơn đã được ghi thanh toán.</p>
+          : <p className="text-xs text-slate-500">Tiền vào tài khoản thì hóa đơn tự ghi thanh toán.</p>}
       </div></PartnerDebtDialog>}
     </>
   );
+}
+
+const DEBT_QR_POLL_MS = 4000;
+
+/** Whether the debt QR on screen was paid. The invoice is updated by the server either way. */
+function useDebtQrPaid(paymentId: string | null, onPaid: () => void) {
+  const [paidId, setPaidId] = useState<string | null>(null);
+  const paid = paymentId !== null && paidId === paymentId;
+  const notify = useEffectEvent(onPaid);
+  useEffect(() => {
+    if (!paymentId || paid) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState === "hidden" || !navigator.onLine) return;
+      try {
+        const response = await fetch(`/api/payments/sepay/${encodeURIComponent(paymentId)}`, { cache: "no-store" });
+        const result = await response.json() as { ok: boolean; data?: { status?: string } };
+        if (!active || !result.ok || !["confirmed", "reconciled", "manual_confirmed"].includes(result.data?.status ?? "")) return;
+        setPaidId(paymentId);
+        notify();
+      } catch {
+        // Checked again on the next tick.
+      }
+    }, DEBT_QR_POLL_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [paid, paymentId]);
+  return paid;
 }
 
 function QrCreateDialog({ invoices, error, onCreate, onClose }: { invoices: Invoice[]; error: string; onCreate: (invoice: Invoice, amount: number) => Promise<void>; onClose: () => void }) {

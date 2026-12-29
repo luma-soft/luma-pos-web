@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { DrawingContext, RenderOptions } from "bwip-js/generic";
 import { useTranslations } from "next-intl";
 import { CheckCircle2 } from "lucide-react";
@@ -53,12 +53,12 @@ function useQrEncoder() {
   return ready;
 }
 
-const ARRIVAL_POLL_MS = 4000;
+const ARRIVAL_POLL_MS = 3000;
 const ARRIVAL_POLL_LIMIT_MS = 15 * 60_000;
 
 /**
- * True once the bank reports this transfer. Only a hint beside the QR: the
- * invoice never waits for it, and a failed check is simply silent.
+ * True once the bank reports this transfer. The cashier can always save the
+ * invoice without it, so a failed check is simply silent.
  */
 function useTransferArrived(reference: string, amount: number, enabled: boolean) {
   const key = `${reference}:${amount}`;
@@ -69,7 +69,7 @@ function useTransferArrived(reference: string, amount: number, enabled: boolean)
     let active = true;
     const startedAt = Date.now();
     const query = new URLSearchParams({ reference, amount: String(amount) });
-    const timer = window.setInterval(async () => {
+    const check = async () => {
       if (Date.now() - startedAt > ARRIVAL_POLL_LIMIT_MS) return window.clearInterval(timer);
       if (document.visibilityState === "hidden" || !navigator.onLine) return;
       try {
@@ -77,9 +77,12 @@ function useTransferArrived(reference: string, amount: number, enabled: boolean)
         const result = await response.json() as { ok: boolean; data?: { received?: boolean } };
         if (active && result.ok && result.data?.received) setArrivedKey(key);
       } catch {
-        // Nothing to show: the cashier confirms the payment either way.
+        // Nothing to show: the cashier can still confirm the payment.
       }
-    }, ARRIVAL_POLL_MS);
+    };
+    const timer = window.setInterval(() => void check(), ARRIVAL_POLL_MS);
+    // Back on a QR left open: the money may have come in meanwhile.
+    void check();
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -91,14 +94,18 @@ function useTransferArrived(reference: string, amount: number, enabled: boolean)
 /**
  * The VietQR for a transfer, drawn on the device from the chosen account and
  * the amount. It follows both live, opens no payment session and blocks
- * nothing: customers may also scan the shop's printed QR.
+ * nothing: customers may also scan the shop's printed QR. Once the bank reports
+ * exactly this transfer, `onReceived` saves the invoice without a click.
  */
-export function TransferQr({ accounts, accountId, onAccountChange, amount, reference, variant = "desktop" }: {
+export function TransferQr({ accounts, accountId, onAccountChange, amount, reference, canSave, onReceived, variant = "desktop" }: {
   accounts: TransferAccount[];
   accountId: string;
   onAccountChange: (accountId: string) => void;
   amount: number;
   reference: string;
+  /** The invoice could be saved right now; money that came in earlier waits for it. */
+  canSave: boolean;
+  onReceived: (reference: string, amount: number) => void;
   variant?: "desktop" | "mobile";
 }) {
   const t = useTranslations("pos.transfer");
@@ -106,6 +113,8 @@ export function TransferQr({ accounts, accountId, onAccountChange, amount, refer
   const [enlarged, setEnlarged] = useState(false);
   const account = accounts.find((row) => row.id === accountId) ?? null;
   const arrived = useTransferArrived(reference, amount, account?.autoConfirm === true);
+  const save = useEffectEvent(() => onReceived(reference, amount));
+  useEffect(() => { if (arrived && canSave) save(); }, [arrived, canSave]);
   const mobile = variant === "mobile";
   const sectionRef = useRef<HTMLElement>(null);
   // The methods sit near the bottom of the checkout, so bring the code into view.

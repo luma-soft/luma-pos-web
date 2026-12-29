@@ -719,6 +719,7 @@ export function PosClient({
   const posPriceFilterRef = useRef<HTMLDivElement>(null);
   const [submittingMode, setSubmittingMode] = useState<"sale" | "quote" | "booking" | "return" | null>(null);
   const submitting = submittingMode !== null;
+  const savedTransferRef = useRef("");
   const [error, setError] = useState("");
   const [pricingConflictId, setPricingConflictId] = useState<string | null>(null);
   const [refreshingPricing, setRefreshingPricing] = useState(false);
@@ -2081,7 +2082,7 @@ export function PosClient({
   // The unpaid part becomes debt, so it needs a saved customer. Existing invoices being edited keep theirs.
   const partialNeedsCustomer = isInvoiceDraft && payMethod !== "credit" && remaining > 0 && !customerId
     && sourceInvoice?.mode !== "edit" && sourceInvoice?.mode !== "draft_edit";
-  // The QR follows the account and amount on screen; the sale never waits for the bank.
+  // The QR follows the account and amount on screen. The cashier can save the sale at any time; money the bank reports first saves it by itself.
   const transferAccount = transferAccounts.find((account) => account.id === active.transferAccountId) ?? transferAccounts[0] ?? null;
   const transferReference = active.transferReference ?? "";
   const transferQrVisible = isInvoiceDraft && sourceInvoice?.mode !== "draft_edit" && payMethod === "bank_transfer" && !(isPaidInvoiceEdit && amountDue <= 0);
@@ -3074,6 +3075,18 @@ export function PosClient({
     return isReturnDraft
       ? submitReturn()
       : submitOrder(isQuoteDraft ? "quote" : isBookingDraft ? "booking" : "sale");
+  };
+
+  // The bank reported the transfer of the QR on screen: save the invoice as if
+  // the cashier had pressed the button. Once per QR, so a refused sale is left
+  // to the cashier with its message instead of being retried in a loop.
+  const canAutoSaveTransfer = transferQrVisible && !submitting && !refreshingPricing && !pricingRoutePending
+    && cart.length > 0 && Boolean(data.warehouse) && !partialNeedsCustomer;
+  const saveReceivedTransfer = (reference: string, amount: number) => {
+    const key = `${reference}:${amount}`;
+    if (savedTransferRef.current === key) return;
+    savedTransferRef.current = key;
+    void submitActiveDraft();
   };
 
   /** Mở in phiếu tạm theo khổ của mẫu in. */
@@ -4293,6 +4306,8 @@ export function PosClient({
                   onAccountChange={setTransferAccountId}
                   amount={payableAmount}
                   reference={transferReference}
+                  canSave={canAutoSaveTransfer}
+                  onReceived={saveReceivedTransfer}
                 />
               )}
 
@@ -4499,6 +4514,8 @@ export function PosClient({
                 onAccountChange={setTransferAccountId}
                 amount={payableAmount}
                 reference={transferReference}
+                canSave={canAutoSaveTransfer}
+                onReceived={saveReceivedTransfer}
               />
             ) : null,
           }}
