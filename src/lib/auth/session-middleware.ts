@@ -3,7 +3,7 @@ import type { LumaAuthenticatedUser } from "@backend/lib/auth/lumapos-auth";
 import { Routes } from "@/lib/routes";
 import { ONLINE_SALES_ENABLED } from "@/lib/features";
 import { AUTH_SESSION_COOKIE } from "@/lib/auth/provider";
-import { requestBackend } from "@/lib/backend/rpc";
+import { BackendUnavailableError, requestBackend } from "@/lib/backend/rpc";
 import { forwardApiRequest } from "@/lib/backend/api-forward";
 
 const CACHE_MS = 30_000;
@@ -22,11 +22,20 @@ async function sessionUser(token: string, request: NextRequest): Promise<LumaAut
   const cached = sessions.get(token);
   if (cached && now - cached.at < CACHE_MS) return cached.user;
   const { reply } = await requestBackend("lib/auth/web-session-check.ts#getWebSessionUser", [token], request.headers);
-  const user = reply.status === "ok" ? (reply.value as LumaAuthenticatedUser | null) : null;
+  // A failed check (database restarting, …) is not "signed out": do not cache it.
+  if (reply.status !== "ok") throw new BackendUnavailableError(`session check: ${reply.status}`);
+  const user = reply.value as LumaAuthenticatedUser | null;
   sessions.delete(token);
   sessions.set(token, { user, at: now });
   if (sessions.size > CACHE_LIMIT) sessions.delete(sessions.keys().next().value!);
   return user;
+}
+
+function serverUnavailable() {
+  return new NextResponse(
+    `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hải Đăng POS</title><body style="font:16px/1.5 -apple-system,sans-serif;margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;background:#F2F2F7;color:#1c1c1e"><p style="margin:0">Máy chủ chưa sẵn sàng. Thử lại sau ít giây.<br>The server is not ready. Try again in a moment.</p><a href="" style="color:#0b63e5;font-weight:600">Thử lại / Retry</a></body></html>`,
+    { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "5" } },
+  );
 }
 
 export async function updateLumaSession(request: NextRequest) {
@@ -53,7 +62,15 @@ export async function updateLumaSession(request: NextRequest) {
   // API requests go to the backend, which checks the session itself.
   if (isApiPath) return forwardApiRequest(request);
 
-  const user = token ? await sessionUser(token, request) : null;
+  let user: LumaAuthenticatedUser | null = null;
+  try {
+    if (token) user = await sessionUser(token, request);
+  } catch (error) {
+    if (!(error instanceof BackendUnavailableError)) throw error;
+    // Keep the session: the service worker answers a 503 with the offline
+    // screens, while a redirect would ask a signed-in user to sign in again.
+    if (!isPublic) return serverUnavailable();
+  }
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

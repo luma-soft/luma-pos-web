@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ArrowLeft, Printer, Settings2 } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { printWindow } from "@/lib/print/print-window";
 import type { PaperSize, PrintTemplate } from "@/lib/print/template";
 
 const SIZES: { id: PaperSize; label: string }[] = [
@@ -45,7 +46,7 @@ export function PrintToolbar({
       </Link>
       <span className="min-w-0 flex-1 text-sm font-semibold lg:flex-none">{t("print.title")}</span>
       <button
-        onClick={() => window.print()}
+        onClick={() => printWindow()}
         className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 lg:order-last lg:min-h-0 lg:min-w-0"
       >
         <Printer className="h-4 w-4" />

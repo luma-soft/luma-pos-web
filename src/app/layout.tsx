@@ -8,8 +8,10 @@ import { ServiceWorkerRegister } from "@/components/sw-register";
 import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
 import { PageScrollbarWidth } from "@/components/page-scrollbar-width";
 import { ConfirmDialogProvider } from "@/components/confirm-dialog-provider";
+import { PrintShareSheet } from "@/components/print/print-share-sheet";
 import { DismissKeyboardOnOutsidePress } from "@/components/dismiss-keyboard-on-outside-press";
 import { DATA_TABLE_FILL_INIT } from "@/lib/data-table-fill";
+import { PWA_LAUNCH_IMAGES } from "@/lib/pwa-launch-images";
 import { PREFERENCE_INIT } from "@/lib/theme/client-preference";
 import "./globals.css";
 
@@ -17,7 +19,9 @@ export const metadata: Metadata = {
   title: "Hải Đăng POS",
   description: "Hải Đăng POS — Quản lý bán hàng",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Hải Đăng POS" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Hải Đăng POS", startupImage: PWA_LAUNCH_IMAGES },
+  // Next writes only the unprefixed name; iOS ignores the launch images without this one.
+  other: { "apple-mobile-web-app-capable": "yes" },
   icons: { icon: "/icon-192.png", apple: "/icon-180.png" },
   // iOS Safari wraps phone numbers in tel: links before React hydrates, which
   // breaks hydration (e.g. store phone in print previews). Links are explicit.
@@ -63,6 +67,7 @@ export default async function RootLayout({
         <IntlClientProvider locale={locale} timeZone={timeZone} messages={clientMessages(messages)}>
           <DismissKeyboardOnOutsidePress />
           <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+          <PrintShareSheet />
         </IntlClientProvider>
       </body>
     </html>

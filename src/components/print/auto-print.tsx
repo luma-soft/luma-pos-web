@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useModalClose } from "@/components/use-modal-close";
+import { printWindow } from "@/lib/print/print-window";
 import { waitForPrintImages } from "@/lib/print/wait-for-images";
 
 export function AutoPrint({ closeHref, printTitle }: { closeHref: string; printTitle?: string }) {
@@ -40,7 +41,7 @@ export function AutoPrint({ closeHref, printTitle }: { closeHref: string; printT
     window.addEventListener("afterprint", close, { once: true });
     let cancelled = false;
     void waitForPrintImages(document.querySelectorAll<HTMLImageElement>(".print-document-root img")).then(() => {
-      if (!cancelled) window.print();
+      if (!cancelled) printWindow();
     });
     return () => {
       cancelled = true;

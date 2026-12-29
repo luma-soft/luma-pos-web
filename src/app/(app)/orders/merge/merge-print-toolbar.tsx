@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
+import { printWindow } from "@/lib/print/print-window";
 
 export function MergePrintToolbar({
   backHref,
@@ -27,7 +28,7 @@ export function MergePrintToolbar({
       </div>
       <button
         type="button"
-        onClick={() => window.print()}
+        onClick={() => printWindow()}
         className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
       >
         <Printer className="h-4 w-4" />

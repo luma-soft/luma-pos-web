@@ -16,6 +16,7 @@ import { cameraQuotePrice, resolveCameraIpQuoteDefaults } from "@/lib/camera-quo
 import type { CameraQuoteSettings } from "@/lib/camera-quote-settings";
 import { formatCurrency } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { printWindow } from "@/lib/print/print-window";
 
 type SystemSize = "4" | "8" | "16";
 type CameraType = "bullet2" | "bullet4" | "dome4" | "ptz4";
@@ -263,7 +264,7 @@ export function HikvisionQuoteClient({ backLabel, catalogReady, cameraQuoteSetti
       window.removeEventListener("afterprint", cleanUp);
     };
     window.addEventListener("afterprint", cleanUp);
-    window.print();
+    printWindow();
     window.setTimeout(cleanUp, 60_000);
   }
 

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { ChevronDown, Printer } from "lucide-react";
 import { FloatingMenuPortal } from "@/components/ui/floating-menu-portal";
+import { printWindow } from "@/lib/print/print-window";
 import type { PrintTemplate } from "@/lib/print/template-shared";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +46,7 @@ export function PrintTemplateMenu({
       if (!frameWindow) return;
       const remove = () => frame.remove();
       frameWindow.addEventListener("afterprint", remove, { once: true });
-      frameWindow.print();
+      printWindow(frameWindow);
     };
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.contentWindow || event.data?.type !== "luma-print-ready") return;

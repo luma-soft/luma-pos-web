@@ -162,6 +162,7 @@ import {
   type PosAiUnresolvedItem,
 } from "@/lib/pos/ai-cart-resolution";
 import { buildPrintPaymentQr, formatPrintPaymentReference, resolvePrintPaymentQrAccount, type PrintPaymentQr } from "@/lib/print/payment-qr";
+import { printWindow } from "@/lib/print/print-window";
 import { waitForPrintImages } from "@/lib/print/wait-for-images";
 import { isSellPriceBelowPurchase, purchasePriceForSoldUnit } from "@/lib/pos/below-purchase-warning";
 import { calculateTaxBreakdown } from "@/lib/tax/calculations";
@@ -827,7 +828,7 @@ export function PosClient({
     window.addEventListener("afterprint", restore, { once: true });
     let cancelled = false;
     void waitForPrintImages(document.querySelectorAll<HTMLImageElement>(".pos-print-root img")).then(() => {
-      if (!cancelled) window.print();
+      if (!cancelled) printWindow();
     });
     return () => {
       cancelled = true;

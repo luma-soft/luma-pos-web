@@ -1,6 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes } from "react";
+import { printWindow } from "@/lib/print/print-window";
 
 export function DirectPrintButton({
   href,
@@ -19,7 +20,7 @@ export function DirectPrintButton({
       const frameWindow = frame.contentWindow;
       if (!frameWindow) return;
       frameWindow.addEventListener("afterprint", () => frame.remove(), { once: true });
-      frameWindow.print();
+      printWindow(frameWindow);
     };
     window.addEventListener("message", onMessage);
     frame.src = url.toString();

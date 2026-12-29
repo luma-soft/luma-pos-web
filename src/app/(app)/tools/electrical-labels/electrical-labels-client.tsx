@@ -25,6 +25,7 @@ import {
   Text,
 } from "@/components/ui";
 import styles from "./electrical-labels.module.css";
+import { printWindow } from "@/lib/print/print-window";
 
 type ModuleCount = 1 | 2 | 3 | 4;
 type ColorStyle = "none" | "stripe" | "border" | "fill" | "mono";
@@ -238,7 +239,7 @@ export function ElectricalLabelsClient() {
       window.removeEventListener("afterprint", cleanUp);
     };
     window.addEventListener("afterprint", cleanUp);
-    window.print();
+    printWindow();
     window.setTimeout(cleanUp, 60_000);
   };
 

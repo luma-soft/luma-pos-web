@@ -3,7 +3,7 @@
    tenant/user data). NEVER persist authenticated HTML/RSC/API.
    The shell reads only the device's own scoped IndexedDB data
    (src/lib/offline/pos-boot-snapshot.ts, Product Catalog). */
-const CACHE = "lumapos-static-v17";
+const CACHE = "lumapos-static-v18";
 const SHELL_CACHE = "lumapos-offline-shell-v2";
 const APP_SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-180.png"];
 const OFFLINE_DOCUMENT = "/offline.html";
@@ -31,7 +31,10 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     // Required: a generic offline fallback with NO tenant/user/order data.
-    await cache.add(OFFLINE_DOCUMENT);
+    // A redirect (to the login page) must fail the install, not become the notice.
+    const notice = await fetch(OFFLINE_DOCUMENT, { cache: "no-store" });
+    if (!notice.ok || notice.redirected) throw new Error("offline notice unavailable");
+    await cache.put(OFFLINE_DOCUMENT, notice);
     await Promise.all(APP_SHELL.map((url) => cache.add(url).catch(() => {})));
     await self.skipWaiting();
   })());
