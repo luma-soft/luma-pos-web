@@ -212,7 +212,7 @@ test("saving a product does not revalidate the whole app layout", () => {
   expect(productVariantActions).toContain("if (!options.deferInventoryRefresh) revalidateAppDataPage(Routes.Inventory);");
   expect(productVariantActions).not.toContain('revalidateAppData("/(app)", "layout")');
   expect(productForm).toContain("scheduleAppDataRefreshOnReturn(Routes.Inventory)");
-  expect(appDataSyncProvider).toContain("startTransition(() => {");
+  expect(appDataSyncProvider).toContain("startRevalidate(() => {");
   expect(appDataSyncProvider).toContain("router.refresh();");
   expect(appDataSyncProvider).toContain("shouldRefreshDeferredAppPath({");
   expect(deferredAppRouteRefresh).toContain("pendingPath === currentPath && !modalOpen");

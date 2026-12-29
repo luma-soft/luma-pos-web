@@ -4,10 +4,11 @@ import { OVERLAY_ONLY_PARAMS } from "@/lib/list-return-navigation";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FloatingMenuPortal } from "@/components/ui/floating-menu-portal";
 import { Fragment, isValidElement, type ReactNode, type SyntheticEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Columns3, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
+import { useModalSearchParams } from "@/lib/use-modal-search-params";
 import { DETAIL_TAB_PARAM } from "@/lib/use-url-tab";
 import { DATA_TABLE_FILL_ATTRIBUTE, dataTableFillHeight } from "@/lib/data-table-fill";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
@@ -281,7 +282,7 @@ export function DataTableShell<T>({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const params = useSearchParams();
+  const params = useModalSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
   const desktopTableRef = useRef<HTMLDivElement>(null);
   const [availableHeight, setAvailableHeight] = useState<number | null>(null);

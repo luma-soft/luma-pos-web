@@ -14,7 +14,7 @@ import { OrderDetailLink } from "@/components/order-detail-link";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Ban,
@@ -44,6 +44,7 @@ import { CustomerCreateDialog } from "@/components/partners/customer-create-dial
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Routes } from "@/lib/routes";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
+import { useModalSearchParams } from "@/lib/use-modal-search-params";
 import { detailReturnAction, RETURN_TO_PARAM } from "@/lib/detail-return";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { setCustomerActive } from "@/lib/actions/partners";
@@ -221,7 +222,7 @@ function CustomerRows({
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = useModalSearchParams();
   const { rows: loadedRows, footer: loadMoreFooter } = useMobileLoadMore(data.rows, loadMore, (row) => row.id);
   const phone = usePhoneLayout();
   // NativeCustomerFilterSelection.activeCount: date and amount ranges count once each.

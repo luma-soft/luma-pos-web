@@ -6,7 +6,6 @@ import { productLineDisplayName } from "@/lib/products/variant-presentation";
 
 import { type ReactNode, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Copy, FilePenLine, ReceiptText } from "lucide-react";
 import { PurchaseCancelButton } from "../../purchases/purchase-cancel-button";
@@ -22,6 +21,7 @@ import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-
 import { modalActionSizeClassName } from "@/components/ui/button-variants";
 import { Routes } from "@/lib/routes";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
+import { useModalSearchParams } from "@/lib/use-modal-search-params";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import type { getPurchase, getPurchases } from "@/lib/data/inventory";
 import type { PrintTemplate } from "@/lib/print/template-shared";
@@ -88,7 +88,7 @@ function RouteAwarePurchaseDetailModal({
   purchase: PurchaseRow | null;
   printTemplates: Pick<PrintTemplate, "id" | "name" | "paperDefault">[];
 }) {
-  const searchParams = useSearchParams();
+  const searchParams = useModalSearchParams();
   const close = useCallback(() => updateModalUrlQuery({ detailPurchaseId: null }), []);
   const visiblePurchase = searchParams.get("detailPurchaseId") === purchase?.id ? purchase : null;
 

@@ -76,6 +76,7 @@ import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { modalActionSizeClassName } from "@/components/ui/button-variants";
 import { positionFloatingMenu } from "@/lib/floating-menu-position";
 import { updateModalUrlQuery } from "@/lib/modal-url-query";
+import { useModalSearchParams } from "@/lib/use-modal-search-params";
 import { unitPriceInBook } from "@/lib/pos/price-book-price";
 import {
   displayedUnitStock,
@@ -1120,7 +1121,7 @@ export function ProductDetailView({
 }) {
   const t = useTranslations();
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useModalSearchParams();
   const variantPickerId = useId();
   const [tab, setTab] = useUrlTab<ProductExpandTab>(DETAIL_TAB_PARAM, PRODUCT_EXPAND_TABS, "info");
   const group = product.variantGroup;

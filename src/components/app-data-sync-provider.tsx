@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { shouldRefreshDeferredAppPath } from "@/lib/sync/deferred-app-route-refresh";
 import { rememberListLocation } from "@/lib/list-return-navigation";
+import { setRouterRefreshing } from "@/lib/modal-url-query";
 
 const AppDataRevisionContext = createContext<string | null>(null);
 const RefreshOnReturnContext = createContext<((path: string) => void) | null>(null);
@@ -37,7 +38,15 @@ export function AppDataSyncProvider({
   const pendingRefreshPathsRef = useRef<Set<string>>(new Set());
   const [localRevision, setLocalRevision] = useState(0);
   const [refreshing, startRefresh] = useTransition();
+  const [revalidating, startRevalidate] = useTransition();
   const currentRevision = localRevision ? `${revision}:${localRevision}` : revision;
+
+  // Modals opened meanwhile must not wait for the refresh (lib/modal-url-query).
+  const routerRefreshing = refreshing || revalidating;
+  useEffect(() => {
+    setRouterRefreshing(routerRefreshing);
+    return () => setRouterRefreshing(false);
+  }, [routerRefreshing]);
 
   const scheduleRefreshOnReturn = useCallback((path: string) => {
     pendingRefreshPathsRef.current.add(path);
@@ -69,7 +78,7 @@ export function AppDataSyncProvider({
     if (!navigator.onLine) return;
     routeFetchedAt.set(routeKey, now);
     const frame = window.requestAnimationFrame(() => {
-      startTransition(() => {
+      startRevalidate(() => {
         setLocalRevision((current) => current + 1);
         router.refresh();
       });
@@ -93,7 +102,7 @@ export function AppDataSyncProvider({
 
     pendingRefreshPathsRef.current.delete(pathname);
     const frame = window.requestAnimationFrame(() => {
-      startTransition(() => {
+      startRevalidate(() => {
         setLocalRevision((current) => current + 1);
         router.refresh();
       });
