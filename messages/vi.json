@@ -291,7 +291,6 @@
       "description": "Diễn giải",
       "amount": "Số tiền",
       "salesOfDay": "Doanh thu bán hàng trong ngày ({sales} hóa đơn)",
-      "salesAndReturns": "Doanh thu bán hàng trong ngày ({sales} hóa đơn, đã trừ {returns} phiếu trả)",
       "returnsOfDay": "Giảm doanh thu do trả hàng ({returns} phiếu trả)",
       "openDay": "Xem chứng từ ngày {date}",
       "total": "Tổng cộng",
@@ -304,7 +303,7 @@
       "taxUnknown": "Chưa tính được thuế cho khoảng ngày này. Hãy chọn các ngày trong cùng một năm, từ 2026.",
       "taxNotDue": "Doanh thu từ đầu năm chưa vượt 1 tỷ đồng nên chưa phải nộp thuế.",
       "taxCoversFrom": "Thuế tính trên doanh thu từ {date} vì trong kỳ này doanh thu vượt 1 tỷ đồng.",
-      "hint": "Mỗi ngày một dòng tổng, đã trừ hàng trả. Sổ này cửa hàng tự lưu, không phải nộp cho cơ quan thuế."
+      "hint": "Mỗi ngày một dòng tiền bán; có trả hàng thì thêm một dòng trừ. Sổ này cửa hàng tự lưu, không phải nộp cho cơ quan thuế."
     },
     "otherTaxTypes": {
       "excise": "Thuế tiêu thụ đặc biệt",

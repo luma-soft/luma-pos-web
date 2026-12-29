@@ -27,11 +27,12 @@ export function bookPeriodText(from: string, toExclusive: string) {
 }
 
 function entryText({ saleCount, returnCount }: DailyRevenueEntry) {
-  if (!saleCount) return `Giảm doanh thu do trả hàng (${returnCount} phiếu trả)`;
-  return `Doanh thu bán hàng trong ngày (${saleCount} hóa đơn${returnCount ? `, đã trừ ${returnCount} phiếu trả` : ""})`;
+  return returnCount
+    ? `Giảm doanh thu do trả hàng (${returnCount} phiếu trả)`
+    : `Doanh thu bán hàng trong ngày (${saleCount} hóa đơn)`;
 }
 
-/** The revenue book of Circular 152/2025/TT-BTC, one line per day: S1a without tax, S2a and S2b by activity. */
+/** The revenue book of Circular 152/2025/TT-BTC, the sales and the returns of each day: S1a without tax, S2a and S2b by activity. */
 export function revenueBookSheet({ code, from, toExclusive, book, taxpayer }: RevenueBookDocument): Sheet {
   const plain = code === "S1a-HKD";
   const columns = plain ? [16, 82, 22] : [40, 14, 52, 20];

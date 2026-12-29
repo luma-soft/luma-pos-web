@@ -291,7 +291,6 @@
       "description": "Description",
       "amount": "Amount",
       "salesOfDay": "Sales revenue of the day ({sales} invoices)",
-      "salesAndReturns": "Sales revenue of the day ({sales} invoices, less {returns} returns)",
       "returnsOfDay": "Revenue reduced by returns ({returns} returns)",
       "openDay": "See documents of {date}",
       "total": "Total",
@@ -304,7 +303,7 @@
       "taxUnknown": "The tax for these days cannot be worked out. Choose days within one year, from 2026.",
       "taxNotDue": "Revenue has not passed 1 billion this year, so no tax is due.",
       "taxCoversFrom": "The tax covers revenue from {date} because revenue passes 1 billion in this period.",
-      "hint": "One total per day, less returns. The store keeps this book; it is not sent to the tax office."
+      "hint": "One line of sales per day; returns go on their own line below, as a minus. The store keeps this book; it is not sent to the tax office."
     },
     "otherTaxTypes": {
       "excise": "Excise tax",

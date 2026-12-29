@@ -34,7 +34,7 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = {
   tab?: string;
-  /** Revenue book: one total per day (default) or single documents. */
+  /** Revenue book: totals per day (default) or single documents. */
   view?: string;
   year?: string;
   period?: string;

@@ -288,7 +288,7 @@ function usePeriod() {
   };
 }
 
-/** The revenue book: one total per day, or the documents behind it. */
+/** The revenue book: totals per day, or the documents behind it. */
 function MobileRevenueBook() {
   const t = useTranslations("mobile.accounting");
   const td = useTranslations("accounting.dailyBook");
@@ -351,14 +351,16 @@ function MobileDays({ days, total, from, incomeTax }: { days: NonNullable<Revenu
   const t = useTranslations("accounting.dailyBook");
   const f = useReportFormat();
   const { groups, tax } = days;
-  const describe = (entry: DailyRevenueEntry) => t(!entry.saleCount ? "returnsOfDay" : entry.returnCount ? "salesAndReturns" : "salesOfDay", { sales: entry.saleCount, returns: entry.returnCount });
+  const describe = (entry: DailyRevenueEntry) => entry.returnCount
+    ? t("returnsOfDay", { returns: entry.returnCount })
+    : t("salesOfDay", { sales: entry.saleCount });
   if (groups.length === 0) return <p className="px-4 py-10 text-center text-[15px] text-ios-label-secondary">{t("empty")}</p>;
   return (
     <>
       {groups.map((group) => (
         <Section key={`${group.activityId}-${group.vatRate}-${group.pitRate}`} title={group.activityName} warn={!group.activityId}>
-          {group.entries.toReversed().map((entry) => (
-            <Link key={entry.day} href={bookHref("documents", entry.day, entry.day)} className="flex items-center gap-3 border-b border-border px-4 py-3 active:bg-black/[0.04]">
+          {group.entries.toSorted((a, b) => b.day.localeCompare(a.day)).map((entry) => (
+            <Link key={`${entry.day}-${entry.returnCount ? "return" : "sale"}`} href={bookHref("documents", entry.day, entry.day)} className="flex items-center gap-3 border-b border-border px-4 py-3 active:bg-black/[0.04]">
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3 text-[17px]">
                   <span className="font-semibold">{viDay(entry.day)}</span>

@@ -5,14 +5,13 @@ import type { DailyRevenueBook, DailyRevenueEntry } from "@/lib/data/daily-reven
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency } from "@/lib/utils";
 
-/** The revenue book with one total per day, newest day first; a day opens its documents. */
+/** The sales and the returns of each day, newest day first; a day opens its documents. */
 export async function DailyRevenueTable({ book, from, incomeTax }: { book: DailyRevenueBook; from: string; incomeTax: boolean }) {
   const t = await getTranslations("accounting.dailyBook");
   const { tax } = book;
-  const describe = (entry: DailyRevenueEntry) => {
-    const key = !entry.saleCount ? "returnsOfDay" : entry.returnCount ? "salesAndReturns" : "salesOfDay";
-    return t(key, { sales: entry.saleCount, returns: entry.returnCount });
-  };
+  const describe = (entry: DailyRevenueEntry) => entry.returnCount
+    ? t("returnsOfDay", { returns: entry.returnCount })
+    : t("salesOfDay", { sales: entry.saleCount });
   if (book.groups.length === 0) {
     return <div className="rounded-card border border-border bg-surface p-12 text-center text-sm text-slate-500 shadow-e1">{t("empty")}</div>;
   }
@@ -41,8 +40,8 @@ export async function DailyRevenueTable({ book, from, incomeTax }: { book: Daily
                 <td colSpan={4} className={cn(cell, "font-bold", !group.activityId && "text-warn")}>{group.activityName}</td>
               </tr>
             )}
-            {group.entries.toReversed().map((entry) => (
-              <tr key={entry.day} className="border-t border-border hover:bg-surface-2/60">
+            {group.entries.toSorted((a, b) => b.day.localeCompare(a.day)).map((entry) => (
+              <tr key={`${entry.day}-${entry.returnCount ? "return" : "sale"}`} className="border-t border-border hover:bg-surface-2/60">
                 <td className={cell}>
                   <Link
                     href={`${Routes.Accounting}?tab=revenue&view=documents&period=custom&from=${entry.day}&to=${entry.day}`}
