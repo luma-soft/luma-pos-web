@@ -2837,6 +2837,7 @@
       "qrAlt": "VietQR payment code",
       "enlarge": "Enlarge the QR for the customer",
       "account": "Receiving account",
+      "refundAccount": "Account the refund leaves from",
       "content": "Content",
       "received": "Money received",
       "noAmount": "Enter a transfer amount above 0.",

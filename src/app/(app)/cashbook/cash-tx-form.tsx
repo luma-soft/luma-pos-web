@@ -69,9 +69,9 @@ export function CashTxForm({ initialType, initialFund = "cash", initialAccountId
     if (!complete || busy) return;
     setBusy(true);
     setError("");
-    const failure = await save();
+    const errorKey = await save();
     setBusy(false);
-    if (failure) setError(t(failure as never));
+    if (errorKey) setError(t(errorKey as never));
   }
 
   if (phone) {

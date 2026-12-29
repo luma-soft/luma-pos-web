@@ -25,6 +25,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
+import { transferAccountOption, useTransferAccounts } from "@/components/use-transfer-accounts";
 import { createPurchaseReturn, updatePurchaseReturn } from "@/lib/actions/purchase-returns";
 import type { AiActionPreview } from "@/lib/ai/actions";
 import type { PurchaseFormOptions } from "@/lib/data/inventory";
@@ -104,6 +105,9 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   const [vatRate, setVatRate] = useState(Number(initial?.vatRate ?? 0));
   const [refundAmount, setRefundAmount] = useState(Number(initial?.refundAmount ?? 0));
   const [refundMethod, setRefundMethod] = useState<"cash" | "bank_transfer">(initial?.refundMethod === "bank_transfer" ? "bank_transfer" : "cash");
+  const [chosenAccountId, setChosenAccountId] = useState(initial?.refundBankAccountId ?? "");
+  const { accounts } = useTransferAccounts(refundMethod === "bank_transfer");
+  const bankAccountId = (accounts?.find((account) => account.id === chosenAccountId) ?? accounts?.find((account) => account.isDefault) ?? accounts?.[0])?.id ?? "";
   const [applyDebt, setApplyDebt] = useState(initial ? Number(initial.debtAmount) > 0 : true);
   const [editedDebt, setEditedDebt] = useState(Number(initial?.debtAmount ?? 0));
   const [note, setNote] = useState(initial?.note ?? "");
@@ -295,6 +299,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
       vatRate,
       refundAmount: clampedRefund,
       refundMethod: clampedRefund > 0 ? refundMethod : null,
+      ...(clampedRefund > 0 && refundMethod === "bank_transfer" && bankAccountId ? { bankAccountId } : {}),
       debtAmount,
       note: note || undefined,
       occurredAt: documentTimeDate(occurredAt),
@@ -652,6 +657,20 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
               </div>
               <MoneyInput value={refundAmount || ""} placeholder="0" onChange={(value) => setRefundAmount(value ?? 0)} className={cn(numCls, "w-36")} />
             </div>
+            {refundMethod === "bank_transfer" && accounts && accounts.length > 1 && (
+              <div className="space-y-1">
+                <span className="block text-slate-500">{t("pos.transfer.account")}</span>
+                <Select
+                  size="sm"
+                  aria-label={t("pos.transfer.account")}
+                  value={bankAccountId}
+                  onValueChange={setChosenAccountId}
+                  options={accounts.map(transferAccountOption)}
+                  rootClassName="w-full"
+                  className="w-full min-w-0"
+                />
+              </div>
+            )}
             <label className="flex min-h-11 min-w-11 items-center justify-between gap-3 rounded-lg border border-border-soft px-3 py-2 max-lg:hidden lg:min-h-0 lg:min-w-0">
               <span className="text-slate-600 dark:text-slate-300">{t("purchaseReturns.applyDebt")}</span>
               <Checkbox checked={applyDebt} onChange={(event) => setApplyDebt(event.target.checked)}  />

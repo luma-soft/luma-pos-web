@@ -2837,6 +2837,7 @@
       "qrAlt": "Mã thanh toán VietQR",
       "enlarge": "Phóng to mã QR cho khách quét",
       "account": "Tài khoản nhận tiền",
+      "refundAccount": "Tài khoản chuyển tiền trả khách",
       "content": "Nội dung",
       "received": "Đã nhận tiền",
       "noAmount": "Nhập số tiền chuyển khoản lớn hơn 0.",

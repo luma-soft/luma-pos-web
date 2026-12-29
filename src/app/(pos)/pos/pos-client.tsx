@@ -19,6 +19,7 @@ import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { editSettlement } from "@/lib/pos/edit-settlement";
 import { calculateRefund, pickReturnLines, type RefundBasis } from "@backend/lib/returns/refund-allocation";
 import { OverpaySummary, type OverpayChoice } from "@/components/pos/overpay-summary";
+import { RefundAccountPicker } from "@/components/pos/refund-account-picker";
 import { preloadQrEncoder, TransferQr, type TransferAccount } from "@/components/pos/transfer-qr";
 import { createTransferReference } from "@/lib/pos/transfer-reference";
 import { createPortal } from "react-dom";
@@ -2086,6 +2087,11 @@ export function PosClient({
   const transferAccount = transferAccounts.find((account) => account.id === active.transferAccountId) ?? transferAccounts[0] ?? null;
   const transferReference = active.transferReference ?? "";
   const transferQrVisible = isInvoiceDraft && sourceInvoice?.mode !== "draft_edit" && payMethod === "bank_transfer" && !(isPaidInvoiceEdit && amountDue <= 0);
+  // Money given back by transfer: a return, or an edit that lowers a paid invoice.
+  const refundsByTransfer = payMethod === "bank_transfer" && (isReturnDraft || (isInvoiceDraft && settlement.refund > 0));
+  const refundAccountPicker = (variant: "desktop" | "mobile") => refundsByTransfer && (
+    <RefundAccountPicker variant={variant} accounts={transferAccounts} accountId={transferAccount?.id ?? ""} onAccountChange={setTransferAccountId} />
+  );
   const owedNotice = payMethod === "credit" || remaining <= 0
     ? null
     : partialNeedsCustomer ? t("pos.errors.partialNeedsCustomer") : t("pos.willOweAmount", { amount: formatCurrency(remaining) });
@@ -2862,7 +2868,7 @@ export function PosClient({
           : payMethod === "bank_transfer" || (isPaidInvoiceEdit && !(overpaid > 0 && overpayChoice === "credit")) ? selectedPayableAmount : paid,
         ...(isCheckoutMode && payMethod === "bank_transfer" && selectedPayableAmount > 0 && transferAccount
           ? { bankAccountId: transferAccount.id, reference: transferReference || undefined }
-          : {}),
+          : isCheckoutMode && refundsByTransfer && transferAccount ? { bankAccountId: transferAccount.id } : {}),
         ...(isCheckoutMode && payMethod !== "bank_transfer" && overpaid > 0 ? { excess: overpayChoice } : {}),
         // Edits: the amount is money collected now, on top of what was paid.
         ...(sourceInvoice?.mode === "edit" ? { scope: "additional" as const } : {}),
@@ -3039,6 +3045,7 @@ export function PosClient({
         priceBookId: priceBook || null,
         reason: "other",
         refundMethod: payMethod === "credit" ? "debt_deduct" as const : payMethod,
+        bankAccountId: refundsByTransfer ? transferAccount?.id : undefined,
         note: orderNote || undefined,
         occurredAt: documentTimeDate(saleTime),
         items: cart.filter((l) => l.quantity > 0).map((l) => ({
@@ -4278,6 +4285,7 @@ export function PosClient({
                 <span className="text-slate-500">{t("returns.totalRefund")}</span>
                 <span className="font-semibold tabular-nums text-er">{formatCurrency(total)}</span>
               </div>
+              {refundAccountPicker("desktop")}
             </>
           ) : isInvoiceDraft ? (
             <>
@@ -4341,6 +4349,7 @@ export function PosClient({
                   onChoice={setOverpayChoice}
                 />
               )}
+              {refundAccountPicker("desktop")}
             </>
           ) : (
             <div className="flex justify-between rounded-lg border border-border bg-surface-2 px-3 py-2">
@@ -4506,7 +4515,7 @@ export function PosClient({
               isCredit: payMethod === "credit",
               owedNotice,
             },
-            qr: transferQrVisible ? (
+            transfer: transferQrVisible ? (
               <TransferQr
                 variant="mobile"
                 accounts={transferAccounts}
@@ -4517,7 +4526,7 @@ export function PosClient({
                 canSave={canAutoSaveTransfer}
                 onReceived={saveReceivedTransfer}
               />
-            ) : null,
+            ) : refundAccountPicker("mobile"),
           }}
           notice={isDraftEditMode ? t("pos.invoiceEdit.draftPaymentHint") : isMergeMode ? t("pos.invoiceEdit.mergeFootnote") : isEditMode ? t("pos.invoiceEdit.editFootnote") : undefined}
           timeField={saleTimeField}

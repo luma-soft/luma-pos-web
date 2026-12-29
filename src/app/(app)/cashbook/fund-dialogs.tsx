@@ -45,9 +45,9 @@ export function CashbookFormDialog({ title, submitLabel, canSubmit, onSubmit, on
     if (!canSubmit || busy) return;
     setBusy(true);
     setError(null);
-    const failure = await onSubmit();
+    const errorKey = await onSubmit();
     setBusy(false);
-    if (failure) setError(t.has(failure as never) ? t(failure as never) : t("errors.serverError"));
+    if (errorKey) setError(t.has(errorKey as never) ? t(errorKey as never) : t("errors.serverError"));
   }
 
   return (

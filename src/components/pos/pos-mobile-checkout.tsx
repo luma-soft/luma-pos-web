@@ -49,8 +49,8 @@ type Payment = {
   /** Paid above the total: give change or keep it as customer credit. */
   overpay?: ReactNode;
   } | null;
-  /** The VietQR of a transfer, above the amount it follows. */
-  qr: ReactNode;
+  /** The VietQR of a transfer, above the amount it follows, or the account a refund leaves from. */
+  transfer: ReactNode;
 };
 
 const METHOD_ICON: Record<PosCheckoutMethod, LucideIcon> = { cash: Banknote, bank_transfer: QrCode, credit: UserRound };
@@ -219,7 +219,7 @@ export function PosMobileCheckout({
           </section>
         )}
 
-        {payment?.qr}
+        {payment?.transfer}
         {payment?.paid && <PaidSection total={payment.paid.due ?? total} paid={payment.paid} />}
 
         <fieldset className={cn("min-w-0", card, "space-y-3")}>
