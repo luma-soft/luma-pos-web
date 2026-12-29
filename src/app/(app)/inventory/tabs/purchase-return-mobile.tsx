@@ -16,6 +16,7 @@ import { deletePurchaseReturn } from "@/lib/actions/purchase-returns";
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import type { getPurchaseReturns } from "@/lib/data/purchase-returns";
+import { purchaseReturnLinePricing } from "./purchase-return-line-pricing";
 import { SHOW_WAREHOUSE } from "@/lib/inventory/warehouse-visibility";
 
 export type PurchaseReturnRow = Awaited<ReturnType<typeof getPurchaseReturns>>["rows"][number];
@@ -63,23 +64,6 @@ export function PurchaseReturnMobileRow({ row, onOpen }: { row: PurchaseReturnRo
       </span>
     </button>
   );
-}
-
-function linePricing(item: PurchaseReturnRow["items"][number]) {
-  const unitCost = Number(item.unitCost);
-  const quantity = Number(item.quantity);
-  const sourceQuantity = Number(item.sourceQuantity ?? 0);
-  const sourceMultiplier = Number(item.sourceUnitMultiplier) || 1;
-  const returnMultiplier = Number(item.unitMultiplier) || 1;
-  const discountPerUnit = !item.purchaseOrderItemId || sourceQuantity <= 0
-    ? 0
-    : item.sourceDiscountMode === "pct" && item.sourceDiscountInput != null
-      ? unitCost * Number(item.sourceDiscountInput) / 100
-      : Number(item.sourceDiscount ?? 0) / sourceQuantity * returnMultiplier / sourceMultiplier;
-  return {
-    discount: Math.max(0, Math.min(unitCost, discountPerUnit)) * quantity,
-    unitCostAfterDiscount: Math.max(0, unitCost - discountPerUnit),
-  };
 }
 
 /** PurchaseReturnDetailView pushed on phones. */
@@ -140,7 +124,7 @@ export function MobilePurchaseReturnDetail({
 
         <MobileGroupedSection title={t("items", { count: row.items.length })}>
           {row.items.map((item) => {
-            const pricing = linePricing(item);
+            const pricing = purchaseReturnLinePricing(item);
             return (
               <ProductRecordLink key={item.id} productId={item.productId} unitName={item.unitName} deleted={isDeletedProductName(item.productName)} className="block space-y-[5px] px-4 py-ios-row" linkClassName="active:bg-black/[0.04] dark:active:bg-white/[0.06]">
                 <span className="flex items-baseline gap-2">
@@ -150,7 +134,7 @@ export function MobilePurchaseReturnDetail({
                 <span className="block text-[12px] text-ios-label-secondary">
                   {item.sku} · {formatNumber(Number(item.quantity))} {item.unitName} × {formatCurrency(Number(item.returnUnitCost))}
                 </span>
-                {pricing.discount > 0 && <span className="block text-[11px] text-ios-label-secondary">{t("discount")}: {formatCurrency(pricing.discount)}</span>}
+                {pricing.discount > 0 && <span className="block text-[11px] text-ios-label-secondary">{t("discount")}: {pricing.discountPercent != null && `${formatNumber(pricing.discountPercent)}% · `}{formatCurrency(pricing.discount)}</span>}
                 <span className="block text-[11px] text-ios-label-secondary">{t("unitAfterDiscount")}: {formatCurrency(pricing.unitCostAfterDiscount)}</span>
               </ProductRecordLink>
             );

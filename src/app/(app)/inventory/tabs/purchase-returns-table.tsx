@@ -7,6 +7,7 @@ import { productLineDisplayName } from "@/lib/products/variant-presentation";
 
 import { useState, type ReactNode } from "react";
 import { usePhoneLayout } from "@/components/use-phone-layout";
+import { purchaseReturnLinePricing } from "./purchase-return-line-pricing";
 import { MobilePurchaseReturnDetail, PurchaseReturnMobileRow } from "./purchase-return-mobile";
 import { QuickEditDate, QuickEditNoteButton } from "@/components/document-quick-edit";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
@@ -22,26 +23,6 @@ type PurchaseReturnRow = Awaited<ReturnType<typeof getPurchaseReturns>>["rows"][
 function statusClass(status: string) {
   if (status === "draft") return "bg-warn-soft text-warn";
   return "bg-ok-soft text-ok";
-}
-
-function purchaseReturnLinePricing(item: PurchaseReturnRow["items"][number]) {
-  const unitCost = Number(item.unitCost);
-  const quantity = Number(item.quantity);
-  const sourceQuantity = Number(item.sourceQuantity ?? 0);
-  const sourceMultiplier = Number(item.sourceUnitMultiplier) || 1;
-  const returnMultiplier = Number(item.unitMultiplier) || 1;
-  const discountPerUnit = !item.purchaseOrderItemId || sourceQuantity <= 0
-    ? 0
-    : item.sourceDiscountMode === "pct" && item.sourceDiscountInput != null
-      ? unitCost * Number(item.sourceDiscountInput) / 100
-      : Number(item.sourceDiscount ?? 0) / sourceQuantity * returnMultiplier / sourceMultiplier;
-  return {
-    discount: Math.max(0, Math.min(unitCost, discountPerUnit)) * quantity,
-    unitCostAfterDiscount: Math.max(0, unitCost - discountPerUnit),
-    discountPercentage: item.purchaseOrderItemId && item.sourceDiscountMode === "pct" && item.sourceDiscountInput != null
-      ? Number(item.sourceDiscountInput)
-      : null,
-  };
 }
 
 export function PurchaseReturnsTable({ rows: serverRows, loadMore, capabilities }: { rows: PurchaseReturnRow[];
@@ -145,7 +126,7 @@ function ExpandedPurchaseReturn({ row }: { row: PurchaseReturnRow }) {
               <div className="text-xs text-slate-500">{item.sku} · {formatNumber(Number(item.quantity))} {item.unitName}</div>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <span>{t("purchaseReturns.cols.unitCost")}: <b className="tabular-nums">{formatCurrency(Number(item.unitCost))}</b></span>
-                <span className="text-right">{t("orders.cols.discount")}: <b className="tabular-nums">{pricing.discount > 0 ? <>{pricing.discountPercentage != null && `${formatNumber(pricing.discountPercentage)}% · `}{formatCurrency(pricing.discount)}</> : "—"}</b></span>
+                <span className="text-right">{t("orders.cols.discount")}: <b className="tabular-nums">{pricing.discount > 0 ? <>{pricing.discountPercent != null && `${formatNumber(pricing.discountPercent)}% · `}{formatCurrency(pricing.discount)}</> : "—"}</b></span>
                 <span>{t("orders.cols.unitPriceAfterDiscount")}: <b className="tabular-nums">{formatCurrency(pricing.unitCostAfterDiscount)}</b></span>
                 <span className="text-right">{t("purchaseReturns.cols.returnUnitCost")}: <b className="tabular-nums">{formatCurrency(Number(item.returnUnitCost))}</b></span>
               </div>
@@ -154,13 +135,14 @@ function ExpandedPurchaseReturn({ row }: { row: PurchaseReturnRow }) {
           })}
         </div>
         <div className="hidden min-w-0 overflow-x-auto rounded-lg border border-border lg:block">
-          <table className="w-full min-w-[980px] text-sm [&_th]:whitespace-nowrap [&_td:not(:nth-child(2))]:whitespace-nowrap">
+          <table className="w-full min-w-[1060px] text-sm [&_th]:whitespace-nowrap [&_td:not(:nth-child(2))]:whitespace-nowrap">
             <thead>
               <tr className="bg-canvas text-left text-xs uppercase text-slate-500">
                 <th className="px-3 py-2.5 font-semibold">{t("products.fields.sku")}</th>
                 <th className="px-3 py-2.5 font-semibold">{t("orders.cols.product")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("purchaseReturns.cols.qty")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("purchaseReturns.cols.unitCost")}</th>
+                <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.discountPercent")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.discount")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.unitPriceAfterDiscount")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("purchaseReturns.cols.returnUnitCost")}</th>
@@ -181,7 +163,8 @@ function ExpandedPurchaseReturn({ row }: { row: PurchaseReturnRow }) {
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatNumber(Number(item.quantity))}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(Number(item.unitCost))}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-500">{pricing.discount > 0 ? <>{pricing.discountPercentage != null && <div>{formatNumber(pricing.discountPercentage)}%</div>}{formatCurrency(pricing.discount)}</> : "—"}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-slate-500">{pricing.discountPercent != null ? `${formatNumber(pricing.discountPercent)}%` : "—"}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-slate-500">{pricing.discount > 0 ? formatCurrency(pricing.discount) : "—"}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(pricing.unitCostAfterDiscount)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(Number(item.returnUnitCost))}</td>
                     <td className="px-3 py-3 text-right tabular-nums font-semibold">{formatCurrency(Number(item.total))}</td>
