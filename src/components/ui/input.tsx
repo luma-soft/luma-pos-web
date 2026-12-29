@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import type { TxValues } from "./_tx";
 import { DateInput } from "./date-input";
 
-const inputVariants = cva(
+export const inputVariants = cva(
   "flex w-full rounded-lg border bg-surface px-3 text-sm transition-[border-color,background-color] duration-150 placeholder:text-slate-400 focus:border-primary-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {

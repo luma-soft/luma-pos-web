@@ -6306,7 +6306,9 @@
       "refund": "Customer refund",
       "expense": "Expense",
       "cancellation": "Cancellation reversal",
-      "other": "Other"
+      "other": "Other",
+      "transfer": "Fund transfer",
+      "adjustment": "Cash count"
     },
     "notePlaceholder": "Description (required)…",
     "unitLabel": "transactions",
@@ -6330,7 +6332,73 @@
       "reason": "Reason",
       "recordPlaceholder": "For example: customer deposit",
       "dismissPlaceholder": "For example: already collected on invoice DH…"
-    }
+    },
+    "counterparty": "Payer/recipient",
+    "createdBy": "Created by",
+    "fundAll": "All funds",
+    "fundsLabel": "Funds",
+    "searchPlaceholder": "Search code, description, payer/recipient",
+    "timeLabel": "Period",
+    "categoryLabel": "Category",
+    "allCategories": "All categories",
+    "emptyFiltered": "No voucher matches the filters",
+    "listed": "{count, plural, one {# voucher} other {# vouchers}} shown: in {in}, out {out}",
+    "useSource": "This voucher comes from another document. To cancel it, cancel that document.",
+    "period": {
+      "opening": "Opening balance",
+      "in": "Total in",
+      "out": "Total out",
+      "closing": "Closing balance",
+      "hint": "Closing balance = opening balance + total in − total out. Cancelled vouchers are not counted.",
+      "transferHint": "Money moved between the store's own funds and accounts is not counted in total in or total out."
+    },
+    "status": {
+      "label": "Voucher status",
+      "confirmed": "Recorded",
+      "cancelled": "Cancelled",
+      "all": "All statuses"
+    },
+    "actions": {
+      "in": "Receipt",
+      "out": "Payment",
+      "more": "More actions",
+      "transfer": "Transfer funds",
+      "count": "Count cash",
+      "export": "Export to Excel"
+    },
+    "form": {
+      "titleIn": "New receipt",
+      "titleOut": "New payment",
+      "fund": "Fund",
+      "amount": "Amount",
+      "note": "Description",
+      "debtHintIn": "This voucher only goes into the cash book and does not reduce the customer’s debt. To reduce it, collect the debt on the Customers page.",
+      "debtHintOut": "This voucher only goes into the cash book and does not reduce what you owe the supplier. To reduce it, pay on the Suppliers page."
+    },
+    "transfer": {
+      "title": "Transfer funds",
+      "from": "From",
+      "to": "To",
+      "hint": "Creates a payment where the money leaves and a receipt where it arrives. The total does not change.",
+      "notePlaceholder": "Optional"
+    },
+    "count": {
+      "title": "Count cash",
+      "book": "Balance in the book",
+      "actual": "Amount counted",
+      "difference": "Difference",
+      "match": "Matches the book",
+      "hint": "If they differ, an adjustment voucher sets the balance to the counted amount. It is not counted as an expense.",
+      "reason": "Reason for the difference",
+      "submit": "Create adjustment"
+    },
+    "errors": {
+      "balanceChanged": "The balance has just changed. Reload the cash book and enter the counted amount again."
+    },
+    "typeLabel": "In or out",
+    "exportTruncated": "This file holds only the latest {count} vouchers. Choose a shorter period to export them all.",
+    "cancelOwnWarning": "The system writes an offsetting voucher, so the fund balance goes back to what it was. Debts do not change.",
+    "cancelTransferWarning": "The system cancels both the payment and the receipt of this transfer. Both fund balances go back to what they were."
   },
   "financialVoucherCancellation": {
     "cancelAction": "Cancel voucher",

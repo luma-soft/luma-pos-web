@@ -18,7 +18,8 @@ type VoucherProps = {
   | { kind: "customer"; receiptId: string; partyId: string }
   | { kind: "supplier"; receiptId: string; partyId: string }
   | { kind: "supplierAdjustment"; entryId: string; partyId: string }
-  | { kind: "cashbook"; transactionId: string }
+  /** `warning` replaces the debt wording for a voucher that never touched a debt. */
+  | { kind: "cashbook"; transactionId: string; warning?: string }
 );
 
 export function CancelFinancialVoucherButton(props: VoucherProps) {
@@ -111,7 +112,7 @@ export function CancelFinancialVoucherButton(props: VoucherProps) {
             </div>
 
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              {t(props.kind === "supplierAdjustment" ? "financialVoucherCancellation.adjustmentWarning" : "financialVoucherCancellation.warning")}
+              {props.kind === "cashbook" && props.warning ? props.warning : t(props.kind === "supplierAdjustment" ? "financialVoucherCancellation.adjustmentWarning" : "financialVoucherCancellation.warning")}
             </div>
 
             <label className="block text-sm font-medium" htmlFor="financial-voucher-cancel-reason">

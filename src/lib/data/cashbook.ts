@@ -4,9 +4,14 @@
 import "server-only";
 import type * as backend from "@backend/lib/data/cashbook";
 import { callBackend } from "@/lib/backend/rpc";
+export type { CashbookFilters } from "@backend/lib/data/cashbook";
 
 export async function getCashbook(...args: Parameters<typeof backend.getCashbook>): Promise<Awaited<ReturnType<typeof backend.getCashbook>>> {
   return callBackend("lib/data/cashbook.ts#getCashbook", args);
+}
+
+export async function getCashbookExport(...args: Parameters<typeof backend.getCashbookExport>): Promise<Awaited<ReturnType<typeof backend.getCashbookExport>>> {
+  return callBackend("lib/data/cashbook.ts#getCashbookExport", args);
 }
 
 export async function getCashTransaction(...args: Parameters<typeof backend.getCashTransaction>): Promise<Awaited<ReturnType<typeof backend.getCashTransaction>>> {

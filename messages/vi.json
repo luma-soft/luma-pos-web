@@ -6306,7 +6306,9 @@
       "refund": "Hoàn trả khách",
       "expense": "Chi vận hành",
       "cancellation": "Phiếu đảo do hủy",
-      "other": "Khác"
+      "other": "Khác",
+      "transfer": "Chuyển quỹ",
+      "adjustment": "Kiểm quỹ"
     },
     "notePlaceholder": "Diễn giải (bắt buộc)…",
     "unitLabel": "giao dịch",
@@ -6330,7 +6332,73 @@
       "reason": "Lý do",
       "recordPlaceholder": "Ví dụ: khách đặt cọc",
       "dismissPlaceholder": "Ví dụ: đã thu trên hóa đơn DH…"
-    }
+    },
+    "counterparty": "Người nộp/nhận",
+    "createdBy": "Người tạo",
+    "fundAll": "Tổng quỹ",
+    "fundsLabel": "Quỹ tiền",
+    "searchPlaceholder": "Tìm mã phiếu, diễn giải, người nộp/nhận",
+    "timeLabel": "Thời gian",
+    "categoryLabel": "Loại thu chi",
+    "allCategories": "Tất cả loại thu chi",
+    "emptyFiltered": "Không có phiếu nào khớp với bộ lọc",
+    "listed": "{count} phiếu đang hiển thị: thu {in}, chi {out}",
+    "useSource": "Phiếu này sinh từ chứng từ khác. Muốn hủy, hãy hủy chứng từ gốc.",
+    "period": {
+      "opening": "Quỹ đầu kỳ",
+      "in": "Tổng thu",
+      "out": "Tổng chi",
+      "closing": "Tồn quỹ",
+      "hint": "Tồn quỹ = Quỹ đầu kỳ + Tổng thu − Tổng chi. Phiếu đã hủy không được tính.",
+      "transferHint": "Tiền chuyển giữa các quỹ và tài khoản của cửa hàng không tính vào tổng thu, tổng chi."
+    },
+    "status": {
+      "label": "Trạng thái phiếu",
+      "confirmed": "Đã ghi nhận",
+      "cancelled": "Đã hủy",
+      "all": "Tất cả trạng thái"
+    },
+    "actions": {
+      "in": "Phiếu thu",
+      "out": "Phiếu chi",
+      "more": "Thêm thao tác",
+      "transfer": "Chuyển quỹ",
+      "count": "Kiểm quỹ",
+      "export": "Xuất Excel"
+    },
+    "form": {
+      "titleIn": "Lập phiếu thu",
+      "titleOut": "Lập phiếu chi",
+      "fund": "Quỹ",
+      "amount": "Số tiền",
+      "note": "Diễn giải",
+      "debtHintIn": "Phiếu này chỉ ghi sổ quỹ, không trừ nợ của khách. Muốn trừ nợ, hãy thu nợ trong trang Khách hàng.",
+      "debtHintOut": "Phiếu này chỉ ghi sổ quỹ, không trừ nợ nhà cung cấp. Muốn trừ nợ, hãy trả nợ trong trang Nhà cung cấp."
+    },
+    "transfer": {
+      "title": "Chuyển quỹ",
+      "from": "Từ quỹ",
+      "to": "Đến quỹ",
+      "hint": "Tạo một phiếu chi ở nơi chuyển và một phiếu thu ở nơi nhận. Tổng quỹ không đổi.",
+      "notePlaceholder": "Không bắt buộc"
+    },
+    "count": {
+      "title": "Kiểm quỹ",
+      "book": "Số dư trên sổ",
+      "actual": "Số tiền đếm được",
+      "difference": "Chênh lệch",
+      "match": "Khớp với sổ",
+      "hint": "Nếu lệch, hệ thống lập một phiếu điều chỉnh để số dư bằng số đếm được. Phiếu này không tính vào chi phí.",
+      "reason": "Lý do chênh lệch",
+      "submit": "Lập phiếu điều chỉnh"
+    },
+    "errors": {
+      "balanceChanged": "Số dư quỹ vừa thay đổi. Tải lại sổ quỹ rồi nhập lại số đếm được."
+    },
+    "typeLabel": "Thu hay chi",
+    "exportTruncated": "Tệp chỉ gồm {count} phiếu mới nhất. Chọn khoảng thời gian ngắn hơn để xuất đủ.",
+    "cancelOwnWarning": "Hệ thống ghi một phiếu đảo để số dư quỹ trở lại như trước. Công nợ không thay đổi.",
+    "cancelTransferWarning": "Hệ thống hủy cả phiếu chi và phiếu thu của lần chuyển này. Số dư hai quỹ trở lại như trước."
   },
   "financialVoucherCancellation": {
     "cancelAction": "Hủy phiếu",

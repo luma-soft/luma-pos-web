@@ -20,6 +20,8 @@ const CAT_STYLES: Record<string, string> = {
   refund: "bg-warn-soft text-warn",
   expense: "bg-warn-soft text-warn",
   cancellation: "bg-surface-2 text-slate-600",
+  transfer: "bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-200",
+  adjustment: "bg-surface-2 text-slate-600",
   other: "bg-surface-2 text-slate-600",
 };
 
@@ -32,16 +34,20 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
   const t = useTranslations();
   const router = useRouter();
   const columns: DataTableColumn<CashbookRow>[] = [
-    { key: "code", label: t("cashbook.cols.code"), required: true, render: (row) => <span className="inline-flex items-center gap-2 font-medium text-primary-600">{row.code}{row.status === "cancelled" && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">{t("financialVoucherCancellation.cancelled")}</span>}</span> },
-    { key: "date", label: t("orders.cols.date"), defaultVisible: true, width: "160px", render: (row) => <span className="text-slate-500">{formatDate(row.createdAt)}</span> },
-    { key: "category", label: t("cashbook.cols.category"), defaultVisible: true, render: (row) => <Category row={row} /> },
+    { key: "code", label: t("cashbook.cols.code"), required: true, width: "184px", render: (row) => <span className="inline-flex flex-col items-start gap-0.5 font-medium text-primary-600">{row.code}{row.status === "cancelled" && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">{t("financialVoucherCancellation.cancelled")}</span>}</span> },
+    { key: "date", label: t("orders.cols.date"), defaultVisible: true, width: "146px", render: (row) => <span className="text-slate-500">{formatDate(row.createdAt)}</span> },
+    { key: "category", label: t("cashbook.cols.category"), defaultVisible: true, width: "160px", render: (row) => <Category row={row} /> },
+    { key: "counterparty", label: t("cashbook.counterparty"), defaultVisible: true, render: (row) => { const party = counterpartyLabel(row, t); return <span title={party}>{party}</span>; } },
     { key: "note", label: t("cashbook.cols.note"), defaultVisible: true, render: (row) => <Note row={row} /> },
-    { key: "fund", label: t("cashbook.cols.fund"), defaultVisible: true, render: (row) => <span className="text-slate-500">{fundLabel(row, t)}</span> },
+    { key: "fund", label: t("cashbook.cols.fund"), defaultVisible: true, width: "184px", render: (row) => <span className="text-slate-500">{fundLabel(row, t)}</span> },
+    { key: "createdBy", label: t("cashbook.createdBy"), defaultVisible: false, sortValue: (row) => row.byName, render: (row) => <span className="text-slate-500">{row.byName ?? "—"}</span> },
     {
       key: "amount",
       label: t("cashbook.cols.amount"),
       defaultVisible: true,
       align: "right",
+      width: "150px",
+      sortValue: (row) => (row.type === "in" ? 1 : -1) * Number(row.amount),
       cellClassName: (row) => row.type === "in" ? "font-semibold text-ok" : "font-semibold text-er",
       render: (row) => `${row.type === "in" ? "+" : "-"} ${formatCurrency(Number(row.amount))}`,
     },
@@ -64,7 +70,7 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
           <span className="min-w-0 flex-1 border-b border-border py-3 pr-4">
             <span className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">
-                {row.counterparty ?? "—"}
+                {counterpartyLabel(row, t)}
                 {row.status === "cancelled" && <span className="ml-1.5 rounded-full bg-ios-orange/12 px-2 py-0.5 text-[11px] font-bold text-ios-orange">{t("financialVoucherCancellation.cancelled")}</span>}
               </span>
               <span className={cn("shrink-0 text-[15px] font-bold tabular-nums", row.type === "in" ? "text-ios-green" : "text-ios-red")}>
@@ -76,7 +82,7 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
           </span>
         </button>
       )}
-      minWidth="940px"
+      minWidth="1040px"
       clientSideDetailNavigation
       renderDetail={(row) => (
         <div className="grid gap-4 bg-surface px-4 py-4 md:grid-cols-4">
@@ -85,7 +91,9 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
           <Info label={t("cashbook.cols.fund")} value={fundLabel(row, t)} />
           <Info label={t("cashbook.cols.amount")} value={`${row.type === "in" ? "+" : "-"} ${formatCurrency(Number(row.amount))}`} tone={row.type === "in" ? "ok" : "er"} />
           <Info label={t("financialVoucherCancellation.statusLabel")} value={row.status === "cancelled" ? t("financialVoucherCancellation.cancelled") : t("financialVoucherCancellation.confirmed")} />
-          <Info label={row.type === "in" ? t("cashbook.payer") : t("cashbook.recipient")} value={row.counterparty ?? "—"} />
+          <Info label={row.type === "in" ? t("cashbook.payer") : t("cashbook.recipient")} value={counterpartyLabel(row, t)} />
+          <Info label={t("cashbook.cols.category")} value={t(`cashbook.categories.${row.category}` as never)} />
+          <Info label={t("cashbook.createdBy")} value={row.byName ?? "—"} />
           <div className="md:col-span-4"><Info label={t("cashbook.cols.note")} value={row.note ?? "—"} /></div>
           {row.cancellationReason && <div className="md:col-span-4"><Info label={t("financialVoucherCancellation.reasonLabel")} value={row.cancellationReason} /></div>}
           <div className="md:col-span-4">
@@ -99,8 +107,12 @@ export function CashbookTable({ rows: serverRows, loadMore }: {
                   transactionId={row.id}
                   code={row.code}
                   amount={Number(row.amount)}
+                  warning={row.refType === "fund_transfer" ? t("cashbook.cancelTransferWarning") : isOwnVoucher(row) ? t("cashbook.cancelOwnWarning") : undefined}
                   onCancelled={() => router.refresh()}
                 />
+              )}
+              {!canCancelCashbookRow(row) && row.status === "confirmed" && row.category !== "cancellation" && (
+                <p className="text-sm text-slate-500">{t("cashbook.useSource")}</p>
               )}
             </div>
           </div>
@@ -118,9 +130,19 @@ function fundLabel(row: CashbookRow, t: ReturnType<typeof useTranslations>) {
   return row.bankAccountNumber ? `${row.bankCode} · ${row.bankAccountNumber}` : t("cashbook.fundBank");
 }
 
+/** Who paid or was paid; a sale or refund that names no customer is a walk-in. */
+function counterpartyLabel(row: CashbookRow, t: ReturnType<typeof useTranslations>) {
+  return row.counterparty ?? (row.category === "sale" || row.category === "refund" ? t("orders.walkIn") : "—");
+}
+
+/** Written in the cash book itself, so cancelling it touches no order and no debt. */
+function isOwnVoucher(row: CashbookRow) {
+  return row.refType === "manual" || row.refType === "fund_transfer" || row.refType === "fund_count";
+}
+
 function canCancelCashbookRow(row: CashbookRow) {
   if (row.status !== "confirmed") return false;
-  if (row.refType === "manual") return true;
+  if (isOwnVoucher(row)) return true;
   return (row.refType === "customer_receivable_receipt" || row.refType === "supplier_payable_receipt") && Boolean(row.refId);
 }
 

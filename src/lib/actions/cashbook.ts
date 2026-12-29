@@ -5,7 +5,7 @@
 
 import type * as backend from "@backend/lib/actions/cashbook";
 import { callBackend } from "@/lib/backend/rpc";
-export type { CreateCashTxInput } from "@backend/lib/actions/cashbook";
+export type { CreateCashTxInput, CreateCashTransferInput, RecordCashCountInput } from "@backend/lib/actions/cashbook";
 
 export async function createCashTx(...args: Parameters<typeof backend.createCashTx>): Promise<Awaited<ReturnType<typeof backend.createCashTx>>> {
   return callBackend("lib/actions/cashbook.ts#createCashTx", args);
@@ -13,6 +13,14 @@ export async function createCashTx(...args: Parameters<typeof backend.createCash
 
 export async function createCashTxForUser(...args: Parameters<typeof backend.createCashTxForUser>): Promise<Awaited<ReturnType<typeof backend.createCashTxForUser>>> {
   return callBackend("lib/actions/cashbook.ts#createCashTxForUser", args);
+}
+
+export async function createCashTransfer(...args: Parameters<typeof backend.createCashTransfer>): Promise<Awaited<ReturnType<typeof backend.createCashTransfer>>> {
+  return callBackend("lib/actions/cashbook.ts#createCashTransfer", args);
+}
+
+export async function recordCashCount(...args: Parameters<typeof backend.recordCashCount>): Promise<Awaited<ReturnType<typeof backend.recordCashCount>>> {
+  return callBackend("lib/actions/cashbook.ts#recordCashCount", args);
 }
 
 export async function cancelCashTx(...args: Parameters<typeof backend.cancelCashTx>): Promise<Awaited<ReturnType<typeof backend.cancelCashTx>>> {

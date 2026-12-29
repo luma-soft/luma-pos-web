@@ -7,8 +7,11 @@ import { getUnclaimedTransfers } from "@/lib/actions/cashbook";
 import { Pagination } from "@/components/pagination";
 import { DesktopPagination } from "@/components/mobile-load-more";
 import { loadCashbookPage } from "./load-more-actions";
+import { requireStoreContext } from "@/lib/auth/store-context";
 import { parsePageSize } from "@/lib/pagination";
-import { CashTxForm } from "../../cashbook/cash-tx-form";
+import { CashbookActions } from "./cashbook-actions";
+import { CashbookFilters } from "./cashbook-filters";
+import { cashbookPeriodDates, cashbookQuery, type CashbookSearchParams } from "./cashbook-query";
 import { CashbookTable } from "./cashbook-table";
 import { UnclaimedTransfers } from "./unclaimed-transfers";
 import { Banknote, Landmark, ArrowDownLeft, ArrowUpRight } from "lucide-react";
@@ -22,24 +25,25 @@ function compact(value: number) {
   if (abs >= 1e3) return `${sign}${Math.round(abs / 1e3)}Kđ`;
   return `${sign}${Math.round(abs)}đ`;
 }
-import { requireStoreContext } from "@/lib/auth/store-context";
-
-type SP = Record<string, string | undefined>;
-
-export async function CashbookTab({ searchParams }: { searchParams: SP }) {
+export async function CashbookTab({ searchParams }: { searchParams: CashbookSearchParams }) {
   const t = await getTranslations();
   const params = searchParams;
   const page = Number(params.page) || 1;
   const pageSize = parsePageSize(params.size);
+  const query = cashbookQuery(params);
   const context = await requireStoreContext();
   const [data, unclaimedTransfers] = await Promise.all([
-    getCashbook(context.storeId, { fund: params.fund, type: params.type, bankAccountId: params.account, page, pageSize }),
+    getCashbook(context.storeId, { ...query.filters, page, pageSize }),
     getUnclaimedTransfers(),
   ]);
 
   const href = (overrides: Record<string, string | undefined>) => {
     const sp = new URLSearchParams();
-    const merged: Record<string, string | undefined> = { tab: "cashbook", fund: params.fund, account: params.account, type: params.type, ...overrides };
+    const merged: Record<string, string | undefined> = {
+      tab: "cashbook",
+      ...Object.fromEntries(["fund", "account", "type", "q", "category", "status", "timePreset", "from", "to", "size"].map((key) => [key, params[key]])),
+      ...overrides,
+    };
     for (const [k, v] of Object.entries(merged)) if (v) sp.set(k, v);
     return `${Routes.Finance}?${sp.toString()}`;
   };
@@ -50,6 +54,21 @@ export async function CashbookTab({ searchParams }: { searchParams: SP }) {
     ...(data.bankUnassigned ? [{ key: "unassigned", label: t("cashbook.accountUnknown"), title: t("cashbook.accountUnknownHint"), ...data.bankUnassigned }] : []),
   ];
   const accountHref = (key: string) => href(params.account === key ? { account: undefined, page: undefined } : { fund: "bank", account: key, page: undefined });
+  const funds = [
+    { key: undefined, label: t("cashbook.fundAll"), balance: data.cash.balance + data.bank.balance },
+    { key: "cash", label: t("cashbook.fundCash"), balance: data.cash.balance },
+    { key: "bank", label: t("cashbook.fundBank"), balance: data.bank.balance },
+  ];
+  const activeFund = params.fund === "cash" || params.fund === "bank" ? params.fund : undefined;
+  const period = [
+    { key: "opening", value: data.period.opening, tone: "" },
+    { key: "in", value: data.period.in, tone: "text-ok" },
+    { key: "out", value: 0 - data.period.out, tone: "text-er" },
+    { key: "closing", value: data.period.closing, tone: "text-primary-600" },
+  ] as const;
+  const periodHint = activeFund === "cash" || params.account ? t("cashbook.period.hint") : `${t("cashbook.period.hint")} ${t("cashbook.period.transferHint")}`;
+  const narrowed = Boolean(params.q || params.type || query.category || query.status !== "confirmed");
+  const filterValues = { q: params.q ?? "", type: params.type === "in" || params.type === "out" ? params.type : "", category: query.category, status: query.status, timePreset: query.timePreset, from: query.from, to: query.to };
   const entryAccounts = data.bankAccounts.filter((account) => account.enabled);
 
   const fundCycle = params.fund === "cash" ? "bank" : params.fund === "bank" ? undefined : "cash";
@@ -93,51 +112,63 @@ export async function CashbookTab({ searchParams }: { searchParams: SP }) {
             {t(params.fund === "bank" ? "mobile.finance.bank" : "mobile.finance.cash")}
           </Link>
         </div>
-        <CashTxForm bankAccounts={entryAccounts} />
+        <CashbookActions bankAccounts={entryAccounts} cashBalance={data.cash.balance} fund={activeFund} accountId={params.account} />
+        <h3 className="pt-1 text-[17px] text-ios-label-secondary">
+          {(query.timePreset === "custom" ? cashbookPeriodDates(query) : null) ?? t(`customerProfit.periods.${query.timePreset}`)}
+        </h3>
+        <dl className="overflow-hidden rounded-[18px] bg-surface">
+          {period.map((item) => (
+            <div key={item.key} className="flex min-h-11 items-center justify-between gap-3 border-b border-border px-4 py-2 last:border-b-0">
+              <dt className="text-[15px] text-ios-label-secondary">{t(`cashbook.period.${item.key}`)}</dt>
+              <dd className={cn("text-[15px] font-semibold tabular-nums", item.tone)}>{formatCurrency(item.value)}</dd>
+            </div>
+          ))}
+        </dl>
         <h3 className="pt-1 text-[17px] text-ios-label-secondary">{t("mobile.finance.transactions")}</h3>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5 max-lg:hidden">
-        <Link href={href({ fund: params.fund === "cash" ? undefined : "cash", account: undefined, page: undefined })} className={cn("block bg-surface border rounded-card p-4 min-h-11 min-w-11", params.fund === "cash" ? "border-primary-600" : "border-border")}>
-          <div className="text-xs font-medium text-slate-500">💵 {t("cashbook.fundCash")}</div>
-          <div className="text-xl font-bold mt-1 tabular-nums">{formatCurrency(data.cash.balance)}</div>
-          <div className="text-xs text-slate-400 mt-0.5"><span className="text-ok">+{formatCurrency(data.cash.in)}</span> · <span className="text-er">−{formatCurrency(data.cash.out)}</span></div>
-        </Link>
-        <Link href={href({ fund: params.fund === "bank" ? undefined : "bank", account: undefined, page: undefined })} className={cn("block bg-surface border rounded-card p-4 min-h-11 min-w-11", params.fund === "bank" ? "border-primary-600" : "border-border")}>
-          <div className="text-xs font-medium text-slate-500">🏦 {t("cashbook.fundBank")}</div>
-          <div className="text-xl font-bold mt-1 tabular-nums">{formatCurrency(data.bank.balance)}</div>
-          <div className="text-xs text-slate-400 mt-0.5"><span className="text-ok">+{formatCurrency(data.bank.in)}</span> · <span className="text-er">−{formatCurrency(data.bank.out)}</span></div>
-        </Link>
-        <div className="bg-surface border border-border rounded-card p-4">
-          <div className="text-xs font-medium text-slate-500">{t("cashbook.totalBalance")}</div>
-          <div className="text-xl font-bold mt-1 tabular-nums">{formatCurrency(data.cash.balance + data.bank.balance)}</div>
-          <div className="text-xs text-slate-400 mt-0.5">{t("cashbook.autoHint")}</div>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
+        <nav aria-label={t("cashbook.fundsLabel")} className="flex flex-wrap gap-2">
+          {funds.map((fund) => (
+            <Link key={fund.key ?? "all"} href={href({ fund: fund.key, account: undefined, page: undefined })} aria-current={activeFund === fund.key ? "page" : undefined}
+              className={cn("flex h-11 items-center gap-2 rounded-lg border bg-surface px-4 text-sm hover:border-primary-600", activeFund === fund.key ? "border-primary-600 ring-1 ring-primary-600" : "border-border")}>
+              <span className={activeFund === fund.key ? "font-semibold text-primary-600" : "text-slate-500"}>{fund.label}</span>
+              <span className="font-semibold tabular-nums">{formatCurrency(fund.balance)}</span>
+            </Link>
+          ))}
+        </nav>
+        <CashbookActions bankAccounts={entryAccounts} cashBalance={data.cash.balance} fund={activeFund} accountId={params.account} />
       </div>
 
-      {accounts.length > 0 && (
-        <nav aria-label={t("cashbook.accounts")} className="mb-5 flex flex-wrap items-stretch gap-2 max-lg:hidden">
+      {activeFund === "bank" && accounts.length > 0 && (
+        <nav aria-label={t("cashbook.accounts")} className="mb-3 flex flex-wrap gap-2 max-lg:hidden">
           {accounts.map((account) => (
             <Link key={account.key} href={accountHref(account.key)} title={account.title} aria-current={params.account === account.key ? "true" : undefined}
-              className={cn("rounded-lg border bg-surface px-3 py-2 text-sm hover:border-primary-600", params.account === account.key ? "border-primary-600 ring-1 ring-primary-600" : "border-border")}>
-              <span className="block text-xs font-medium text-slate-500">{account.label}</span>
-              <span className="mt-0.5 block font-semibold tabular-nums">{formatCurrency(account.balance)}</span>
-              <span className="block text-xs tabular-nums text-slate-400"><span className="text-ok">+{formatCurrency(account.in)}</span> · <span className="text-er">−{formatCurrency(account.out)}</span></span>
+              className={cn("flex h-10 items-center gap-2 rounded-lg border bg-surface px-3 text-sm hover:border-primary-600", params.account === account.key ? "border-primary-600 ring-1 ring-primary-600" : "border-border")}>
+              <span className={params.account === account.key ? "font-semibold text-primary-600" : "text-slate-500"}>{account.label}</span>
+              <span className="font-semibold tabular-nums">{formatCurrency(account.balance)}</span>
             </Link>
           ))}
         </nav>
       )}
 
-      <div className="flex items-center gap-1.5 mb-4 max-lg:hidden">
-        {(["", "in", "out"] as const).map((tp) => (
-          <Link key={tp || "all"} href={href({ type: tp || undefined, page: undefined })} className={cn("inline-flex min-h-11 min-w-11 items-center justify-center px-3 py-1.5 rounded-lg text-sm font-medium border lg:min-h-0 lg:min-w-0", (params.type ?? "") === tp ? "bg-primary-600 text-white border-primary-600" : "border-border text-slate-600 dark:text-slate-300")}>
-            {t(`cashbook.typeTabs.${tp || "all"}`)}
-          </Link>
+      <dl title={periodHint} className="mb-3 grid grid-cols-4 rounded-card border border-border bg-surface max-lg:hidden">
+        {period.map((item) => (
+          <div key={item.key} className="border-r border-border-soft px-4 py-3 text-right last:border-r-0">
+            <dt className="text-xs font-medium text-slate-500">{t(`cashbook.period.${item.key}`)}</dt>
+            <dd className={cn("mt-1 text-xl font-bold tabular-nums", item.tone)}>{formatCurrency(item.value)}</dd>
+          </div>
         ))}
-        <div className="ml-auto"><CashTxForm bankAccounts={entryAccounts} /></div>
-      </div>
+      </dl>
+
+      <CashbookFilters values={filterValues} />
+      {narrowed && data.total > 0 && (
+        <p className="mb-3 text-sm text-slate-500 max-lg:text-[15px]">
+          {t("cashbook.listed", { count: data.total, in: formatCurrency(data.listed.in), out: formatCurrency(data.listed.out) })}
+        </p>
+      )}
 
       {data.rows.length === 0 ? (
-        <div className="bg-surface border border-border rounded-card"><p className="p-10 text-center text-slate-400 text-sm">{t("cashbook.empty")}</p></div>
+        <div className="bg-surface border border-border rounded-card"><p className="p-10 text-center text-slate-400 text-sm">{t(narrowed || query.timePreset !== "all" ? "cashbook.emptyFiltered" : "cashbook.empty")}</p></div>
       ) : (
         <CashbookTable rows={data.rows} loadMore={{ page, pageCount: data.pageCount, loadPage: loadCashbookPage.bind(null, params) }} />
       )}
