@@ -7,7 +7,6 @@ const consumers = [
   "../../app/(app)/inventory/internal-use-form.tsx",
   "../../app/(app)/stocktakes/new/stocktake-form.tsx",
   "../../app/(app)/purchase-returns/new/purchase-return-form.tsx",
-  "../../app/(app)/tables/[id]/table-order.tsx",
   "../../app/(app)/orders/[id]/edit/order-edit-form.tsx",
 ];
 const stockSearchConsumers = [
@@ -64,11 +63,6 @@ describe("shared product search consumers", () => {
       expect(source).toContain("isItemSelected");
       expect(source).toContain("<QuantityInput");
     }
-  });
-
-  test("table ordering still enters its modifier flow", () => {
-    const source = readSource(consumers[5], import.meta.url);
-    expect(source).toContain("setPicker({ product: p, groups, unitName: selectedUnitName })");
   });
 
   test.each(scopeConsumers)("%s uses the canonical catalog scope", (path) => {

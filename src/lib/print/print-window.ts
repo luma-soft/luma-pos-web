@@ -1,10 +1,14 @@
-type PdfPrintHandler = (target: Window) => void;
+export interface PdfJob {
+  purpose: "print" | "share";
+  create: () => Promise<File>;
+  onClose?: () => void;
+}
 
-let pdfPrintHandler: PdfPrintHandler | null = null;
+let openPdfSheet: ((job: PdfJob) => void) | null = null;
 
 /** Set by PrintShareSheet, which is mounted once in the root layout. */
-export function setPdfPrintHandler(handler: PdfPrintHandler | null) {
-  pdfPrintHandler = handler;
+export function setPdfSheet(open: ((job: PdfJob) => void) | null) {
+  openPdfSheet = open;
 }
 
 /**
@@ -22,6 +26,26 @@ export function printsThroughPdf(): boolean {
  * that is closed too, so callers clean up in one way.
  */
 export function printWindow(target: Window = window) {
-  if (pdfPrintHandler && printsThroughPdf()) pdfPrintHandler(target);
-  else target.print();
+  if (!openPdfSheet || !printsThroughPdf()) {
+    target.print();
+    return;
+  }
+  // The caller restores the title on "afterprint"; read it now.
+  const name = target.document.title;
+  openPdfSheet({
+    purpose: "print",
+    create: async () => (await import("./print-pdf")).createPrintPdf(target.document, name),
+    onClose: () => { target.dispatchEvent(new Event("afterprint")); },
+  });
+}
+
+/**
+ * Sends the document of a print page as a PDF. The page itself needs a login,
+ * so its link is of no use to a customer.
+ */
+export function sharePrintPage(href: string, name: string) {
+  openPdfSheet?.({
+    purpose: "share",
+    create: async () => (await import("./share-pdf")).createPrintPagePdf(href, name),
+  });
 }

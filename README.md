@@ -237,9 +237,7 @@ bun dev
 - Manual cash/card follow-up payments use a stable client request ID plus an
   order row lock. Replaying a request after a lost mobile response returns the
   existing payment and cannot duplicate payment, cashbook, debt, or
-  `amount_paid` mutations. F&B cart writes and checkout also rebuild product
-  identity/prices and configured modifier deltas from active server records;
-  kitchen-sent lines are immutable to client cart updates.
+  `amount_paid` mutations.
 - E-invoice requests use a durable `queued → processing → issued|error` worker
   with bounded retry and stale-lock recovery. The production adapter calls a
   merchant-owned HTTPS bridge using a stable request ID and HMAC-signed exact

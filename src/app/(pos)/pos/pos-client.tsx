@@ -162,7 +162,7 @@ import {
   type PosAiUnresolvedItem,
 } from "@/lib/pos/ai-cart-resolution";
 import { buildPrintPaymentQr, formatPrintPaymentReference, resolvePrintPaymentQrAccount, type PrintPaymentQr } from "@/lib/print/payment-qr";
-import { printWindow } from "@/lib/print/print-window";
+import { printWindow, sharePrintPage } from "@/lib/print/print-window";
 import { waitForPrintImages } from "@/lib/print/wait-for-images";
 import { isSellPriceBelowPurchase, purchasePriceForSoldUnit } from "@/lib/pos/below-purchase-warning";
 import { calculateTaxBreakdown } from "@/lib/tax/calculations";
@@ -4679,8 +4679,10 @@ export function PosClient({
         <PosPrintPreviewScreen
           onClose={() => setPreviewJob(null)}
           onPrint={() => printNow(previewJob)}
-          shareUrl={previewJob.shareHref}
-          shareTitle={`${previewJob.title} ${previewJob.code}`}
+          onShare={previewJob.shareHref ? () => sharePrintPage(
+            `${previewJob.shareHref}?${new URLSearchParams({ templateId: previewJob.template.id, size: previewJob.template.paperDefault })}`,
+            buildPrintDocumentBaseName(previewJob.template.docType, previewJob.code),
+          ) : undefined}
         >
           {renderPrintDoc(previewJob, previewJob.template.paperDefault)}
         </PosPrintPreviewScreen>

@@ -17,15 +17,13 @@ export function PosPrintPreviewScreen({
   children,
   onClose,
   onPrint,
-  shareUrl,
-  shareTitle,
+  onShare,
 }: {
   children: ReactNode;
   onClose: () => void;
   onPrint: () => void;
-  /** Public print page of the saved document; temporary slips have none. */
-  shareUrl?: string | null;
-  shareTitle: string;
+  /** Sends the saved document; temporary slips cannot be shared. */
+  onShare?: () => void;
 }) {
   const t = useTranslations();
   useHideMobileTabBar();
@@ -61,21 +59,6 @@ export function PosPrintPreviewScreen({
     return () => observer.disconnect();
   }, []);
 
-  const share = async () => {
-    if (!shareUrl) return;
-    const url = new URL(shareUrl, window.location.origin).toString();
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: shareTitle, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
-  };
-
   const iconButton = "grid size-11 place-items-center rounded-full bg-ios-card text-ios-accent shadow-sm ring-1 ring-black/5 disabled:opacity-40 dark:ring-white/10";
 
   return createPortal(
@@ -86,7 +69,7 @@ export function PosPrintPreviewScreen({
         </button>
         <h1 className="truncate text-[17px] font-semibold">{t("print.previewTitle")}</h1>
         <div className="flex justify-self-end gap-2">
-          <button type="button" onClick={() => void share()} disabled={!shareUrl} aria-label={t("print.shareBtn")} className={iconButton}>
+          <button type="button" onClick={onShare} disabled={!onShare} aria-label={t("print.shareBtn")} className={iconButton}>
             <Share className="size-5" />
           </button>
           <button type="button" onClick={onPrint} aria-label={t("print.printBtn")} className={iconButton}>

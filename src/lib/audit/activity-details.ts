@@ -19,7 +19,7 @@ export const activityFieldKinds = {
   dueOn: "date", lastCompletedOn: "date", scheduledAt: "date", startsOn: "date", targetEndsOn: "date", completedAt: "date", nextDueOn: "date", incurredOn: "date",
   installedAt: "date", signedAt: "date", customerWarrantyEndsOn: "date", supplierWarrantyEndsOn: "date",
   name: "text", title: "text", sku: "text", code: "text", barcode: "text", baseUnit: "text", unitName: "text",
-  warehouseName: "text", customerName: "text", supplierName: "text", projectName: "text", tableName: "text",
+  warehouseName: "text", customerName: "text", supplierName: "text", projectName: "text",
   orderCode: "text", exchangeOrderCode: "text", nextShiftCode: "text", targetName: "text", driver: "text",
   vehicle: "text", location: "text", locationLabel: "text", assetName: "text", model: "text", brand: "text",
   serialNumber: "text", signedBy: "text", assigneeName: "text", assignmentRole: "enum",

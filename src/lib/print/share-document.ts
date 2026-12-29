@@ -20,13 +20,3 @@ export function buildPrintDocumentBaseName(docType: PrintDocType, code: string) 
 
   return `${FILE_PREFIX[docType]}-${safeCode}`;
 }
-
-export function buildPrintShareFileName(docType: ShareablePrintDocType, code: string, extension = "pdf") {
-  return `${buildPrintDocumentBaseName(docType, code)}.${extension}`;
-}
-
-export async function createPrintShareFile(): Promise<File | null> {
-  // Placeholder for a future DOM-to-PDF exporter. Until then, share/open the
-  // existing print URL so content always comes from the configured template.
-  return null;
-}
