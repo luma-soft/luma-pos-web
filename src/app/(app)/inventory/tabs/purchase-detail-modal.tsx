@@ -13,6 +13,7 @@ import { RowPreviewModal } from "@/components/data-table";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobilePurchaseDetail } from "./purchase-detail-mobile";
 import { DocumentEditHistory } from "@/components/edit-history/document-edit-history";
+import { purchaseLineDiscountPercent } from "./purchase-line-discount";
 import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
 import { PartnerDetailLink } from "@/components/partner-detail-link";
 import { DisabledEditTooltip } from "@/components/disabled-edit-tooltip";
@@ -27,14 +28,6 @@ import type { getPurchase, getPurchases } from "@/lib/data/inventory";
 import type { PrintTemplate } from "@/lib/print/template-shared";
 
 export type PurchaseRow = Awaited<ReturnType<typeof getPurchases>>["rows"][number] | NonNullable<Awaited<ReturnType<typeof getPurchase>>>;
-type PurchaseItem = PurchaseRow["items"][number];
-
-function purchaseItemDiscountDetails(item: PurchaseItem) {
-  return {
-    mode: "discountMode" in item ? item.discountMode : undefined,
-    input: "discountInput" in item ? item.discountInput : null,
-  };
-}
 
 function statusClass(status: string) {
   if (status === "cancelled") return "bg-er-soft text-er";
@@ -169,7 +162,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
         <div className="min-h-0 flex-1 divide-y divide-border-soft overflow-auto overscroll-contain rounded-lg border border-border lg:hidden" data-mobile-audit="inventory-purchase-items">
           {purchase.items.map((item) => {
             const discount = Number(item.discount);
-            const discountDetails = purchaseItemDiscountDetails(item);
+            const discountPercent = purchaseLineDiscountPercent(item);
             return (
               <article key={item.id} className="space-y-2 p-3 text-sm">
                 <div className="flex items-start justify-between gap-3">
@@ -188,7 +181,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
                 <div className="text-xs text-slate-500">{item.sku} · {formatNumber(Number(item.quantity))} {item.unitName || item.baseUnit}</div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <span>{t("purchases.cols.unitCost")}: <b className="tabular-nums">{formatCurrency(Number(item.unitCost))}</b></span>
-                  <span className="text-right">{t("orders.cols.discount")}: <b className="tabular-nums">{discount > 0 ? <>{discountDetails.mode === "pct" && discountDetails.input != null && `${formatNumber(Number(discountDetails.input))}% · `}{formatCurrency(discount)}</> : "—"}</b></span>
+                  <span className="text-right">{t("orders.cols.discount")}: <b className="tabular-nums">{discount > 0 ? <>{discountPercent != null && `${formatNumber(discountPercent)}% · `}{formatCurrency(discount)}</> : "—"}</b></span>
                   <span>{t("orders.cols.unitPriceAfterDiscount")}: <b className="tabular-nums">{formatCurrency(Number(item.quantity) > 0 ? Number(item.total) / Number(item.quantity) : Number(item.unitCost))}</b></span>
                 </div>
               </article>
@@ -196,13 +189,14 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
           })}
         </div>
         <div className="hidden min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-border lg:block">
-          <table className="w-full min-w-[860px] text-sm">
+          <table className="w-full min-w-[940px] text-sm">
             <thead className="sticky top-0 z-10">
               <tr className="bg-canvas text-left text-xs uppercase text-slate-500">
                 <th className="px-3 py-2.5 font-semibold">{t("products.fields.sku")}</th>
                 <th className="px-3 py-2.5 font-semibold">{t("orders.cols.product")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("purchases.cols.qty")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("purchases.cols.unitCost")}</th>
+                <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.discountPercent")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.discount")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.unitPriceAfterDiscount")}</th>
                 <th className="px-3 py-2.5 font-semibold text-right">{t("orders.cols.lineTotal")}</th>
@@ -211,7 +205,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
             <tbody className="divide-y divide-border-soft">
               {purchase.items.map((item) => {
                 const discount = Number(item.discount);
-                const discountDetails = purchaseItemDiscountDetails(item);
+                const discountPercent = purchaseLineDiscountPercent(item);
                 return (
                   <tr key={item.id}>
                     <td className="px-3 py-3">
@@ -225,9 +219,8 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseRow }) {
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatNumber(Number(item.quantity))}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(Number(item.unitCost))}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-500">
-                      {discount > 0 ? <>{discountDetails.mode === "pct" && discountDetails.input != null && <div>{formatNumber(Number(discountDetails.input))}%</div>}{formatCurrency(discount)}</> : "—"}
-                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums text-slate-500">{discountPercent != null ? `${formatNumber(discountPercent)}%` : "—"}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-slate-500">{discount > 0 ? formatCurrency(discount) : "—"}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(Number(item.quantity) > 0 ? Number(item.total) / Number(item.quantity) : Number(item.unitCost))}</td>
                     <td className="px-3 py-3 text-right tabular-nums font-semibold">{formatCurrency(Number(item.total))}</td>
                   </tr>

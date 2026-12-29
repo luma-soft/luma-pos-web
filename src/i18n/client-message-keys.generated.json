@@ -918,6 +918,7 @@
  "orders.cols.customer",
  "orders.cols.date",
  "orders.cols.discount",
+ "orders.cols.discountPercent",
  "orders.cols.lineTotal",
  "orders.cols.payment",
  "orders.cols.product",

@@ -4160,7 +4160,8 @@
       "unitPrice": "Unit price",
       "unitPriceAfterDiscount": "Unit price after discount",
       "lineTotal": "Line total",
-      "discount": "Discount"
+      "discount": "Discount",
+      "discountPercent": "Discount %"
     },
     "sourceFilter": {
       "all": "All channels"

@@ -15,6 +15,7 @@ import { cancelPurchase } from "@/lib/actions/purchases";
 import { productLineDisplayName } from "@/lib/products/variant-presentation";
 import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+import { purchaseLineDiscountPercent } from "./purchase-line-discount";
 import { purchaseHistoryVersion, purchaseOwed, purchasePrepaid, type PurchaseRow } from "./purchase-detail-modal";
 import { DocumentEditHistory } from "@/components/edit-history/document-edit-history";
 import { PurchasePayableDocuments, usePurchasePayable } from "./purchase-payable";
@@ -97,9 +98,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
           {purchase.items.map((item) => {
             const quantity = Number(item.quantity);
             const discount = Number(item.discount);
-            const discountPct = "discountMode" in item && item.discountMode === "pct" && item.discountInput != null
-              ? `${formatNumber(Number(item.discountInput))}% · `
-              : "";
+            const discountPercent = purchaseLineDiscountPercent(item);
             return (
               <ProductRecordLink
                 key={item.id}
@@ -117,7 +116,7 @@ export function MobilePurchaseDetail({ purchase, onBack }: { purchase: PurchaseR
                   {item.sku} · {formatNumber(quantity)} {item.unitName || item.baseUnit} × {formatCurrency(Number(item.unitCost))}
                 </span>
                 {discount > 0 && (
-                  <span className="block text-[11px] text-ios-label-secondary">{td("discount")}: {discountPct}{formatCurrency(discount)}</span>
+                  <span className="block text-[11px] text-ios-label-secondary">{td("discount")}: {discountPercent != null && `${formatNumber(discountPercent)}% · `}{formatCurrency(discount)}</span>
                 )}
                 <span className="block text-[11px] text-ios-label-secondary">
                   {td("unitAfterDiscount")}: {formatCurrency(quantity > 0 ? Number(item.total) / quantity : Number(item.unitCost))}

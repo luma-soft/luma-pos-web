@@ -4160,7 +4160,8 @@
       "unitPrice": "Đơn giá",
       "unitPriceAfterDiscount": "Đơn giá sau giảm",
       "lineTotal": "Thành tiền",
-      "discount": "Giảm giá"
+      "discount": "Giảm giá",
+      "discountPercent": "% giảm giá"
     },
     "sourceFilter": {
       "all": "Tất cả nguồn"
