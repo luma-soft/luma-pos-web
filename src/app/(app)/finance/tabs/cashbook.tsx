@@ -9,6 +9,7 @@ import { DesktopPagination } from "@/components/mobile-load-more";
 import { loadCashbookPage } from "./load-more-actions";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { parsePageSize } from "@/lib/pagination";
+import { CashbookAccountPicker } from "./cashbook-account-picker";
 import { CashbookActions } from "./cashbook-actions";
 import { CashbookFilters } from "./cashbook-filters";
 import { cashbookPeriodDates, cashbookQuery, type CashbookSearchParams } from "./cashbook-query";
@@ -50,10 +51,9 @@ export async function CashbookTab({ searchParams }: { searchParams: CashbookSear
 
   // The bank fund split by receiving account, plus old entries that never said which.
   const accounts = [
-    ...data.bankAccounts.map((account) => ({ key: account.id, label: `${account.bankCode} · ${account.accountNumber}`, title: account.accountName, balance: account.balance, in: account.in, out: account.out })),
-    ...(data.bankUnassigned ? [{ key: "unassigned", label: t("cashbook.accountUnknown"), title: t("cashbook.accountUnknownHint"), ...data.bankUnassigned }] : []),
+    ...data.bankAccounts.map((account) => ({ value: account.id, label: `${account.bankCode} · ${account.accountNumber}`, hint: account.accountName, detail: formatCurrency(account.balance) })),
+    ...(data.bankUnassigned ? [{ value: "unassigned", label: t("cashbook.accountUnknown"), hint: t("cashbook.accountUnknownHint"), detail: formatCurrency(data.bankUnassigned.balance) }] : []),
   ];
-  const accountHref = (key: string) => href(params.account === key ? { account: undefined, page: undefined } : { fund: "bank", account: key, page: undefined });
   const funds = [
     { key: undefined, label: t("cashbook.fundAll"), balance: data.cash.balance + data.bank.balance },
     { key: "cash", label: t("cashbook.fundCash"), balance: data.cash.balance },
@@ -92,17 +92,7 @@ export async function CashbookTab({ searchParams }: { searchParams: CashbookSear
             </Link>
           ))}
         </div>
-        {accounts.length > 0 && (
-          <div className="overflow-hidden rounded-[18px] bg-surface">
-            {accounts.map((account) => (
-              <Link key={account.key} href={accountHref(account.key)} aria-current={params.account === account.key ? "true" : undefined}
-                className={cn("flex min-h-12 items-center gap-3 border-b border-border px-4 py-2 last:border-b-0", params.account === account.key && "bg-ios-accent/10")}>
-                <span className={cn("min-w-0 flex-1 truncate text-[15px]", params.account === account.key ? "font-semibold text-ios-accent" : "text-ios-label")}>{account.label}</span>
-                <span className="shrink-0 text-[15px] font-semibold tabular-nums">{formatCurrency(account.balance)}</span>
-              </Link>
-            ))}
-          </div>
-        )}
+        {activeFund === "bank" && <CashbookAccountPicker accounts={accounts} accountId={params.account ?? ""} variant="mobile" />}
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">
           <Link href={href({ type: undefined, page: undefined })} className={chip(!params.type)}>{t("mobile.finance.all")}</Link>
           <Link href={href({ type: "in", page: undefined })} className={chip(params.type === "in")}><ArrowDownLeft className="size-4" aria-hidden="true" />{t("mobile.finance.in")}</Link>
@@ -135,21 +125,12 @@ export async function CashbookTab({ searchParams }: { searchParams: CashbookSear
               <span className="font-semibold tabular-nums">{formatCurrency(fund.balance)}</span>
             </Link>
           ))}
+          {activeFund === "bank" && <CashbookAccountPicker accounts={accounts} accountId={params.account ?? ""} />}
         </nav>
-        <CashbookActions bankAccounts={entryAccounts} cashBalance={data.cash.balance} fund={activeFund} accountId={params.account} />
+        <div className="ml-auto">
+          <CashbookActions bankAccounts={entryAccounts} cashBalance={data.cash.balance} fund={activeFund} accountId={params.account} />
+        </div>
       </div>
-
-      {activeFund === "bank" && accounts.length > 0 && (
-        <nav aria-label={t("cashbook.accounts")} className="mb-3 flex flex-wrap gap-2 max-lg:hidden">
-          {accounts.map((account) => (
-            <Link key={account.key} href={accountHref(account.key)} title={account.title} aria-current={params.account === account.key ? "true" : undefined}
-              className={cn("flex h-10 items-center gap-2 rounded-lg border bg-surface px-3 text-sm hover:border-primary-600", params.account === account.key ? "border-primary-600 ring-1 ring-primary-600" : "border-border")}>
-              <span className={params.account === account.key ? "font-semibold text-primary-600" : "text-slate-500"}>{account.label}</span>
-              <span className="font-semibold tabular-nums">{formatCurrency(account.balance)}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
 
       <dl title={periodHint} className="mb-3 grid grid-cols-4 rounded-card border border-border bg-surface max-lg:hidden">
         {period.map((item) => (

@@ -19,6 +19,8 @@ export interface SelectOption {
   searchText?: string;
   /** Inline icon displayed beside the label in the trigger and menu. */
   labelIcon?: React.ReactNode;
+  /** Figure at the right end of the trigger and of the option row, e.g. a balance. */
+  detail?: string;
   /** i18n key for label */
   labelTx?: string;
 }
@@ -288,6 +290,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           <span className="flex min-w-0 items-center gap-1.5">
             <span className={cn("min-w-0", wrapLabel ? "whitespace-normal break-words" : "truncate")}>{selectedLabel ?? "—"}</span>
             {selected?.labelIcon && <span className="inline-flex shrink-0 items-center">{selected.labelIcon}</span>}
+            {selected?.detail && <span className="ml-auto shrink-0 pl-2 font-semibold tabular-nums">{selected.detail}</span>}
           </span>
           {selected?.description && <span className="mt-1 block whitespace-normal text-xs font-normal text-slate-500">{selected.description}</span>}
           <ChevronDown className={cn("absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none transition-transform", open && "rotate-180")} />
@@ -353,6 +356,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                       label={optionLabel(option, t)}
                       labelIcon={option.labelIcon}
                       description={option.description}
+                      detail={option.detail}
                     />
                   );
                 })
@@ -392,6 +396,7 @@ export function SelectOptionRow({
   label,
   labelIcon,
   description,
+  detail,
 }: {
   active: boolean;
   wrapLabel: boolean;
@@ -400,6 +405,7 @@ export function SelectOptionRow({
   label: React.ReactNode;
   labelIcon?: React.ReactNode;
   description?: string;
+  detail?: string;
 }) {
   return (
     <button
@@ -423,7 +429,8 @@ export function SelectOptionRow({
         </span>
         {description && <span className="mt-1 block whitespace-normal text-xs font-normal text-slate-500">{description}</span>}
       </span>
-      {active && <Check className="h-4 w-4 shrink-0 text-primary-600" />}
+      {detail && <span className="ml-auto shrink-0 pl-2 font-semibold tabular-nums">{detail}</span>}
+      {active ? <Check className="h-4 w-4 shrink-0 text-primary-600" /> : detail && <span className="w-4 shrink-0" />}
     </button>
   );
 }
