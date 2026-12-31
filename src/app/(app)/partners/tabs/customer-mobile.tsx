@@ -164,8 +164,8 @@ export function CustomerMobileRow({ customer, onOpen }: { customer: Pick<MobileC
       <span className="flex min-h-[47px] shrink-0 flex-col items-end justify-center gap-0.5">
         <span className="text-[15px] font-bold tabular-nums text-ios-accent">{compactMoney(Number(customer.totalSpent))}</span>
         {debt !== 0 && (
-          <span className={cn("text-[15px] font-bold tabular-nums", debt > 0 ? "text-ios-red" : "text-ios-label-secondary")}>
-            {debt > 0 ? t("debtBadge", { amount: compactMoney(debt) }) : compactMoney(debt)}
+          <span className={cn("text-[15px] font-bold tabular-nums", debt > 0 ? "text-ios-red" : "text-ios-label")}>
+            {t("debtBadge", { amount: compactMoney(debt) })}
           </span>
         )}
       </span>
