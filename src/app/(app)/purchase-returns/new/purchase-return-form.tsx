@@ -46,7 +46,7 @@ import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { unitResultScanFields } from "@/lib/scan-match";
 import { DocumentLineUnitPicker } from "@/components/document-line-unit-picker";
-import { documentLineUnits, quantityWithinBase, withLineUnit } from "@/lib/products/document-line-unit";
+import { baseQuantityLeftForLine, documentLineUnits, quantityWithinBase, replaceOrFoldLine, withLineUnit } from "@/lib/products/document-line-unit";
 
 type Line = {
   key: string;
@@ -117,6 +117,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   const [busy, setBusy] = useState(false);
   const [savedHref, setSavedHref] = useState<string | null>(null);
   const submitInFlightRef = useRef(false);
+  const newLineCountRef = useRef(0);
   const [error, setError] = useState("");
   const [aiQuickOpen, setAiQuickOpen] = useState(false);
   // Phones follow the iOS return editor: pick items first, then payment and tax.
@@ -175,21 +176,49 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   const debtAmount = applyDebt ? Math.min(initial ? editedDebt : Infinity, Math.max(0, totalRefund - clampedRefund)) : 0;
   const unsettled = Math.max(0, totalRefund - clampedRefund - debtAmount);
 
+  /** Lines are told apart by key: one product can be returned in several units. */
+  function newLineKey() {
+    newLineCountRef.current += 1;
+    return `new-${newLineCountRef.current}`;
+  }
+
+  /** The receipt line a product is returned from: the one in the same unit if any, else one with goods left. */
+  function receiptLineFor(productId: string, unitName: string) {
+    const candidates = initialPurchase?.items.filter((item) =>
+      item.productId === productId && Number(item.remainingReturnBaseQuantity) > 0) ?? [];
+    const hasRoom = (id: string) => baseQuantityLeftForLine(
+      remainingBySourceLine.get(id) ?? 0, lines, { purchaseOrderItemId: id, quantity: 0, unitMultiplier: 1 }) > 0;
+    return candidates.find((item) => item.unitName === unitName)
+      ?? candidates.find((item) => hasRoom(item.id))
+      ?? candidates[0];
+  }
+
   function addProduct(product: PurchaseReturnProductRow, unitName = product.baseUnit, multiplier = 1) {
-    const sourceLine = initialPurchase?.items.find((item) =>
-      item.productId === product.id && Number(item.remainingReturnBaseQuantity) > 0);
-    if (initialPurchase && !sourceLine) return;
-    const line = { ...productToLine(product), purchaseOrderItemId: sourceLine?.id, quantity: initialPurchase ? 0 : 1 };
+    const receiptLine = receiptLineFor(product.id, unitName);
+    if (initialPurchase && !receiptLine) return;
+    let line: Line = { ...productToLine(product), key: newLineKey() };
+    if (receiptLine) {
+      // Goods from a receipt go back at the price they were received at.
+      const received = Number(receiptLine.quantity);
+      const unitCost = Number(receiptLine.unitCost);
+      line = {
+        ...line,
+        purchaseOrderItemId: receiptLine.id,
+        unitMultiplier: Number(receiptLine.unitMultiplier) || 1,
+        quantity: 0,
+        unitCost,
+        returnUnitCost: received > 0 ? Number(receiptLine.total) / received : unitCost,
+      };
+    }
+    const nextLine = { ...withLineUnit(line, { unitName, unitMultiplier: multiplier }), quantity: line.quantity };
     setLines((current) => {
-      const existing = current.find((item) => item.productId === product.id);
-      if (existing) {
-        return current.map((item) => item.productId === product.id
-          ? withLineUnit(item, { unitName, unitMultiplier: multiplier }, remainingBaseQuantity(item))
-          : item);
-      }
-      return [{ ...line, unitName, unitMultiplier: multiplier, unitCost: Math.round(line.unitCost * multiplier), returnUnitCost: Math.round(line.returnUnitCost * multiplier) }, ...current];
+      const existing = current.find((item) => item.productId === product.id && item.unitName === unitName);
+      return existing
+        ? [existing, ...current.filter((item) => item !== existing)]
+        : [nextLine, ...current];
     });
-    setSearch("");
+    // Keep the query and results open, so several products or units can be
+    // added from one search, as on the receipt form.
   }
 
   async function applyAiPreview(preview: AiActionPreview, applyMode: AiQuickActionApplyMode) {
@@ -219,7 +248,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
       const sourceLine = initialPurchase?.items.find((line) =>
         line.productId === product.id && Number(line.remainingReturnBaseQuantity) > 0);
       if (initialPurchase && !sourceLine) continue;
-      nextLines.push({ ...productToLine(product), purchaseOrderItemId: sourceLine?.id,
+      nextLines.push({ ...productToLine(product), key: newLineKey(), purchaseOrderItemId: sourceLine?.id,
         quantity: initialPurchase ? 0 : quantity, returnUnitCost: unitCost });
     }
 
@@ -243,11 +272,18 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
 
   /** Changes the unit of one line, keeping the same goods and line total. */
   function changeUnit(key: string, unitName: string) {
-    setLines((current) => current.map((line) => {
-      if (line.key !== key || line.unitName === unitName) return line;
-      const unit = lineUnits(line).find((item) => item.unitName === unitName);
-      return unit ? withLineUnit(line, unit, remainingBaseQuantity(line)) : line;
-    }));
+    setLines((current) => {
+      const line = current.find((item) => item.key === key);
+      const unit = line && lineUnits(line).find((item) => item.unitName === unitName);
+      if (!line || !unit || line.unitName === unitName) return current;
+      const next = withLineUnit(line, unit, remainingBaseQuantity(line, current));
+      const priceKept = (item: Line) => item.returnUnitCost === item.unitCost;
+      // Lines with a return price of their own stay apart, so no amount changes.
+      return replaceOrFoldLine(current, line, next, (item) => item.productId === next.productId
+        && item.unitName === next.unitName
+        && item.purchaseOrderItemId === next.purchaseOrderItemId
+        && (item.returnUnitCost === next.returnUnitCost || (priceKept(item) && priceKept(line))));
+    });
   }
 
   function lineUnits(line: Line) {
@@ -261,9 +297,10 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   }
 
   /** Base quantity the source receipt still allows; undefined for a return without a receipt. */
-  function remainingBaseQuantity(line: Line) {
+  function remainingBaseQuantity(line: Line, current = lines) {
     if (!initialPurchase) return undefined;
-    return (line.purchaseOrderItemId ? remainingBySourceLine.get(line.purchaseOrderItemId) : undefined) ?? 0;
+    const receiptRemaining = (line.purchaseOrderItemId ? remainingBySourceLine.get(line.purchaseOrderItemId) : undefined) ?? 0;
+    return baseQuantityLeftForLine(receiptRemaining, current, line);
   }
 
   function remainingFromSource(line: Line) {
@@ -416,6 +453,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                 isItemSelected={(result) => lines.some((line) =>
                   line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),
                 )}
+                keepOpenOnSelect
                 placeholder={t(phone ? "purchaseReturns.searchProductPhone" : "purchaseReturns.searchProduct")}
                 mobileFullScreen={{
                   title: t("mobile.pos.productSearchTitle"),
@@ -437,8 +475,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                   const stock = warehouseId
                     ? getCatalogWarehouseStock(product, warehouseId)
                     : product.warehouseStock.reduce((sum, item) => sum + Number(item.quantity), 0);
-                  const line = lines.find((item) => item.productId === product.id);
-                  const lineSelected = Boolean(line && line.unitName === selectedUnit);
+                  const line = lines.find((item) => item.productId === product.id && item.unitName === selectedUnit);
                   const multiplier = Number(alternateUnit?.multiplier) || 1;
                   return (
                     <ProductSearchResultLayout
@@ -456,7 +493,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                         />}
                       </>}
                       price={<span className={productSearchPriceClass}>{formatCurrency(Number(product.costPrice ?? 0) * multiplier)}/{selectedUnit}</span>}
-                      controls={lineSelected && line ? (
+                      controls={line ? (
                         <div onClick={(event) => event.stopPropagation()}>
                           <QuantityInput
                             size="sm"
@@ -563,11 +600,11 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
               )}
             </div>
             <div className="hidden lg:block">
-              <table className="w-full min-w-[940px] table-fixed text-sm">
+              <table className="w-full min-w-[968px] table-fixed text-sm">
               <colgroup>
                 <col className="w-12" />
                 <col className="w-60" />
-                <col className="w-28" />
+                <col className="w-34" />
                 <col className="w-32" />
                 <col className="w-28" />
                 <col className="w-30" />

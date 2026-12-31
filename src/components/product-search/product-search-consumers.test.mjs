@@ -34,9 +34,12 @@ describe("shared product search consumers", () => {
     expect(source).toContain("ProductSearchStockLabel");
   });
 
-  test("purchase keeps the picker open for multi-add", () => {
+  test.each(consumers)("%s keeps the picker open for multi-add", (path) => {
+    expect(readSource(path, import.meta.url)).toContain("keepOpenOnSelect");
+  });
+
+  test("purchase marks each unit of a product on its own", () => {
     const source = readSource(consumers[1], import.meta.url);
-    expect(source).toContain("keepOpenOnSelect");
     expect(source).toContain("isItemSelected={(result) => lines.some");
   });
 

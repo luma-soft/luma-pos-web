@@ -24,6 +24,7 @@ import { ProductSearchResultLayout, ProductSearchStockLabel, productSearchMetaCl
 import { ProductSearchThumbnail } from "@/components/product-search/product-search-thumbnail";
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandPosSearchUnitResults, rankProductSearchUnitResults, type PosSearchUnitResult } from "@/lib/pos/search-unit-results";
+import { replaceOrFoldLine } from "@/lib/products/document-line-unit";
 import { posLineTotal } from "@/lib/pos/line-price-editor";
 import { unitResultScanFields } from "@/lib/scan-match";
 
@@ -135,11 +136,19 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
   }
 
   function changeUnit(idx: number, unitName: string) {
-    setItems((ls) => ls.map((line, i) => {
-      if (i !== idx || line.unitName === unitName) return line;
-      const unit = sellableUnits(line).find((item) => item.unitName === unitName);
-      return unit ? withUnit(line, unit) : line;
-    }));
+    setItems((ls) => {
+      const line = ls[idx];
+      const unit = line && sellableUnits(line).find((item) => item.unitName === unitName);
+      if (!unit || line.unitName === unitName) return ls;
+      const next = withUnit(line, unit);
+      // A line with its own price, discount, price book or note stays apart.
+      return replaceOrFoldLine(ls, line, next, (item) => item.productId === next.productId
+        && item.unitName === next.unitName
+        && item.unitPrice === next.unitPrice
+        && !item.lineDiscount
+        && (item.priceBookId ?? null) === (next.priceBookId ?? null)
+        && (item.note ?? "") === (next.note ?? ""));
+    });
   }
 
   function unitPicker(line: Line, idx: number, size?: "sm") {
@@ -152,14 +161,14 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
     const p = result.product;
     const unit = resultUnit(result);
     setItems((ls) => {
-      const existing = ls.find((line) => line.productId === p.id);
-      if (!existing) return [{
+      // Each unit of a product is its own line, as in POS.
+      const existing = ls.find((line) => line.productId === p.id && line.unitName === unit.unitName);
+      if (existing) return [existing, ...ls.filter((line) => line !== existing)];
+      return [{
         productId: p.id, productName: productDisplayName(p),
         ...unit,
         quantity: 1,
       }, ...ls];
-      if (existing.unitName === unit.unitName) return ls;
-      return ls.map((line) => line.productId === p.id ? withUnit(line, unit) : line);
     });
   }
 
@@ -197,7 +206,72 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
         {t("orderEdit.warning")}
       </div>
 
-      <div className="bg-surface border border-border rounded-card overflow-hidden mb-4">
+      {/* Not overflow-hidden: the search results open over the lines and below the card. */}
+      <div className="bg-surface border border-border rounded-card mb-4">
+        <div className="px-4 py-3 border-b border-border">
+          <ProductSearchPicker
+            query={productQuery}
+            onQueryChange={setProductQuery}
+            browseItems={browseSearchResults}
+            loadItems={searchProducts}
+            itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
+              scan={unitResultScanFields}
+            onSelect={addProduct}
+            isItemSelected={(result) => items.some((line) =>
+              line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),
+            )}
+            keepOpenOnSelect
+            placeholder={`＋ ${t("purchases.addProduct")}`}
+            mobileFullScreen={{
+              title: t("mobile.pos.productSearchTitle"),
+              subtitle: t("mobile.pos.productSearchSubtitle"),
+              backLabel: t("common.back"),
+              doneLabel: t("mobile.invoices.selectDone"),
+              selectedCount: items.length,
+            }}
+            emptyMessage={t("pos.noSearchResults")}
+            loadingMessage={t("common.loading")}
+            unavailableMessage={t("common.error")}
+            closeLabel={t("common.close")}
+            catalogStatus={catalog.status === "loading" ? "loading" : catalog.status === "unavailable" ? "unavailable" : "ready"}
+            inputClassName="border-dashed bg-transparent"
+            renderItem={(result, { selected }) => {
+              const { product, unitName, alternateUnit } = result;
+              const selectedUnit = unitName ?? product.baseUnit;
+              const lineIndex = items.findIndex((item) => item.productId === product.id && item.unitName === selectedUnit);
+              const line = lineIndex >= 0 ? items[lineIndex] : null;
+              const multiplier = Number(alternateUnit?.multiplier) || 1;
+              const override = alternateUnit?.priceOverride;
+              const unitPrice = override == null ? Number(product.retailPrice) * multiplier : Number(override);
+              const stock = warehouseId
+                ? getCatalogWarehouseStock(product, warehouseId)
+                : product.warehouseStock.reduce((sum, item) => sum + Number(item.quantity), 0);
+              return (
+                <ProductSearchResultLayout
+                  selected={selected}
+                  leading={<ProductSearchThumbnail product={product} />}
+                  summary={<>
+                    <div className={productSearchNameClass}>{productDisplayName(product)} · {selectedUnit}</div>
+                    <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
+                    {product.isStockManaged && <ProductSearchStockLabel
+                      quantity={stock}
+                      unit={selectedUnit}
+                      unitMultiplier={multiplier}
+                      label={warehouseId ? t("pos.stockLabel") : t("products.variants.totalStock")}
+                      location={warehouse?.name}
+                    />}
+                  </>}
+                  price={<span className={productSearchPriceClass}>{formatCurrency(unitPrice)}/{selectedUnit}</span>}
+                  controls={selected && line ? (
+                    <div onClick={(event) => event.stopPropagation()}>
+                      <QuantityInput size="sm" className="w-[8.25rem] max-lg:w-[124px]" min={0} value={line.quantity} onChange={(quantity) => patch(lineIndex, { quantity })} inputLabel={t("common.productQuantity", { product: product.name })} />
+                    </div>
+                  ) : undefined}
+                />
+              );
+            }}
+          />
+        </div>
         <div
           data-testid="order-edit-mobile-lines"
           className="space-y-3 p-3 lg:hidden"
@@ -275,69 +349,6 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
             ))}
             </tbody>
           </table>
-        </div>
-        <div className="px-4 py-3 border-t border-border">
-          <ProductSearchPicker
-            query={productQuery}
-            onQueryChange={setProductQuery}
-            browseItems={browseSearchResults}
-            loadItems={searchProducts}
-            itemKey={(result) => `${result.product.id}:${result.unitName ?? "variants"}`}
-              scan={unitResultScanFields}
-            onSelect={addProduct}
-            isItemSelected={(result) => items.some((line) =>
-              line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),
-            )}
-            placeholder={`＋ ${t("purchases.addProduct")}`}
-            mobileFullScreen={{
-              title: t("mobile.pos.productSearchTitle"),
-              subtitle: t("mobile.pos.productSearchSubtitle"),
-              backLabel: t("common.back"),
-              doneLabel: t("mobile.invoices.selectDone"),
-              selectedCount: items.length,
-            }}
-            emptyMessage={t("pos.noSearchResults")}
-            loadingMessage={t("common.loading")}
-            unavailableMessage={t("common.error")}
-            closeLabel={t("common.close")}
-            catalogStatus={catalog.status === "loading" ? "loading" : catalog.status === "unavailable" ? "unavailable" : "ready"}
-            inputClassName="border-dashed bg-transparent"
-            renderItem={(result, { selected }) => {
-              const { product, unitName, alternateUnit } = result;
-              const selectedUnit = unitName ?? product.baseUnit;
-              const lineIndex = items.findIndex((item) => item.productId === product.id && item.unitName === selectedUnit);
-              const line = lineIndex >= 0 ? items[lineIndex] : null;
-              const multiplier = Number(alternateUnit?.multiplier) || 1;
-              const override = alternateUnit?.priceOverride;
-              const unitPrice = override == null ? Number(product.retailPrice) * multiplier : Number(override);
-              const stock = warehouseId
-                ? getCatalogWarehouseStock(product, warehouseId)
-                : product.warehouseStock.reduce((sum, item) => sum + Number(item.quantity), 0);
-              return (
-                <ProductSearchResultLayout
-                  selected={selected}
-                  leading={<ProductSearchThumbnail product={product} />}
-                  summary={<>
-                    <div className={productSearchNameClass}>{productDisplayName(product)} · {selectedUnit}</div>
-                    <div className={cn(productSearchMetaClass, "font-mono")}>{product.sku}</div>
-                    {product.isStockManaged && <ProductSearchStockLabel
-                      quantity={stock}
-                      unit={selectedUnit}
-                      unitMultiplier={multiplier}
-                      label={warehouseId ? t("pos.stockLabel") : t("products.variants.totalStock")}
-                      location={warehouse?.name}
-                    />}
-                  </>}
-                  price={<span className={productSearchPriceClass}>{formatCurrency(unitPrice)}/{selectedUnit}</span>}
-                  controls={selected && line ? (
-                    <div onClick={(event) => event.stopPropagation()}>
-                      <QuantityInput size="sm" className="w-[8.25rem] max-lg:w-[124px]" min={0} value={line.quantity} onChange={(quantity) => patch(lineIndex, { quantity })} inputLabel={t("common.productQuantity", { product: product.name })} />
-                    </div>
-                  ) : undefined}
-                />
-              );
-            }}
-          />
         </div>
       </div>
 

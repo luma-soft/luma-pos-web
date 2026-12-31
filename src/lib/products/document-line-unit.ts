@@ -2,6 +2,8 @@ export type LineUnit = { unitName: string; unitMultiplier: number };
 
 type LineAmounts = LineUnit & { quantity: number; unitCost: number; returnUnitCost: number };
 
+type ReceiptReturnLine = { purchaseOrderItemId?: string; quantity: number; unitMultiplier: number };
+
 /** Quantities are stored with 4 decimals. */
 const QUANTITY_SCALE = 10_000;
 
@@ -50,6 +52,33 @@ export function withLineUnit<T extends LineAmounts>(line: T, unit: LineUnit, max
     unitCost: Math.round(line.unitCost / from * to),
     returnUnitCost: Math.round(line.returnUnitCost / from * to),
   };
+}
+
+/**
+ * Replaces `line` with its version in another unit. Each unit of a product is
+ * its own line, so a line that lands on the unit of an equal one is added to it.
+ */
+export function replaceOrFoldLine<T extends { quantity: number }>(
+  lines: readonly T[],
+  line: T,
+  next: T,
+  canFold: (sibling: T) => boolean,
+): T[] {
+  const sibling = lines.find((item) => item !== line && canFold(item));
+  if (!sibling) return lines.map((item) => item === line ? next : item);
+  const quantity = Math.round((sibling.quantity + next.quantity) * QUANTITY_SCALE) / QUANTITY_SCALE;
+  return lines.flatMap((item) => item === line ? [] : [item === sibling ? { ...sibling, quantity } : item]);
+}
+
+/** What a line may still take of a receipt line, after the other lines returning from it. */
+export function baseQuantityLeftForLine(
+  receiptBaseQuantity: number,
+  lines: readonly ReceiptReturnLine[],
+  line: ReceiptReturnLine,
+): number {
+  const taken = lines.reduce((sum, item) => item !== line && item.purchaseOrderItemId === line.purchaseOrderItemId
+    ? sum + item.quantity * multiplierOf(item.unitMultiplier) : sum, 0);
+  return Math.max(0, receiptBaseQuantity - taken);
 }
 
 /** A base quantity shown in another unit. */

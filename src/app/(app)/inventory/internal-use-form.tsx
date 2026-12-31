@@ -37,6 +37,7 @@ import { ProductSearchResultLayout, ProductSearchStockLabel, productSearchMetaCl
 import { ProductSearchThumbnail } from "@/components/product-search/product-search-thumbnail";
 import { setSelectedProductQuantity } from "@/components/product-search/product-search-state";
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
+import { replaceOrFoldLine } from "@/lib/products/document-line-unit";
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { unitResultScanFields } from "@/lib/scan-match";
 
@@ -118,13 +119,12 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
     const units = [{ name: p.baseUnit, mult: 1 }, ...p.units.map((u) => ({ name: u.unitName, mult: Number(u.multiplier) }))];
     const unit = units.find((candidate) => candidate.name === unitName) ?? units[0];
     setLines((ls) => {
-      const ex = ls.findIndex((x) => x.productId === p.id);
-      if (ex >= 0) return ls.map((line) => line.productId === p.id
-        ? { ...line, unitName: unit.name, unitMultiplier: unit.mult, unitCost: Math.round(line.costPrice * unit.mult) }
-        : line);
+      // Each unit of a product is its own line.
+      const existing = ls.find((line) => line.productId === p.id && line.unitName === unit.name);
+      if (existing) return [existing, ...ls.filter((line) => line !== existing)];
       return [{ key: `${p.id}-${Date.now()}`, productId: p.id, sku: p.sku, productName: productDisplayName(p), baseUnit: p.baseUnit, costPrice: cost, units, unitName: unit.name, unitMultiplier: unit.mult, quantity: 1, unitCost: Math.round(cost * unit.mult) }, ...ls];
     });
-    setQ("");
+    // Keep the query and results open, so several products or units can be added from one search.
   }
 
   async function applyAiPreview(preview: AiActionPreview, applyMode: AiQuickActionApplyMode) {
@@ -186,7 +186,9 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
       ));
   const changeUnit = (l: Line, name: string) => {
     const u = l.units.find((x) => x.name === name) ?? l.units[0];
-    upd(l.key, { unitName: u.name, unitMultiplier: u.mult, unitCost: Math.round(l.costPrice * u.mult) });
+    const next = { ...l, unitName: u.name, unitMultiplier: u.mult, unitCost: Math.round(l.costPrice * u.mult) };
+    setLines((ls) => replaceOrFoldLine(ls, l, next, (item) =>
+      item.productId === next.productId && item.unitName === next.unitName && item.unitCost === next.unitCost));
   };
 
   function submit(intent?: "draft" | "complete") {
@@ -246,6 +248,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                   isItemSelected={(result) => lines.some((line) =>
                     line.productId === result.product.id && line.unitName === (result.unitName ?? result.product.baseUnit),
                   )}
+                  keepOpenOnSelect
                   placeholder={t("internalUse.searchProduct")}
                   mobileFullScreen={{
                     title: t("mobile.pos.productSearchTitle"),
@@ -263,8 +266,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                   renderItem={(result, { selected }) => {
                     const { product, unitName, alternateUnit } = result;
                     const selectedUnit = unitName ?? product.baseUnit;
-                    const line = lines.find((item) => item.productId === product.id);
-                    const lineSelected = Boolean(line && line.unitName === selectedUnit);
+                    const line = lines.find((item) => item.productId === product.id && item.unitName === selectedUnit);
                     const stock = warehouse ? getCatalogWarehouseStock(product, warehouse.id) : Number(product.warehouseStock.reduce((sum, row) => sum + Number(row.quantity), 0));
                     const multiplier = Number(alternateUnit?.multiplier) || 1;
                     return (
@@ -283,7 +285,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                           />}
                         </>}
                         price={<span className={productSearchPriceClass}>{formatCurrency(Number(product.costPrice ?? 0) * multiplier)}/{selectedUnit}</span>}
-                        controls={lineSelected && line ? (
+                        controls={line ? (
                           <div onClick={(event) => event.stopPropagation()}>
                             <QuantityInput
                               size="sm"
