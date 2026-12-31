@@ -8,7 +8,6 @@ import { getCatalogWarehouseStock } from "@/lib/product-catalog";
 import { positiveQuantityOrDefault } from "@/lib/quantity";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ModalCloseLink } from "@/components/ui/modal-close-link";
 import { Search, Trash2 } from "lucide-react";
@@ -80,7 +79,6 @@ function productToLine(product: PurchaseReturnProductRow): Line {
 export function PurchaseReturnForm({ options, initial, initialPurchase }: { options: PurchaseFormOptions; initial?: NonNullable<Awaited<ReturnType<typeof getPurchaseReturn>>>; initialPurchase?: NonNullable<Awaited<ReturnType<typeof getPurchase>>> | null }) {
   const phone = usePhoneLayout();
   const t = useTranslations();
-  const router = useRouter();
   const catalog = useProductCatalog();
   const [documentDate] = useState(() => (initial ? new Date(initial.createdAt) : new Date()).toLocaleDateString("vi-VN"));
   const [supplierId, setSupplierId] = useState(initial?.supplierId ?? initialPurchase?.supplierId ?? "");
@@ -324,7 +322,9 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
       // Editing returns to the list the user came from; new records show unfiltered.
         const destination = initial ? withListFilters(Routes.purchaseReturnDetail(res.data.id)) : Routes.purchaseReturnDetail(res.data.id);
       setSavedHref(destination);
-      router.push(destination);
+      // A client-side push right after the save can be dropped, leaving the
+      // saved form on screen; load the return directly, as the receipt form does.
+      window.location.assign(destination);
     }
     else setError(t(res.error as never));
     } catch {
