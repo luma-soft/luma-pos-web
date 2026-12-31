@@ -1,6 +1,7 @@
 "use client";
 
 import { DocumentTimeField, documentTimeDate } from "@/components/document-time-field";
+import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import { getCatalogWarehouseStock } from "@/lib/product-catalog";
@@ -16,6 +17,7 @@ import { AiQuickActionModal } from "@/components/ai-quick-actions/ai-quick-actio
 import type { AiQuickActionApplyMode } from "@/components/ai-quick-actions/types";
 import { Combobox } from "@/components/combobox";
 import { MobileDetailHeader } from "@/components/mobile-detail-header";
+import { ProductRecordLink } from "@/components/product-record-link";
 import { MobileFormLineCard, TouchTargetToggle } from "@/components/mobile-ui";
 import { Button } from "@/components/ui/button";
 import { usePhoneLayout } from "@/components/use-phone-layout";
@@ -479,7 +481,18 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                     return (
                       <MobileFormLineCard
                         key={line.key}
-                        title={lineName(line)}
+                        title={(
+                          <ProductRecordLink
+                            productId={line.productId}
+                            unitName={line.unitName}
+                            deleted={isDeletedProductName(line.name)}
+                            newTab
+                            className="inline-flex min-h-11 min-w-11 max-w-full items-center font-semibold"
+                            linkClassName="text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                          >
+                            <span className="truncate">{lineName(line)}</span>
+                          </ProductRecordLink>
+                        )}
                         subtitle={lineSku(line)}
                         amount={formatCurrency(line.quantity * line.returnUnitCost)}
                         actions={(
@@ -569,8 +582,18 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                   return (
                     <tr key={line.key}>
                       <td className="px-3 py-2 text-center text-slate-500">{index + 1}</td>
-                                            <td className="px-3 py-2">
-                        <div className="truncate font-medium">{lineName(line)}</div>
+                      <td className="px-3 py-2">
+                        {/* New tab: opening the product must not lose the unsaved return. */}
+                        <ProductRecordLink
+                          productId={line.productId}
+                          unitName={line.unitName}
+                          deleted={isDeletedProductName(line.name)}
+                          newTab
+                          className="block truncate font-medium"
+                          linkClassName="text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        >
+                          {lineName(line)}
+                        </ProductRecordLink>
                         <div className={cn("text-xs", overStock ? "text-er" : "text-slate-400")}>
                           {t(initialPurchase ? "purchaseReturns.remainingToReturn" : "purchaseReturns.availableStock", { stock: formatNumber(initialPurchase ? remainingFromSource(line) : availableStock(line)), unit: line.unitName })}
                         </div>
