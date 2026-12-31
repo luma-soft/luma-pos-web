@@ -234,8 +234,8 @@ export function SuppliersTable({
       defaultVisible: true,
       align: "right",
       // Negative = the store has paid ahead / holds supplier credit.
-      cellClassName: (row) => Number(row.currentDebt) > 0 ? "font-semibold text-er" : Number(row.currentDebt) < 0 ? "font-semibold text-slate-600" : "text-slate-400",
-      render: (row) => Number(row.currentDebt) !== 0 ? formatCurrency(Number(row.currentDebt)) : "—",
+      cellClassName: (row) => Math.round(Number(row.currentDebt)) > 0 ? "font-semibold text-er" : Math.round(Number(row.currentDebt)) < 0 ? "font-semibold text-slate-600" : "text-slate-400",
+      render: (row) => Math.round(Number(row.currentDebt)) !== 0 ? formatCurrency(Number(row.currentDebt)) : "—",
     },
     {
       key: "totalPurchase",

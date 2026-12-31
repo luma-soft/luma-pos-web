@@ -141,7 +141,7 @@ export function MobileListTotalsCard({ metrics, large = false }: { metrics: Arra
 export function CustomerMobileRow({ customer, onOpen }: { customer: Pick<MobileCustomer, "id" | "name" | "code" | "phone" | "type" | "currentDebt" | "totalSpent">; onOpen: () => void }) {
   const t = useTranslations("mobile.customers");
   const tone = typeTone[customer.type] ?? typeTone.retail;
-  const debt = Number(customer.currentDebt);
+  const debt = Math.round(Number(customer.currentDebt));
   const subtitle = [customer.code, customer.phone].map((part) => part?.trim()).filter(Boolean).join(" · ");
   return (
     <button

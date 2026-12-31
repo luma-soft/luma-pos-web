@@ -87,7 +87,7 @@ export type MobileSupplierLedgerRow = {
 /** NativeSupplierItemRow: truck tile, name, code · phone, compact purchases and debt. */
 export function SupplierMobileRow({ supplier, onOpen }: { supplier: MobileSupplierSummary; onOpen: () => void }) {
   const t = useTranslations("mobile.suppliers");
-  const debt = Number(supplier.currentDebt);
+  const debt = Math.round(Number(supplier.currentDebt));
   const contact = [supplier.code, supplier.phone].map((part) => part?.trim()).filter(Boolean).join(" · ");
   return (
     <button
