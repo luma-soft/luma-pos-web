@@ -8,6 +8,7 @@ import { RowPreviewModal } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { resolveTransfer } from "@/lib/actions/cashbook";
 import type { getUnclaimedTransfers } from "@/lib/actions/cashbook";
+import { customerIdPrefixOf } from "@/lib/payments/debt-reference";
 import { settleAction } from "@/lib/settle-action";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
@@ -65,7 +66,7 @@ export function UnclaimedTransfers({ transfers }: { transfers: Transfer[] }) {
                 <span className="text-xs text-slate-500 max-lg:text-[13px]">{account(transfer)} · {formatDate(transfer.transferredAt)}</span>
               </div>
               <p className="truncate text-sm text-slate-600 dark:text-slate-300" title={transfer.content ?? undefined}>{transfer.content || t("noContent")}</p>
-              {transfer.matchStatus === "wrong_amount" && <p className="text-xs text-warn max-lg:text-[13px]">{t("wrongAmount")}</p>}
+              {transfer.matchStatus === "wrong_amount" && <p className="text-xs text-warn max-lg:text-[13px]">{t(customerIdPrefixOf(transfer.content) ? "exceedsDebt" : "wrongAmount")}</p>}
             </div>
             <div className="flex gap-2">
               {/* A wrong amount belongs to a saved invoice: booking it whole would count the money twice. */}

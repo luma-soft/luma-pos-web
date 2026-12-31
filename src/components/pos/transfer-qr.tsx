@@ -69,7 +69,7 @@ export function preloadQrEncoder() {
   return encoderLoading;
 }
 
-function useQrEncoder() {
+export function useQrEncoder() {
   const [ready, setReady] = useState<QrEncoder | null>(() => encoder);
   useEffect(() => {
     if (ready) return;

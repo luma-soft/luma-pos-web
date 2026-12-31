@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useState, useTransition, type Ref } from "react";
+import { useImperativeHandle, useMemo, useState, useTransition, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
+import { MoreHorizontal, Pencil, QrCode, WalletCards } from "lucide-react";
 import { settleAction } from "@/lib/settle-action";
 import { collectCustomerReceivable, createCustomerReceivableEntry } from "@/lib/actions/receivables";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -17,6 +17,7 @@ import {
   DebtDialogFooter,
   PartnerDebtDialog,
 } from "@/components/partners/partner-debt-dialog";
+import { CustomerDebtQrDialog } from "@/components/partners/customer-debt-qr";
 import { cn, formatCurrency } from "@/lib/utils";
 import { autoAllocatePayment } from "@/lib/payments/auto-allocation";
 import { usePhoneLayout } from "@/components/use-phone-layout";
@@ -69,15 +70,12 @@ export function CustomerReceivableActions({
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [qr, setQr] = useState<{ paymentId: string; imageUrl: string; reference: string; amount: number } | null>(null);
   const phone = usePhoneLayout();
-  const router = useRouter();
-  const qrPaid = useDebtQrPaid(qr?.paymentId ?? null, () => router.refresh());
 
   async function open(next: Mode) {
     setMode(next);
     setError("");
-    if (next !== "collect" && next !== "qr") return;
+    if (next !== "collect") return;
     setLoading(true);
     try {
       const response = await fetch(`/api/mobile/customers/${encodeURIComponent(customerId)}/receivables`, { cache: "no-store" });
@@ -93,24 +91,6 @@ export function CustomerReceivableActions({
 
   useImperativeHandle(handleRef, () => ({ open: (next: Mode) => void open(next) }));
 
-  async function createQr(invoice: Invoice, amount: number) {
-    setError("");
-    setLoading(true);
-    try {
-      const response = await fetch("/api/payments/sepay", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orderId: invoice.id, amount, reference: requestId("debt-qr").slice(0, 40) }),
-      });
-      const json = await response.json();
-      if (!response.ok || !json.ok || !json.data?.qrImageUrl) throw new Error();
-      setQr({ paymentId: json.data.paymentId, imageUrl: json.data.qrImageUrl, reference: json.data.reference, amount: json.data.amount }); setMode(null);
-    } catch {
-      setError("Không tạo được QR. Vui lòng kiểm tra số tiền.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <>
       {!hideTriggers && <>
@@ -120,6 +100,9 @@ export function CustomerReceivableActions({
       <button type="button" onClick={() => open("adjust")} className="inline-flex h-10 min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-slate-700 hover:bg-surface-2 dark:text-slate-200 lg:min-h-0 lg:min-w-0">
         <Pencil className="h-4 w-4" />Điều chỉnh
       </button>
+      <button type="button" disabled={currentDebt <= 0} onClick={() => open("qr")} className="inline-flex h-10 min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-slate-700 hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-200 lg:min-h-0 lg:min-w-0">
+        <QrCode className="h-4 w-4" />Tạo QR
+      </button>
       <LumaActionMenu
         label="Thêm"
         icon={MoreHorizontal}
@@ -127,7 +110,6 @@ export function CustomerReceivableActions({
         className="inline-flex h-10 min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-slate-700 hover:bg-surface-2 dark:text-slate-200 lg:min-h-0 lg:min-w-0"
         items={[
           { key: "discount", label: "Chiết khấu thanh toán", icon: WalletCards, disabled: currentDebt <= 0, onSelect: () => open("discount") },
-          { key: "qr", label: "Tạo QR", icon: QrCode, disabled: currentDebt <= 0 || loading, onSelect: () => open("qr") },
         ]}
       />
       </>}
@@ -135,67 +117,10 @@ export function CustomerReceivableActions({
         ? <DebtSheet title="Thanh toán công nợ" confirmLabel="Xác nhận" confirmDisabled pending={false} onConfirm={() => undefined} onClose={() => setMode(null)}><DebtSheetNote>Đang tải hóa đơn...</DebtSheetNote></DebtSheet>
         : <PartnerDebtDialog title="Thanh toán công nợ" onClose={() => setMode(null)}><p className="text-sm text-slate-500">Đang tải hóa đơn...</p></PartnerDebtDialog>)}
       {mode === "collect" && !loading && <CustomerCollectDialog customerId={customerId} overview={overview} error={error} onError={setError} onClose={() => setMode(null)} />}
-      {mode === "qr" && loading && <PartnerDebtDialog title="Tạo QR thanh toán" onClose={() => setMode(null)}><p className="text-sm text-slate-500">Đang tải hóa đơn...</p></PartnerDebtDialog>}
-      {mode === "qr" && !loading && <QrCreateDialog invoices={overview?.invoices ?? []} error={error} onCreate={createQr} onClose={() => setMode(null)} />}
+      {mode === "qr" && <CustomerDebtQrDialog customerId={customerId} currentDebt={currentDebt} onClose={() => setMode(null)} />}
       {(mode === "adjust" || mode === "discount") && <EntryDialog customerId={customerId} currentDebt={currentDebt} mode={mode} error={error} onError={setError} onClose={() => setMode(null)} />}
-      {qr && <PartnerDebtDialog title="QR thanh toán" onClose={() => setQr(null)}><div className="space-y-3 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element -- provider-returned VietQR URL is not a Next image asset. */}
-        <img src={qr.imageUrl} alt="QR thanh toán" className="mx-auto h-64 w-64 rounded-lg border border-border" />
-        <p className="text-sm">{formatCurrency(qr.amount)}</p><p className="text-xs text-slate-500">Mã tham chiếu: {qr.reference}</p>{qrPaid
-          ? <p role="status" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-ok"><CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />Đã nhận tiền, hóa đơn đã được ghi thanh toán.</p>
-          : <p className="text-xs text-slate-500">Tiền vào tài khoản thì hóa đơn tự ghi thanh toán.</p>}
-      </div></PartnerDebtDialog>}
     </>
   );
-}
-
-const DEBT_QR_POLL_MS = 4000;
-
-/** Whether the debt QR on screen was paid. The invoice is updated by the server either way. */
-function useDebtQrPaid(paymentId: string | null, onPaid: () => void) {
-  const [paidId, setPaidId] = useState<string | null>(null);
-  const paid = paymentId !== null && paidId === paymentId;
-  const notify = useEffectEvent(onPaid);
-  useEffect(() => {
-    if (!paymentId || paid) return;
-    let active = true;
-    const timer = window.setInterval(async () => {
-      if (document.visibilityState === "hidden" || !navigator.onLine) return;
-      try {
-        const response = await fetch(`/api/payments/sepay/${encodeURIComponent(paymentId)}`, { cache: "no-store" });
-        const result = await response.json() as { ok: boolean; data?: { status?: string } };
-        if (!active || !result.ok || !["confirmed", "reconciled", "manual_confirmed"].includes(result.data?.status ?? "")) return;
-        setPaidId(paymentId);
-        notify();
-      } catch {
-        // Checked again on the next tick.
-      }
-    }, DEBT_QR_POLL_MS);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [paid, paymentId]);
-  return paid;
-}
-
-function QrCreateDialog({ invoices, error, onCreate, onClose }: { invoices: Invoice[]; error: string; onCreate: (invoice: Invoice, amount: number) => Promise<void>; onClose: () => void }) {
-  const [invoiceId, setInvoiceId] = useState(() => invoices[0]?.id ?? "");
-  const invoice = invoices.find((row) => row.id === invoiceId) ?? invoices[0];
-  const [amount, setAmount] = useState(() => invoice?.remaining ?? 0);
-  const [pending, startTransition] = useTransition();
-  function submit() {
-    if (!invoice || amount <= 0 || amount > invoice.remaining || pending) return;
-    startTransition(() => { void onCreate(invoice, amount); });
-  }
-  return <PartnerDebtDialog title="Tạo QR thanh toán" onClose={onClose}>
-    {!invoice ? <p className="text-sm text-er">Không có hóa đơn còn nợ.</p> : <div className="space-y-4">
-      <label className="block text-sm font-medium">Hóa đơn<Select value={invoice.id} onValueChange={(value) => { const next = invoices.find((row) => row.id === value); setInvoiceId(value); setAmount(next?.remaining ?? 0); }} options={invoices.map((row) => ({ value: row.id, label: `${row.code} · còn ${formatCurrency(row.remaining)}` }))} searchable searchPlaceholder="Tìm mã hóa đơn" rootClassName="mt-1 w-full" menuMinWidth={440} /></label>
-      <label className="block text-sm font-medium">Số tiền QR<MoneyInput value={amount} min={0} max={invoice.remaining} onChange={(value) => setAmount(value ?? 0)} className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-right" /></label>
-      <p className="text-xs text-slate-500">Có thể thu một phần, tối đa {formatCurrency(invoice.remaining)} cho hóa đơn này.</p>
-      {error && <p className="text-sm text-er">{error}</p>}<button type="button" disabled={amount <= 0 || amount > invoice.remaining || pending} onClick={submit} className="w-full rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 min-h-11 lg:min-h-0">{pending ? "Đang tạo QR..." : "Tạo QR"}</button>
-    </div>}
-  </PartnerDebtDialog>;
 }
 
 /** "Thanh toán công nợ": one receipt for the customer, allocated to their open invoices. */

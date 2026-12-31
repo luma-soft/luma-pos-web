@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Banknote, Ban, ChevronRight, CircleX, Pencil, Phone, Receipt, SlidersHorizontal, Undo2, UserRound } from "lucide-react";
+import { Banknote, Ban, ChevronRight, CircleX, Pencil, Phone, QrCode, Receipt, SlidersHorizontal, Undo2, UserRound } from "lucide-react";
 import { MobileGroupedSection, MobilePushedScreen } from "@/components/mobile-pushed-screen";
 import { beginOrderOpen } from "@/components/order-detail-opening";
 import { CustomerGrossProfit } from "@/components/customer-gross-profit";
@@ -269,6 +269,7 @@ export function MobileCustomerDetail({
         <div className="space-y-2">
           <MenuAction icon={Pencil} label={t("edit")} onSelect={() => setEditOpen(true)} />
           <MenuAction icon={Banknote} label={t("collectDebt")} onSelect={() => receivablesRef.current?.open("collect")} />
+          {debt > 0 && <MenuAction icon={QrCode} label={t("debtQr")} onSelect={() => receivablesRef.current?.open("qr")} />}
           <MenuAction icon={SlidersHorizontal} label={t("adjustDebt")} onSelect={() => receivablesRef.current?.open("adjust")} />
           {customer.isActive && <MenuAction icon={Ban} label={t("stop")} destructive onSelect={() => void deactivate()} />}
         </div>
@@ -326,6 +327,7 @@ export function MobileCustomerDetail({
           onBack={() => setRoute(null)}
           onCollect={() => receivablesRef.current?.open("collect")}
           onAdjust={() => receivablesRef.current?.open("adjust")}
+          onQr={() => receivablesRef.current?.open("qr")}
         />
       )}
 
@@ -447,18 +449,25 @@ function CustomerLedgerScreen({
   onBack,
   onCollect,
   onAdjust,
+  onQr,
 }: {
   customer: MobileCustomer;
   onBack: () => void;
   onCollect: () => void;
   onAdjust: () => void;
+  onQr: () => void;
 }) {
   const tl = useTranslations("mobile.partnerLedger");
   const router = useRouter();
   const openDetail = useOpenDetailParam();
   const debt = Number(customer.currentDebt);
   return (
-    <MobilePushedScreen title={tl("customerDebtTitle")} onBack={onBack} layer={1}>
+    <MobilePushedScreen
+      title={tl("customerDebtTitle")}
+      onBack={onBack}
+      layer={1}
+      actions={debt > 0 ? <MenuAction icon={QrCode} label={tl("debtQr")} onSelect={onQr} /> : undefined}
+    >
       <MobileLedgerContent
         partnerName={customer.name}
         balance={debt}
