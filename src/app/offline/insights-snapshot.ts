@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getDashboard, type DashboardData } from "@/lib/data/dashboard";

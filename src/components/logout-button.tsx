@@ -13,13 +13,21 @@ import { clearPosBootSnapshotsForUser } from "@/lib/offline/pos-boot-snapshot";
 
 function useLogout(userId: string) {
   const router = useRouter();
+  const t = useTranslations();
+  const { alert } = useConfirmDialog();
   return async function logout() {
+    // The server ends the session first: without it the user stays signed in,
+    // and the offline data would be gone for nothing.
+    const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    if (!response?.ok) {
+      await alert({ title: t("auth.logout"), description: t("auth.logoutNeedsConnection") });
+      return;
+    }
     await Promise.all([
       clearProductCatalogSnapshotsForUser(userId),
       clearCachedStockHistoryForUser(userId),
       clearPosBootSnapshotsForUser(userId),
     ]);
-    await fetch("/api/auth/logout", { method: "POST" });
     router.push(Routes.Login);
     router.refresh();
   };

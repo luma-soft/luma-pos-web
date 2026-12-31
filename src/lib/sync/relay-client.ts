@@ -19,6 +19,22 @@ export class SyncRelayRequestError extends Error {
   }
 }
 
+/**
+ * The backend refused the command itself, so sending it again cannot help.
+ * Not for a page answered by something in between (gateway, login): that says
+ * nothing about the command.
+ */
+export function isRelayRejection(error: unknown): error is SyncRelayRequestError {
+  return error instanceof SyncRelayRequestError
+    && error.statusCode >= 400
+    && error.statusCode < 500
+    && ![401, 408, 425, 429].includes(error.statusCode)
+    && error.message !== "SYNC_RELAY_INVALID_RESPONSE";
+}
+
+/** A dead connection must end in the offline queue, not in an endless wait. */
+const RELAY_TIMEOUT_MS = 15_000;
+
 export type SyncRelaySubmission = {
   duplicate: boolean;
   position: string;
@@ -47,6 +63,7 @@ export async function submitSyncRelayEvent(input: SyncRelaySubmitInput): Promise
     method: "POST",
     headers: { "content-type": "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
     body: JSON.stringify(input),
   });
   return parseEnvelope<SyncRelaySubmission>(response);
@@ -66,6 +83,7 @@ export async function fetchSyncRelayReceipts(
     const response = await fetch(`/api/sync/relay?${params.toString()}`, {
       method: "GET",
       cache: "no-store",
+      signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
     });
     const data = await parseEnvelope<{ receipts: SyncRelayReceipt[] }>(response);
     receipts.push(...data.receipts);

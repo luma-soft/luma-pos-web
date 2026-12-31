@@ -70,7 +70,7 @@ export default async function AppLayout({
     <AppDataSyncProvider revision={randomUUID()}>
     <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} serverRevision={catalogRevision} initialDefaultSort={initialDefaultSort}>
     <div className="flex min-h-dvh bg-canvas">
-      <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
+      <OfflineSessionRecorder scopeId={catalogScopeId} storeId={context.storeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
       <MobileNavBackdrop />
 
       <div className="app-sidebar-shell">

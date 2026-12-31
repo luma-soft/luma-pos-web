@@ -147,6 +147,7 @@
   },
   "auth": {
     "login": "Sign in",
+    "logoutNeedsConnection": "Could not sign out because the server is unreachable. Try again when you are online.",
     "logout": "Sign out",
     "email": "Email",
     "phone": "Phone number",
@@ -2822,8 +2823,7 @@
       "refresh": "Refresh prices to reselect",
       "reselect": "A pricing refresh was requested. Reselect the unit or price book for affected lines, then review the total before submitting again. Manually entered prices are unchanged.",
       "refreshFailed": "Could not load all current prices. Your cart is preserved; check your connection and try refreshing again.",
-      "discontinued": "No longer for sale: {names}. Remove them from the cart, then check out again.",
-      "queued": "{count} offline orders need a pricing review. They are preserved and have not synced successfully."
+      "discontinued": "No longer for sale: {names}. Remove them from the cart, then check out again."
     },
     "sepay": {
       "title": "Scan VietQR to pay",
@@ -8441,6 +8441,21 @@
     "paymentQueued": "Payment saved on this device. It will be recorded once online.",
     "paymentNotSaved": "Could not save the payment on this device.",
     "banner": "Offline · Using saved data",
+    "bannerReachable": "Connected again · Open the live app to continue",
+    "issues": {
+      "notice": "{count} offline transactions were not recorded",
+      "title": "Offline transactions not recorded",
+      "intro": "The server did not accept these, so they are not in the books. Check the reason, create them again if needed, then delete them from this list.",
+      "sale": "Offline sale",
+      "payment": "Payment {code}",
+      "unknownProduct": "Product",
+      "reopenSale": "Create again",
+      "openOrder": "Open invoice",
+      "openCustomer": "Open customer",
+      "discardTitle": "Delete this transaction?",
+      "discardBody": "It only exists on this device and was never recorded. Deleting it cannot be undone.",
+      "refused": "The server did not accept this transaction."
+    },
     "bannerSavedAt": "Offline · Data saved at {time}",
     "reconnect": "Reconnect",
     "loading": "Opening on-device data…",

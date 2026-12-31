@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getOrder, getOrders, type OrderListRow } from "@/lib/data/orders";
@@ -6,8 +6,8 @@ import { getCustomers } from "@/lib/data/partners";
 import type { CustomerReceivableOverview } from "@/components/partners/customer-receivable-actions";
 
 /**
- * Recent sales and the customer list for the offline shell. Called by the
- * signed-in app at most every few minutes; the result is kept only in this
+ * Recent sales and the customer list for the offline shell. Loaded by the
+ * signed-in app (snapshot/route.ts) at most every few minutes; the result is kept only in this
  * device's scoped IndexedDB (src/lib/offline/pos-boot-snapshot.ts).
  */
 const ORDER_DAYS = 30;

@@ -1,8 +1,14 @@
 import type { ServiceFieldMutationRelayPayload } from "@/lib/sync/relay";
+import { runQueueRequest, updateQueueRecord, type QueueDatabase } from "./queue-database";
 
-const DATABASE_NAME = "luma-service-offline";
-const DATABASE_VERSION = 1;
 const CHECKLIST_STORE = "checklists";
+const DATABASE: QueueDatabase = {
+  name: "luma-service-offline",
+  version: 1,
+  upgrade: ({ result: db }) => {
+    if (!db.objectStoreNames.contains(CHECKLIST_STORE)) db.createObjectStore(CHECKLIST_STORE, { keyPath: "storageId" });
+  },
+};
 
 export type ServiceChecklistQueueEntry = {
   storageId: string;
@@ -16,40 +22,8 @@ export type ServiceChecklistQueueEntry = {
   errorCode?: string;
 };
 
-function openDatabase(): Promise<IDBDatabase | null> {
-  return new Promise<IDBDatabase | null>((resolve) => {
-    if (typeof indexedDB === "undefined") return resolve(null);
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(CHECKLIST_STORE)) {
-        db.createObjectStore(CHECKLIST_STORE, { keyPath: "storageId" });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => resolve(null);
-  });
-}
-
-async function run<T>(
-  mode: IDBTransactionMode,
-  operation: (store: IDBObjectStore) => IDBRequest,
-): Promise<T | null> {
-  const db = await openDatabase();
-  if (!db) return null;
-  return new Promise<T | null>((resolve) => {
-    const transaction = db.transaction(CHECKLIST_STORE, mode);
-    const request = operation(transaction.objectStore(CHECKLIST_STORE));
-    let succeeded = false;
-    let result: T | null = null;
-    request.onsuccess = () => {
-      succeeded = true;
-      result = request.result == null ? null : request.result as T;
-    };
-    request.onerror = () => { succeeded = false; };
-    transaction.oncomplete = () => resolve(succeeded ? result : null);
-    transaction.onerror = transaction.onabort = () => resolve(null);
-  }).catch(() => null);
+function run<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest) {
+  return runQueueRequest<T>(DATABASE, CHECKLIST_STORE, mode, operation);
 }
 
 function storageId(scopeId: string, jobId: string) {
@@ -79,9 +53,9 @@ export async function markServiceChecklistQueueEntryFailed(
   jobId: string,
   errorCode: string,
 ): Promise<void> {
-  const entry = await getServiceChecklistQueueEntry(scopeId, jobId);
-  if (!entry) return;
-  await run("readwrite", (store) => store.put({ ...entry, failed: true, errorCode }));
+  await updateQueueRecord<ServiceChecklistQueueEntry>(
+    DATABASE, CHECKLIST_STORE, storageId(scopeId, jobId), (entry) => ({ ...entry, failed: true, errorCode }),
+  );
 }
 
 export async function removeServiceChecklistQueueEntry(scopeId: string, jobId: string): Promise<void> {

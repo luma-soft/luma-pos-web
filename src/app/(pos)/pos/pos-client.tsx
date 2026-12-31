@@ -77,18 +77,19 @@ import {
   getQuarantinedOutboxCount,
   getOutbox,
   getOrCreateSyncDeviceId,
+  onQueuedOrdersChange,
   removeOutbox,
   markFailed,
-  storeRelayEventId,
   storeRelaySubmission,
 } from "@/lib/offline/pos-store";
+import { claimQueuedOrder, flushQueuedOrders } from "@/lib/offline/order-queue";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 import { savePosBootSnapshot, warmOfflineShell } from "@/lib/offline/pos-boot-snapshot";
 import {
   fetchSyncRelayReceipts,
+  isRelayRejection,
   stableSyncEventId,
   submitSyncRelayEvent,
-  SyncRelayRequestError,
 } from "@/lib/sync/relay-client";
 import { buildPrintDocumentBaseName } from "@/lib/print/share-document";
 import { Routes } from "@/lib/routes";
@@ -121,7 +122,7 @@ import { buildPosOrderItemPayload } from "@/lib/pos/order-item-payload";
 import { PosMobileCheckout } from "@/components/pos/pos-mobile-checkout";
 import { PosPrintPreviewScreen } from "@/components/pos/pos-print-preview-screen";
 import { usePhoneLayout } from "@/components/use-phone-layout";
-import { buildExpectedPosPricing, countPosPricingConflicts, requestPosOrder } from "@/lib/pos/checkout-pricing";
+import { buildExpectedPosPricing, requestPosOrder } from "@/lib/pos/checkout-pricing";
 import { defaultPosSellableUnitName, isPosUnitSellable, resolvePosCartUnit } from "@/lib/pos/cart-unit";
 import { movePosCartLine, upsertPosCartLine } from "@/lib/pos/cart-line-order";
 import { useLineReorder } from "@/components/pos/use-line-reorder";
@@ -1644,7 +1645,6 @@ export function PosClient({
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [legacyOutboxCount, setLegacyOutboxCount] = useState(0);
-  const [pricingConflicts, setPricingConflicts] = useState(0);
   const [aiUnresolvedItems, setAiUnresolvedItems] = useState<PosAiUnresolvedItem[]>([]);
   const [aiQuickOpen, setAiQuickOpen] = useState(false);
   const [aiHighlightedProductIds, setAiHighlightedProductIds] = useState<string[]>([]);
@@ -1836,71 +1836,20 @@ export function PosClient({
     }).then(formatResults).catch(() => hasPosPriceComparison ? [] : getCatalogResults());
   }, [cachedPosSearchProducts, catalogPosSearchCache, catalogProducts, effectivePosPriceBookId, hasPosPriceComparison, posPriceAgainst, posPriceCondition, retainedPriceBookIds]);
 
-  const syncingRef = useRef(false);
   async function refreshOutboxSummary() {
     const remain = await getOutbox(storageScope);
-    setPending(remain.filter((item) => !item.failed).length);
-    setPricingConflicts(countPosPricingConflicts(remain));
+    const waiting = remain.filter((item) => !item.failed).length;
+    setPending(waiting);
+    return waiting;
   }
 
   async function flushOutbox() {
-    if (!syncRelayEnabled || syncingRef.current || !navigator.onLine) return;
-    const items = (await getOutbox(storageScope)).filter((x) => !x.failed);
-    if (items.length === 0) return;
-    syncingRef.current = true; setSyncing(true);
-    try {
-      const deviceId = getOrCreateSyncDeviceId();
-      for (const it of items) {
-        if (!navigator.onLine) break;
-        let eventId = it.eventId;
-        try {
-          if (!eventId) {
-            eventId = await stableSyncEventId(it.localId);
-            await storeRelayEventId(storageScope, it.localId, eventId);
-          }
-          if (!it.relayPosition) {
-            const submission = await submitSyncRelayEvent({
-              eventId,
-              storeId,
-              deviceId,
-              payload: it.payload as Parameters<typeof createOrder>[0],
-            });
-            if (submission.eventId !== eventId) throw new Error("SYNC_EVENT_ID_MISMATCH");
-            await storeRelaySubmission(storageScope, it.localId, eventId, submission.position);
-          }
-        } catch (error) {
-          if (error instanceof SyncRelayRequestError
-            && error.statusCode >= 400
-            && error.statusCode < 500
-            && ![401, 408, 425, 429].includes(error.statusCode)) {
-            await markFailed(storageScope, it.localId, error.message);
-            continue;
-          }
-          break;
-        }
-      }
-
-      if (navigator.onLine) {
-        const submitted = (await getOutbox(storageScope)).filter((item) => !item.failed && item.eventId && item.relayPosition);
-        const receipts = await fetchSyncRelayReceipts(storeId, submitted.map((item) => item.eventId!));
-        const receiptById = new Map(receipts.map((receipt) => [receipt.eventId, receipt]));
-        for (const item of submitted) {
-          const receipt = item.eventId ? receiptById.get(item.eventId) : undefined;
-          if (!receipt) continue;
-          if (receipt.status === "accepted") {
-            await removeOutbox(storageScope, item.localId);
-            void productCatalog.refresh();
-          } else if (receipt.status === "rejected" || receipt.status === "conflict") {
-            await markFailed(storageScope, item.localId, receipt.errorCode || "SYNC_COMMAND_REJECTED");
-          }
-        }
-      }
-    } catch {
-      // Keep queued commands durable and retry on the next online/focus interval.
-    } finally {
-      await refreshOutboxSummary();
-      setSyncing(false); syncingRef.current = false;
-    }
+    if (!syncRelayEnabled || await refreshOutboxSummary() === 0) return;
+    setSyncing(true);
+    const recorded = await flushQueuedOrders(storageScope, storeId);
+    setSyncing(false);
+    await refreshOutboxSummary();
+    if (recorded > 0) void productCatalog.refresh();
   }
 
   // Product Catalog được provider toàn app đồng bộ; POS chỉ theo dõi online + outbox.
@@ -1909,23 +1858,22 @@ export function PosClient({
     queueMicrotask(() => {
       if (cancelled) return;
       setOnline(navigator.onLine);
-      getOutbox(storageScope).then((o) => {
-        if (!cancelled) {
-          setPending(o.filter((x) => !x.failed).length);
-          setPricingConflicts(countPosPricingConflicts(o));
-        }
-      });
-      flushOutbox();
+      void refreshOutboxSummary();
+      void flushOutbox();
     });
-    const on = () => { setOnline(true); flushOutbox(); };
+    const on = () => { setOnline(true); void flushOutbox(); };
     const off = () => setOnline(false);
-    const onFocus = () => { if (navigator.onLine) flushOutbox(); };
+    // navigator.onLine is not consulted: WebKit can keep reporting offline while
+    // the server answers. With an empty queue nothing is sent.
+    const onFocus = () => { void flushOutbox(); };
+    const stopQueueListener = onQueuedOrdersChange(() => { void refreshOutboxSummary(); });
     const syncTimer = window.setInterval(onFocus, 15_000);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
     window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
+      stopQueueListener();
       window.clearInterval(syncTimer);
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
@@ -2665,7 +2613,8 @@ export function PosClient({
         eventId,
         ...(previous?.relayPosition ? { relayPosition: previous.relayPosition } : {}),
         payload: durablePayload,
-        savedAt: currentTimestamp(),
+        // The time of the sale, kept when the same checkout is saved again.
+        savedAt: previous?.savedAt ?? currentTimestamp(),
       });
       return saved ? { localId, eventId, payload: durablePayload } : null;
     } catch {
@@ -2696,11 +2645,24 @@ export function PosClient({
     closeInvoice(activeId, true);
     setOfflineSaved(true);
     setTimeout(() => setOfflineSaved(false), 3500);
-    if (navigator.onLine) queueMicrotask(flushOutbox);
+    queueMicrotask(() => { void flushOutbox(); });
     return true;
   }
 
   async function createOrderThroughSyncRelay(
+    payload: Parameters<typeof createOrder>[0],
+  ): Promise<Awaited<ReturnType<typeof createOrder>>> {
+    // This checkout waits for the answer itself; the background sender must
+    // not take the same order meanwhile.
+    const release = payload.clientId ? claimQueuedOrder(payload.clientId) : () => {};
+    try {
+      return await submitOrderThroughSyncRelay(payload);
+    } finally {
+      release();
+    }
+  }
+
+  async function submitOrderThroughSyncRelay(
     payload: Parameters<typeof createOrder>[0],
   ): Promise<Awaited<ReturnType<typeof createOrder>>> {
     const persisted = await persistOrderToOutbox(payload);
@@ -2742,7 +2704,9 @@ export function PosClient({
           const errorDetails = failure?.errorDetails?.kind === "missingColumn" && typeof failure.errorDetails.column === "string"
             ? { kind: "missingColumn" as const, column: failure.errorDetails.column }
             : undefined;
-          await markFailed(storageScope, localId, error);
+          // The cart is still open and shows why; a copy left in the queue
+          // would ask for attention forever after the corrected sale is saved.
+          await removeOutbox(storageScope, localId);
           await refreshOutboxSummary();
           return {
             ok: false,
@@ -2755,12 +2719,9 @@ export function PosClient({
       }
       throw new Error("SYNC_RELAY_PENDING");
     } catch (error) {
-      if (error instanceof SyncRelayRequestError
-        && error.statusCode >= 400
-        && error.statusCode < 500
-        && ![401, 408, 425, 429].includes(error.statusCode)) {
+      if (isRelayRejection(error)) {
         const message = error.statusCode === 403 ? "errors.forbidden" : "errors.invalidData";
-        await markFailed(storageScope, localId, message);
+        await removeOutbox(storageScope, localId);
         await refreshOutboxSummary();
         return { ok: false, error: message };
       }
@@ -3731,16 +3692,15 @@ export function PosClient({
           </button>
         </div>
       )}
-      {(!online || pending > 0 || pricingConflicts > 0 || syncing || offlineSaved) && (
+      {(!online || pending > 0 || syncing || offlineSaved) && (
         <div className="absolute top-2 left-1/2 w-max -translate-x-1/2 z-50 text-xs font-medium" style={{ maxWidth: "calc(100% - 1rem)" }} role="status">
           <span className={cn(
             "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full",
-            !online || pricingConflicts > 0 ? "bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300"
+            !online ? "bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300"
               : "bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-950/70 dark:text-sky-300"
           )}>
             {!online ? <><WifiOff className="w-3.5 h-3.5" />{t(offlineSyncEnabled ? "pos.offline.banner" : "pos.offline.bannerDirect")}</>
               : syncing ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" />{t("pos.offline.syncing")}</>
-              : pricingConflicts > 0 ? <>{t("pos.pricingConflict.queued", { count: pricingConflicts })}</>
               : pending > 0 ? <><RefreshCw className="w-3.5 h-3.5" />{t("pos.offline.pending", { n: pending })}</>
               : <>{t("pos.offline.savedToast")}</>}
           </span>

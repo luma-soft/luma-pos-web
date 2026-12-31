@@ -1,7 +1,7 @@
 import { readSource } from "../../test-support/read-source.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildExpectedPosPricing, countPosPricingConflicts, requestPosOrder } from "./checkout-pricing";
+import { buildExpectedPosPricing, requestPosOrder } from "./checkout-pricing";
 import { buildPosOrderItemPayload } from "./order-item-payload";
 
 const product = { id: "10000000-0000-4000-8000-000000000001", name: "Ống nhựa" };
@@ -64,18 +64,12 @@ describe("POS checkout pricing consumer", () => {
     assert.deepEqual(await requestPosOrder({}, async () => ({ ok: true, data: { id: "order", code: "DH001" } })), { kind: "created", data: { id: "order", code: "DH001" } });
   });
 
-  it("legacy queued payloads remain accepted and failed pricing snapshots stay visible for attention", async () => {
+  it("legacy queued payloads remain accepted", async () => {
     const legacy = { items: cart.map(buildPosOrderItemPayload) };
     await requestPosOrder(legacy, async (payload) => {
       assert.equal("expectedPricing" in payload, false);
       return { ok: true, data: null };
     });
-    assert.equal(countPosPricingConflicts([
-      { failed: true, failReason: "pos.errors.pricingChanged" },
-      { failed: true, failReason: "errors.forbidden" },
-      { failed: false, failReason: "pos.errors.pricingChanged" },
-      { failed: true, failReason: "pos.errors.pricingChanged" },
-    ]), 2);
   });
 
   it("all POS create/edit/copy modes share the snapshot and rejected submissions never close the cart or start payment", () => {
@@ -88,6 +82,5 @@ describe("POS checkout pricing consumer", () => {
     assert.match(rejected, /setPricingConflictId\(activeId\)/);
     assert.doesNotMatch(rejected, /closeInvoice|queueOffline|setSepayCheckout|fetch\(/);
     assert.match(source, /t\("pos.pricingConflict.refresh"\)/);
-    assert.match(source, /setPricingConflicts\(countPosPricingConflicts\(remain\)\)/);
   });
 });

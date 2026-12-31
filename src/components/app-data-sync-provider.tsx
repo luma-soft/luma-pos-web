@@ -17,6 +17,8 @@ const RefreshNowContext = createContext<{ refresh: () => void; refreshing: boole
  * instead of being replaced by a loading skeleton.
  */
 const BACKGROUND_REVALIDATE_AFTER_MS = 30_000;
+/** How often a refresh still pending is given another render (see below). */
+const REFRESH_NUDGE_MS = 400;
 /** Module scope: survives the (app) ↔ (pos) layout switch. */
 const routeFetchedAt = new Map<string, number>();
 
@@ -46,6 +48,15 @@ export function AppDataSyncProvider({
   useEffect(() => {
     setRouterRefreshing(routerRefreshing);
     return () => setRouterRefreshing(false);
+  }, [routerRefreshing]);
+
+  // A refresh whose answer has arrived sometimes stays unpainted until the next
+  // unrelated render (a tap, a mouse move). Any state change releases it.
+  const [, nudge] = useState(0);
+  useEffect(() => {
+    if (!routerRefreshing) return;
+    const timer = window.setInterval(() => nudge((count) => count + 1), REFRESH_NUDGE_MS);
+    return () => window.clearInterval(timer);
   }, [routerRefreshing]);
 
   const scheduleRefreshOnReturn = useCallback((path: string) => {

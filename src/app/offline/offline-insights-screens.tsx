@@ -40,7 +40,7 @@ import { normalizeSearch } from "@/lib/normalize";
 import { Routes } from "@/lib/routes";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, OFFLINE_REPORT_TABLE_ROWS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
-import type { OfflineMoreFeatures, OfflineSupplierRow } from "./insights-actions";
+import type { OfflineMoreFeatures, OfflineSupplierRow } from "./insights-snapshot";
 import { SHIFT_MANAGEMENT_UI_ENABLED } from "@/lib/features";
 
 type Open = (screen: "order" | "customer" | "supplier" | "returnDoc", id: string) => void;
@@ -95,6 +95,7 @@ export function OfflineOverviewScreen({ insights, range }: { insights: OfflineIn
       range={range}
       storeName={insights.storeName}
       subtitle={t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })}
+      className="lg:mx-auto lg:max-w-3xl lg:pt-4"
     />
   );
 }
@@ -234,7 +235,7 @@ export function OfflineSuppliersScreen({ insights, onOpen }: { insights: Offline
         <ListSearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mobile.customers.searchPrompt")} autoComplete="off" />
       </div>
       {!insights.suppliers ? <Empty>{t("offline.insightsMissing")}</Empty>
-        : suppliers.length === 0 ? <Empty>{t("mobile.customers.noMatches")}</Empty> : (
+        : suppliers.length === 0 ? <Empty>{t("suppliers.empty")}</Empty> : (
           <div>
             {suppliers.map((supplier) => (
               // Inset separator like the online suppliers list (starts after the icon).

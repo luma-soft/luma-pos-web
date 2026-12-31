@@ -198,7 +198,8 @@ function initialContextFromParams(params: PosSearchParams): PosInitialContext | 
   if (kind !== "quote" && kind !== "invoice" && kind !== "booking" && kind !== "return_quick") return null;
   const projectId = one(params.projectId);
   const customerId = one(params.customerId);
-  const projectName = one(params.projectName)?.trim() || (kind === "quote" ? "Báo giá" : "Hóa đơn");
+  // A link may say "no project" with an empty name.
+  const projectName = one(params.projectName)?.trim() ?? (kind === "quote" ? "Báo giá" : "Hóa đơn");
   const rawItems = Array.isArray(params.item) ? params.item : params.item ? [params.item] : [];
   const items = rawItems.slice(0, 50).flatMap((raw) => {
     try {

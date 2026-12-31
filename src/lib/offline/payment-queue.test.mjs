@@ -62,13 +62,24 @@ test("a business rejection marks only that payment failed; server errors keep th
   expect(rest[0].errorKey).toBe("orders.errors.amountExceedsRemaining");
 });
 
-test("nothing is sent while the device is offline", async () => {
+test("a wrong offline report does not hold payments back; a failed send keeps them queued", async () => {
   await queue(10_000);
   navigator.onLine = false;
-  let calls = 0;
-  expect(await flushQueuedPayments(SCOPE, orders(async () => { calls += 1; return { ok: true }; }))).toBe(0);
+  expect(await flushQueuedPayments(SCOPE, orders(async () => { throw new Error("network"); }))).toBe(0);
+  expect(await getQueuedPayments(SCOPE)).toHaveLength(1);
+  expect(await flushQueuedPayments(SCOPE, orders(async () => ({ ok: true })))).toBe(1);
   navigator.onLine = true;
-  expect(calls).toBe(0);
+});
+
+test("a payment the server keeps failing on does not hold back later ones", async () => {
+  await queue(10_000);
+  await queue(20_000);
+  expect(await flushQueuedPayments(SCOPE, orders(async (payload) => payload.amount === 10_000
+    ? { ok: false, error: "errors.serverError" }
+    : { ok: true }))).toBe(1);
+  const [left] = await getQueuedPayments(SCOPE);
+  expect(left.payload.amount).toBe(10_000);
+  expect(left.failed).toBeUndefined();
 });
 
 test("customer receipts go through the customer sender with the form's own key", async () => {

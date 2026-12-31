@@ -46,9 +46,3 @@ export async function requestPosOrder<TInput, TData>(
     return { kind: "connection-failed" };
   }
 }
-
-export function countPosPricingConflicts(
-  outbox: readonly { failed?: boolean; failReason?: string }[],
-) {
-  return outbox.filter((item) => item.failed && item.failReason === "pos.errors.pricingChanged").length;
-}

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, WifiOff } from "lucide-react";
+import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, Wifi, WifiOff } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { PosClient } from "@/app/(pos)/pos/pos-client";
 import { ProductCatalogProductsContent } from "@/app/(app)/inventory/tabs/product-catalog-products-content";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
@@ -23,6 +24,8 @@ import {
   type OfflineSession,
   type PosBootSnapshot,
 } from "@/lib/offline/pos-boot-snapshot";
+import { flushQueuedOrders } from "@/lib/offline/order-queue";
+import { useServerReachable } from "@/lib/offline/use-server-reachable";
 import { canViewPurchasePrices } from "@/lib/pricing/system-price-books";
 import { parseProductSort } from "@/lib/product-sort-policy";
 import { Routes } from "@/lib/routes";
@@ -154,6 +157,16 @@ export function OfflineShell() {
 
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
+  // Tell the user when the server answers again instead of leaving them to try.
+  // The screen stays: they may be in the middle of a sale. Queued sales go now;
+  // payments follow once the live app opens.
+  const serverReachable = useServerReachable();
+  const scopeId = session?.scopeId;
+  useEffect(() => {
+    // Scope ids start with the store id (productCatalogScopeId).
+    if (serverReachable && scopeId) void flushQueuedOrders(scopeId, scopeId.split(":")[0]);
+  }, [serverReachable, scopeId]);
+
   const goReconnect = useCallback(() => reconnect(screen), [screen]);
   const openRecord = useCallback((target: "order" | "customer" | "supplier" | "returnDoc", id: string) => openScreen(target, { id }), []);
   const goBack = useCallback((fallback: Screen) => {
@@ -206,7 +219,8 @@ export function OfflineShell() {
     return <Centered><MissingNotice title={t("offline.missingTitle")} body={t("offline.missingBody")} onReconnect={goReconnect} /></Centered>;
   }
 
-  const bannerText = screen === "pos" && pos
+  const bannerText = serverReachable ? t("offline.bannerReachable")
+    : screen === "pos" && pos
     ? t("offline.bannerSavedAt", { time: formatSavedAt(pos.savedAt) })
     : t("offline.banner");
   const insightsMissing = <MissingNotice title={t("offline.insightsMissingTitle")} body={t("offline.insightsMissingBody")} onReconnect={goReconnect} />;
@@ -294,20 +308,48 @@ export function OfflineShell() {
           <div className="flex h-dvh flex-col overflow-hidden bg-canvas pt-[env(safe-area-inset-top)]" onClickCapture={interceptLinks}>
             <div
               role="status"
-              className="flex h-9 shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 pl-4 pr-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100"
+              className={cn(
+                "flex h-9 shrink-0 items-center gap-2 border-b pl-4 pr-2 text-xs",
+                serverReachable
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-100"
+                  : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100",
+              )}
             >
               {/* One line: each screen already shows when its data was saved. */}
-              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {serverReachable ? <Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate">{bannerText}</span>
               <button
                 type="button"
                 onClick={goReconnect}
-                className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:bg-amber-900/40"
+                className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current dark:hover:bg-white/10"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("offline.reconnect")}
               </button>
             </div>
+
+            {/* Wide screens have no floating tab bar, so the same tabs sit here. */}
+            <nav aria-label={t("common.primaryNavigation")} className="hidden h-12 shrink-0 items-center gap-1 border-b border-border bg-surface px-4 lg:flex">
+              {tabs.map((tab) => {
+                const active = tabOf(screen) === tab.id;
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => { if (screen !== tab.id) openScreen(tab.id); }}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
+                      active ? "bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-400" : "text-ios-label-secondary hover:bg-black/5 dark:hover:bg-white/10",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
 
             {/* Screens' fixed large-title bars start under the banner (h-9); the
                 shell already clears the safe area above it. */}

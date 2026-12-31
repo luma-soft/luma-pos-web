@@ -147,6 +147,7 @@
   },
   "auth": {
     "login": "Đăng nhập",
+    "logoutNeedsConnection": "Chưa đăng xuất được vì không kết nối được máy chủ. Thử lại khi có mạng.",
     "logout": "Đăng xuất",
     "email": "Email",
     "phone": "Số điện thoại",
@@ -2822,8 +2823,7 @@
       "refresh": "Làm mới giá để chọn lại",
       "reselect": "Đã yêu cầu làm mới dữ liệu giá. Chọn lại đơn vị hoặc bảng giá cho dòng cần cập nhật, rồi kiểm tra tổng tiền trước khi chốt lại. Giá nhập tay vẫn được giữ nguyên.",
       "refreshFailed": "Chưa tải được đầy đủ giá mới. Giỏ hàng vẫn được giữ; hãy kiểm tra kết nối và thử làm mới lại.",
-      "discontinued": "Đã ngừng bán: {names}. Hãy bỏ khỏi giỏ hàng rồi thanh toán lại.",
-      "queued": "Có {count} đơn offline cần kiểm tra lại giá. Đơn được giữ lại, chưa đồng bộ thành công."
+      "discontinued": "Đã ngừng bán: {names}. Hãy bỏ khỏi giỏ hàng rồi thanh toán lại."
     },
     "sepay": {
       "title": "Quét VietQR để thanh toán",
@@ -8441,6 +8441,21 @@
     "paymentQueued": "Đã lưu phiếu thu trên máy. Sẽ ghi nhận khi có mạng.",
     "paymentNotSaved": "Không lưu được phiếu thu trên máy này.",
     "banner": "Mất kết nối · Đang dùng dữ liệu đã lưu",
+    "bannerReachable": "Đã có kết nối lại · Mở bản trực tuyến để tiếp tục",
+    "issues": {
+      "notice": "{count} giao dịch offline chưa được ghi nhận",
+      "title": "Giao dịch offline chưa ghi nhận",
+      "intro": "Máy chủ không nhận các giao dịch này nên chúng chưa có trong sổ. Kiểm tra lý do, lập lại nếu cần rồi xóa khỏi danh sách.",
+      "sale": "Đơn bán offline",
+      "payment": "Phiếu thu {code}",
+      "unknownProduct": "Sản phẩm",
+      "reopenSale": "Lập lại đơn",
+      "openOrder": "Mở hóa đơn",
+      "openCustomer": "Mở khách hàng",
+      "discardTitle": "Xóa giao dịch này?",
+      "discardBody": "Giao dịch chỉ còn trên thiết bị này và chưa được ghi nhận. Xóa rồi không lấy lại được.",
+      "refused": "Máy chủ không nhận giao dịch này."
+    },
     "bannerSavedAt": "Mất kết nối · Dữ liệu lưu lúc {time}",
     "reconnect": "Kết nối lại",
     "loading": "Đang mở dữ liệu trên thiết bị…",

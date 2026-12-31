@@ -8,6 +8,10 @@ const SHELL_CACHE = "lumapos-offline-shell-v2";
 const APP_SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-180.png"];
 const OFFLINE_DOCUMENT = "/offline.html";
 const OFFLINE_SHELL = "/offline";
+/** Which assets the saved shell needs; stored next to it, never requested. */
+const SHELL_ASSETS = "/offline-shell-assets.json";
+/** A server that has not answered by then counts as unreachable. */
+const NAVIGATION_TIMEOUT_MS = 10_000;
 // Script/link tags use "/_next/static/...", the RSC payload "static/chunks/...".
 // Route-group chunk paths contain parentheses, e.g. static/chunks/app/(app)/...
 const STATIC_ASSET_RE = /(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'`\\\s<>?#]+/g;
@@ -17,14 +21,6 @@ const assetUrl = (match) => (match.startsWith("/_next/") ? match : `/_next/${mat
 /** Only real static files may be stored: never an HTML page (it can be personalized). */
 function isCacheableAsset(response) {
   return response.ok && !response.redirected && !(response.headers.get("content-type") || "").includes("text/html");
-}
-
-async function cacheAsset(cache, url) {
-  if (await cache.match(url)) return;
-  try {
-    const response = await fetch(url);
-    if (isCacheableAsset(response)) await cache.put(url, response);
-  } catch { /* keep warming the rest */ }
 }
 
 self.addEventListener("install", (event) => {
@@ -47,11 +43,56 @@ self.addEventListener("activate", (event) => {
       names.filter((name) => name.startsWith("lumapos-") && name !== CACHE && name !== SHELL_CACHE)
         .map((name) => caches.delete(name))
     );
+    // The page request starts while this worker is still starting up.
+    await self.registration.navigationPreload?.enable().catch(() => {});
     await self.clients.claim();
   })());
 });
 
-/** Cache the shell's HTML plus every static asset it (and its CSS) references. */
+/** Static files a script or stylesheet loads later (dynamic imports, fonts). */
+function assetReferences(url, text) {
+  if (url.endsWith(".js")) return (text.match(STATIC_ASSET_RE) || []).map(assetUrl);
+  if (!url.endsWith(".css")) return [];
+  return [...text.matchAll(CSS_URL_RE)]
+    .filter(([, ref]) => !ref.startsWith("data:"))
+    .map(([, ref]) => new URL(ref, self.location.origin + url).pathname)
+    .filter((path) => path.startsWith("/_next/static/"));
+}
+
+/**
+ * Cache `urls` and everything they load; throws when a file cannot be fetched.
+ * Only a path found inside a script may turn out not to exist (plain text that
+ * looks like one); it is left out.
+ */
+async function cacheAssetTree(cache, urls) {
+  const required = new Set(urls);
+  const seen = new Set(urls);
+  let level = [...seen];
+  while (level.length > 0) {
+    const found = await Promise.all(level.map(async (url) => {
+      let response = await cache.match(url);
+      if (!response) {
+        response = await fetch(url);
+        if (!isCacheableAsset(response)) {
+          if (response.status !== 404 || required.has(url)) throw new Error(`asset unavailable: ${url}`);
+          seen.delete(url);
+          return [];
+        }
+        await cache.put(url, response.clone());
+      }
+      return /\.(?:js|css)$/.test(url) ? assetReferences(url, await response.text()) : [];
+    }));
+    level = [...new Set(found.flat())].filter((url) => !seen.has(url));
+    for (const url of level) seen.add(url);
+  }
+  return [...seen];
+}
+
+/**
+ * Save the shell's HTML with every static file it needs. The previous shell
+ * stays in use until the new one is complete: a connection lost half way must
+ * not leave a page whose scripts are missing.
+ */
 async function warmOfflineShell() {
   const response = await fetch(OFFLINE_SHELL, { credentials: "same-origin", cache: "no-store" });
   const type = response.headers.get("content-type") || "";
@@ -59,25 +100,35 @@ async function warmOfflineShell() {
   if (!response.ok || response.redirected || !type.includes("text/html")) return;
   const html = await response.clone().text();
   const cache = await caches.open(CACHE);
-  const assets = new Set((html.match(STATIC_ASSET_RE) || []).map(assetUrl));
-  for (const css of [...assets].filter((url) => url.endsWith(".css"))) {
-    try {
-      const cssResponse = await fetch(css);
-      if (!isCacheableAsset(cssResponse)) continue;
-      await cache.put(css, cssResponse.clone());
-      for (const [, ref] of (await cssResponse.text()).matchAll(CSS_URL_RE)) {
-        if (ref.includes("/_next/static/")) assets.add(new URL(ref, self.location.origin + css).pathname);
-      }
-    } catch { /* keep warming the rest */ }
-  }
-  await Promise.all([...assets].map((url) => cacheAsset(cache, url)));
   const shell = await caches.open(SHELL_CACHE);
+  const entry = [...new Set((html.match(STATIC_ASSET_RE) || []).map(assetUrl))].sort();
+  const saved = await shell.match(SHELL_ASSETS).then((stored) => stored?.json()).catch(() => null);
+  const sameBuild = saved?.entry?.join() === entry.join()
+    && (await Promise.all(saved.assets.map((url) => cache.match(url)))).every(Boolean);
+  if (sameBuild) {
+    await shell.put(OFFLINE_SHELL, response);
+    return;
+  }
+
+  const assets = await cacheAssetTree(cache, entry);
   await shell.put(OFFLINE_SHELL, response);
+  await shell.put(SHELL_ASSETS, new Response(JSON.stringify({ entry, assets }), { headers: { "content-type": "application/json" } }));
+  // A new build replaces every file name: drop the previous builds' files.
+  const keep = new Set(assets);
+  await Promise.all((await cache.keys())
+    .filter((request) => {
+      const path = new URL(request.url).pathname;
+      return path.startsWith("/_next/static/") && !keep.has(path);
+    })
+    .map((request) => cache.delete(request)));
 }
+
+let warming = null;
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "warm-offline-shell") {
-    event.waitUntil(warmOfflineShell().catch(() => {}));
+    warming ??= warmOfflineShell().catch(() => {}).finally(() => { warming = null; });
+    event.waitUntil(warming);
   }
 });
 
@@ -173,6 +224,16 @@ async function offlineNavigation(url) {
   return (await caches.match(OFFLINE_DOCUMENT)) ?? Response.error();
 }
 
+/** The page from the server; rejects after `timeout` ms (0: wait as long as it takes). */
+function loadPage(event, timeout) {
+  const page = (async () => (await event.preloadResponse) || fetch(event.request))();
+  if (!timeout) return page;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("navigation timeout")), timeout);
+    page.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -199,11 +260,11 @@ self.addEventListener("fetch", (event) => {
   // the public offline shell, which reads only this device's own data.
   if (req.mode === "navigate" && !url.pathname.startsWith("/api/")) {
     event.respondWith((async () => {
+      const shell = await cachedShell();
       try {
-        const response = await fetch(req);
-        if (response.status >= 500) {
-          const fallback = await cachedShell();
-          if (fallback) return url.pathname === OFFLINE_SHELL ? fallback : Response.redirect(offlineTarget(url), 302);
+        const response = await loadPage(event, shell ? NAVIGATION_TIMEOUT_MS : 0);
+        if (response.status >= 500 && shell) {
+          return url.pathname === OFFLINE_SHELL ? shell : Response.redirect(offlineTarget(url), 302);
         }
         return response;
       } catch {

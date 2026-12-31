@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Ban, Banknote, ChevronLeft, CloudOff, Pencil, Phone, SlidersHorizontal } from "lucide-react";
 import { useProductCatalog } from "@/components/product-catalog-provider";
-import { getOutbox, type OutboxOrder } from "@/lib/offline/pos-store";
+import { getOutbox, onQueuedOrdersChange, type OutboxOrder } from "@/lib/offline/pos-store";
+import { queuedSaleTime, queuedSaleTotal, type QueuedSalePayload } from "@/lib/offline/queued-sale";
+import { useQueueErrorText } from "@/lib/offline/use-queue-error-text";
 import {
   enqueuePayment,
   enqueueReceivable,
@@ -31,7 +33,7 @@ import { GroupTabs } from "@/components/group-tabs";
 import { Routes } from "@/lib/routes";
 import { OfflineDocumentOrdersList, OfflineReturnsList } from "./offline-insights-screens";
 import type { OrderListRow } from "@/lib/data/orders";
-import type { OfflineCustomerRow, OfflineOrderRow, OfflineReceivableOverview } from "./snapshot-actions";
+import type { OfflineCustomerRow, OfflineOrderRow, OfflineReceivableOverview } from "./lists-snapshot";
 import { normalizeSearch } from "@/lib/normalize";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { formatCurrency, formatNumber } from "@/lib/utils";
@@ -122,37 +124,19 @@ function OrderRows({ orders, onOpen }: { orders: OfflineOrderRow[]; onOpen: Open
   );
 }
 
-type OutboxPayload = {
-  customerId?: string | null;
-  saleTime?: string | Date | null;
-  shippingFee?: number;
-  taxEnabled?: boolean;
-  taxRate?: number;
-  items?: Array<{ productId: string; quantity: number; unitPrice?: number }>;
-  expectedPricing?: { lines?: Array<{ unitPrice: number }> };
-  payment?: { amount?: number };
-};
-
-/** Estimated total of a queued sale (queueable sales have no discounts). */
-function outboxTotal(payload: OutboxPayload) {
-  const subtotal = (payload.items ?? []).reduce((sum, item, index) => {
-    const price = payload.expectedPricing?.lines?.[index]?.unitPrice ?? item.unitPrice ?? 0;
-    return sum + Math.round(item.quantity * price);
-  }, 0);
-  const tax = payload.taxEnabled === false ? 0 : Math.round(subtotal * (payload.taxRate ?? 0) / 100);
-  return subtotal + tax + (payload.shippingFee ?? 0);
-}
-
 /** Sales made on this device while offline, not yet accepted by the server. */
 function PendingOutboxSection({ scopeId, customers }: { scopeId: string; customers: OfflineCustomerRow[] }) {
   const t = useTranslations();
   const locale = useLocale();
   const catalog = useProductCatalog();
+  const errorText = useQueueErrorText();
   const [queue, setQueue] = useState<OutboxOrder[]>([]);
   useEffect(() => {
     let alive = true;
-    void getOutbox(scopeId).then((rows) => { if (alive) setQueue(rows); });
-    return () => { alive = false; };
+    const load = () => { void getOutbox(scopeId).then((rows) => { if (alive) setQueue(rows); }); };
+    load();
+    const stop = onQueuedOrdersChange(load);
+    return () => { alive = false; stop(); };
   }, [scopeId]);
   const names = useMemo(() => new Map((catalog.snapshot?.products ?? catalog.products).map((product) => [product.id, productDisplayName(product)])), [catalog.snapshot?.products, catalog.products]);
   const customerNames = useMemo(() => new Map(customers.map((customer) => [customer.id, customer.name])), [customers]);
@@ -161,11 +145,10 @@ function PendingOutboxSection({ scopeId, customers }: { scopeId: string; custome
     <div className="px-ios-inset pb-4">
       <MobileListSection title={t("offline.pendingTitle", { count: queue.length })}>
         {[...queue].reverse().map((item) => {
-          const payload = (item.payload ?? {}) as OutboxPayload;
-          const products = (payload.items ?? []).map((line) => names.get(line.productId)).filter(Boolean).join(", ");
+          const payload = (item.payload ?? {}) as QueuedSalePayload;
+          const products = (payload.items ?? []).map((line) => names.get(line.productId) ?? line.productName).filter(Boolean).join(", ");
           const customer = payload.customerId ? customerNames.get(payload.customerId) ?? t("offline.detail.customer") : t("orders.walkIn");
-          const saleDate = payload.saleTime ? new Date(payload.saleTime) : null;
-          const time = new Date(saleDate && Number.isFinite(saleDate.getTime()) ? saleDate : item.savedAt).toISOString();
+          const time = queuedSaleTime(payload, item.savedAt).toISOString();
           return (
             <div key={item.storageId} className="group flex min-h-[60px] items-center pl-ios-inset">
               <div className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
@@ -174,9 +157,10 @@ function PendingOutboxSection({ scopeId, customers }: { scopeId: string; custome
                   <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ios-label-secondary">
                     {mobileDocumentTimestamp(time, locale)}{products ? ` · ${products}` : ""}
                   </span>
+                  {item.failed && <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-red">{errorText(item.failReason)}</span>}
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(outboxTotal(payload))}</span>
+                  <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(queuedSaleTotal(payload))}</span>
                   <span className={item.failed ? "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-ios-red" : "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-amber-600 dark:text-amber-400"}>
                     <CloudOff className="size-3" aria-hidden="true" />
                     {item.failed ? t("offline.pendingFailed") : t("offline.pendingSync")}
@@ -225,6 +209,7 @@ function PendingPaymentsSection({ scopeId, onOpen }: { scopeId: string; onOpen: 
  */
 function PendingPaymentRow({ item, locale, onOpen, showOrder = true, amount }: { item: QueuedPayment; locale: string; onOpen?: Open; showOrder?: boolean; amount?: number }) {
   const t = useTranslations();
+  const errorText = useQueueErrorText();
   const payMethod = t.has(`pos.payMethods.${item.payload.method}`) ? t(`pos.payMethods.${item.payload.method}`) : item.payload.method;
   const method = item.kind === "customer" ? `${t("offline.debtReceipt")} · ${payMethod}` : payMethod;
   const title = item.kind === "customer"
@@ -243,7 +228,7 @@ function PendingPaymentRow({ item, locale, onOpen, showOrder = true, amount }: {
           </span>
           {item.failed && (
             <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-red">
-              {item.errorKey && t.has(item.errorKey) ? t(item.errorKey as never) : t("offline.pendingFailed")}
+              {errorText(item.errorKey)}
             </span>
           )}
         </button>

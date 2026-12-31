@@ -9,10 +9,16 @@
  */
 import type { AddPaymentInput } from "@backend/lib/schemas/order";
 import type { CollectReceivableInput } from "@backend/lib/receivables/service-core";
+import { runQueueRequest, updateQueueRecord, withQueueLock, type QueueDatabase } from "./queue-database";
 
-const DATABASE_NAME = "luma-payment-offline";
-const DATABASE_VERSION = 1;
 const STORE = "payments";
+const DATABASE: QueueDatabase = {
+  name: "luma-payment-offline",
+  version: 1,
+  upgrade: ({ result: db }) => {
+    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "storageId" });
+  },
+};
 
 type QueuedBase = {
   storageId: string;
@@ -67,35 +73,8 @@ export function queuedAmountForOrder(entries: QueuedPayment[], orderId: string):
     : entry.orderId === orderId ? entry.payload.amount : 0), 0);
 }
 
-function openDatabase(): Promise<IDBDatabase | null> {
-  return new Promise<IDBDatabase | null>((resolve) => {
-    if (typeof indexedDB === "undefined") return resolve(null);
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "storageId" });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => resolve(null);
-  });
-}
-
-async function run<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest): Promise<T | null> {
-  const db = await openDatabase();
-  if (!db) return null;
-  return new Promise<T | null>((resolve) => {
-    const transaction = db.transaction(STORE, mode);
-    const request = operation(transaction.objectStore(STORE));
-    let succeeded = false;
-    let result: T | null = null;
-    request.onsuccess = () => {
-      succeeded = true;
-      result = request.result == null ? null : request.result as T;
-    };
-    request.onerror = () => { succeeded = false; };
-    transaction.oncomplete = () => resolve(succeeded ? result : null);
-    transaction.onerror = transaction.onabort = () => resolve(null);
-  }).catch(() => null);
+function run<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest) {
+  return runQueueRequest<T>(DATABASE, STORE, mode, operation);
 }
 
 const CHANGE_EVENT = "luma:offline-payments";
@@ -167,44 +146,54 @@ export async function removeQueuedPayment(storageId: string): Promise<void> {
 }
 
 async function markFailed(entry: QueuedPayment, errorKey: string) {
-  await run("readwrite", (store) => store.put({ ...entry, failed: true, errorKey }));
+  await updateQueueRecord<QueuedPayment>(DATABASE, STORE, entry.storageId, (saved) => ({ ...saved, failed: true, errorKey }));
   notifyChange();
 }
 
-/** Errors that may pass on their own (session, server); the entry stays queued. */
-const RETRY_LATER = new Set(["errors.unauthorized", "errors.serverError"]);
+/** Errors that may pass on their own; the entry stays queued. */
+const SIGNED_OUT = "errors.unauthorized";
+const SERVER_ERROR = "errors.serverError";
 let flushing = false;
 
 /**
- * Sends queued payments in the order they were taken. Stops at the first
- * network or server error and keeps the rest for the next attempt; a business
- * rejection (the invoice was paid or cancelled meanwhile) marks only that entry
- * failed so the cashier can see it. Returns how many were recorded.
+ * Sends queued payments in the order they were taken. Stops when the server
+ * cannot be reached or the session ended and keeps the rest for the next
+ * attempt; an entry the server failed on stays queued without holding back the
+ * others. A business rejection (the invoice was paid or cancelled meanwhile)
+ * marks only that entry failed so the cashier can see it. Returns how many
+ * were recorded.
+ *
+ * `navigator.onLine` is not consulted: WebKit can keep reporting offline while
+ * the server answers, and a send that fails only leaves the entry queued.
  */
 export async function flushQueuedPayments(scopeId: string, senders: QueuedPaymentSenders): Promise<number> {
-  if (flushing || typeof navigator === "undefined" || !navigator.onLine) return 0;
+  if (flushing || typeof navigator === "undefined") return 0;
   flushing = true;
-  let recorded = 0;
   try {
-    for (const entry of await getQueuedPayments(scopeId)) {
-      if (entry.failed) continue;
-      let result: SendResult;
-      try {
-        result = entry.kind === "customer" ? await senders.customer(entry.payload) : await senders.order(entry.payload);
-      } catch {
-        break;
-      }
-      if (result.ok) {
-        await removeQueuedPayment(entry.storageId);
-        recorded += 1;
-      } else if (RETRY_LATER.has(result.error)) {
-        break;
-      } else {
-        await markFailed(entry, result.error);
-      }
-    }
+    return await withQueueLock("luma-offline-payments", 0, () => sendQueuedPayments(scopeId, senders));
   } finally {
     flushing = false;
+  }
+}
+
+async function sendQueuedPayments(scopeId: string, senders: QueuedPaymentSenders): Promise<number> {
+  let recorded = 0;
+  for (const entry of await getQueuedPayments(scopeId)) {
+    if (entry.failed) continue;
+    let result: SendResult;
+    try {
+      result = entry.kind === "customer" ? await senders.customer(entry.payload) : await senders.order(entry.payload);
+    } catch {
+      break;
+    }
+    if (result.ok) {
+      await removeQueuedPayment(entry.storageId);
+      recorded += 1;
+    } else if (result.error === SIGNED_OUT) {
+      break;
+    } else if (result.error !== SERVER_ERROR) {
+      await markFailed(entry, result.error);
+    }
   }
   return recorded;
 }

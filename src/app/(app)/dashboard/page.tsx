@@ -40,7 +40,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <MobileDashboardView data={data} range={range} storeName={context.storeName} />
+      <MobileDashboardView data={data} range={range} storeName={context.storeName} className="lg:hidden" />
 
       <div className="hidden space-y-5 p-4 sm:p-6 lg:block">
       {/* header — title + range selector + nút bán hàng */}

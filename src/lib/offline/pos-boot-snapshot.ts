@@ -11,22 +11,24 @@
  *   refreshed every few minutes by the signed-in app for the offline Orders
  *   and Customers screens.
  * - Overview, Reports, returns/quotes/bookings and suppliers ("insights")
- *   are refreshed on the same cadence, each part only for roles that can
- *   open the matching online screen.
+ *   are refreshed every half hour, each part only for roles that can open the
+ *   matching online screen.
  * Inventory reads the Product Catalog that is already persisted per scope.
  *
  * Respects the per-device offline switch; logout and turning the switch off
  * wipe both the session pointer and the POS snapshots.
  */
 import { isOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
-import type { OfflineListsPayload } from "@/app/offline/snapshot-actions";
-import type { OfflineInsightsPayload } from "@/app/offline/insights-actions";
+import type { OfflineListsPayload } from "@/app/offline/lists-snapshot";
+import type { OfflineInsightsPayload } from "@/app/offline/insights-snapshot";
 
 const DB_NAME = "pos-offline-boot";
 const DB_VERSION = 2;
 const STORE = "snapshots";
 const LISTS_STORE = "lists";
 export const OFFLINE_LISTS_REFRESH_MS = 10 * 60_000;
+/** Reports are many queries; they are refreshed less often than orders. */
+export const OFFLINE_INSIGHTS_REFRESH_MS = 30 * 60_000;
 const SESSION_KEY = "luma.offline.session.v1";
 const LEGACY_LAST_SCOPE_KEY = "luma.pos.offline-boot.last-scope.v1";
 export const POS_BOOT_SNAPSHOT_VERSION = 1;
@@ -140,8 +142,13 @@ export async function readPosBootSnapshot<P>(scopeId: string): Promise<PosBootSn
   return snapshot;
 }
 
+/** False once this user signed out: a refresh still running then must not save their data again. */
+function isCurrentSession(scopeId: string) {
+  return readOfflineSession()?.scopeId === scopeId;
+}
+
 export async function saveOfflineLists(snapshot: Omit<OfflineListsSnapshot, "savedAt">): Promise<boolean> {
-  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return false;
+  if (!isCurrentSession(snapshot.scopeId)) return false;
   const record: OfflineListsSnapshot = { ...snapshot, savedAt: new Date().toISOString() };
   try {
     await transact("readwrite", (store) => store.put(record, snapshot.scopeId), LISTS_STORE);
@@ -160,7 +167,7 @@ export async function readOfflineLists(scopeId: string): Promise<OfflineListsSna
 const insightsKey = (scopeId: string) => `insights:${scopeId}`;
 
 export async function saveOfflineInsights(snapshot: Omit<OfflineInsightsSnapshot, "savedAt">): Promise<boolean> {
-  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return false;
+  if (!isCurrentSession(snapshot.scopeId)) return false;
   const record: OfflineInsightsSnapshot = { ...snapshot, savedAt: new Date().toISOString() };
   try {
     await transact("readwrite", (store) => store.put(record, insightsKey(snapshot.scopeId)), LISTS_STORE);
@@ -208,11 +215,17 @@ export async function clearAllPosBootSnapshots(): Promise<void> {
 
 let warmedThisPage = false;
 
+function askToWarm() {
+  navigator.serviceWorker.ready
+    .then((registration) => registration.active?.postMessage({ type: "warm-offline-shell" }))
+    .catch(() => { warmedThisPage = false; });
+}
+
 /** Ask the service worker to (re)cache the public offline shell and its assets. */
 export function warmOfflineShell(): void {
   if (warmedThisPage || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   warmedThisPage = true;
-  navigator.serviceWorker.ready
-    .then((registration) => registration.active?.postMessage({ type: "warm-offline-shell" }))
-    .catch(() => { warmedThisPage = false; });
+  askToWarm();
+  // An updated worker may have dropped what the previous one cached.
+  navigator.serviceWorker.addEventListener("controllerchange", askToWarm);
 }

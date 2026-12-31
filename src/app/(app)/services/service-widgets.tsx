@@ -83,7 +83,7 @@ import {
 } from "@/lib/offline/service-checklist-store";
 import { getOrCreateSyncDeviceId } from "@/lib/offline/pos-store";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
-import { fetchSyncRelayReceipts, submitSyncRelayEvent, SyncRelayRequestError } from "@/lib/sync/relay-client";
+import { fetchSyncRelayReceipts, submitSyncRelayEvent, isRelayRejection } from "@/lib/sync/relay-client";
 
 type ProjectOption = { id: string; name: string; serviceType: string | null };
 type AssigneeOption = { id: string; name: string };
@@ -898,7 +898,7 @@ export function ServiceChecklistEditor({
   }
 
   const flushEntry = useCallback(async (entry: ServiceChecklistQueueEntry) => {
-    if (!relayEnabled || !storeId || !scopeId || !navigator.onLine || syncingRef.current || entry.failed) return;
+    if (!relayEnabled || !storeId || !scopeId || syncingRef.current || entry.failed) return;
     syncingRef.current = true;
     try {
       const submission = await submitSyncRelayEvent({
@@ -910,7 +910,7 @@ export function ServiceChecklistEditor({
       });
       if (submission.eventId !== entry.eventId) throw new Error("SYNC_EVENT_ID_MISMATCH");
 
-      for (let attempt = 0; attempt < 8 && navigator.onLine; attempt += 1) {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
         const receipts = await fetchSyncRelayReceipts(storeId, [entry.eventId]);
         const receipt = receipts.find((item) => item.eventId === entry.eventId);
         if (receipt?.status === "accepted") {
@@ -928,10 +928,7 @@ export function ServiceChecklistEditor({
         if (attempt < 7) await new Promise((resolve) => setTimeout(resolve, 750));
       }
     } catch (error) {
-      if (error instanceof SyncRelayRequestError
-        && error.statusCode >= 400
-        && error.statusCode < 500
-        && ![401, 408, 425, 429].includes(error.statusCode)) {
+      if (isRelayRejection(error)) {
         await markServiceChecklistQueueEntryFailed(scopeId, jobId, error.message);
         setPendingEntry({ ...entry, failed: true, errorCode: error.message });
       }
@@ -947,14 +944,14 @@ export function ServiceChecklistEditor({
       if (cancelled || !entry) return;
       setPendingEntry(entry);
       setItems(entry.payload.checklist);
-      if (relayEnabled && navigator.onLine) void flushEntry(entry);
+      if (relayEnabled) void flushEntry(entry);
     });
     return () => { cancelled = true; };
   }, [flushEntry, jobId, relayEnabled, scopeId]);
 
   useEffect(() => {
     if (!pendingEntry || !relayEnabled) return;
-    const sync = () => { if (navigator.onLine) void flushEntry(pendingEntry); };
+    const sync = () => { void flushEntry(pendingEntry); };
     window.addEventListener("online", sync);
     const interval = window.setInterval(sync, 15_000);
     sync();
@@ -998,7 +995,7 @@ export function ServiceChecklistEditor({
       const persisted = { ...entry, storageId: `${scopeId}:${jobId}` };
       setPendingEntry(persisted);
       setBusyCode(null);
-      if (navigator.onLine) void flushEntry(persisted);
+      void flushEntry(persisted);
       return;
     }
 

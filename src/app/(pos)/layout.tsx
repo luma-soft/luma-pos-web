@@ -38,7 +38,7 @@ export default async function PosLayout({ children }: { children: React.ReactNod
       <AppDataSyncProvider revision={randomUUID()}>
         <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} initialDefaultSort={initialDefaultSort}>
           <div className="h-dvh overflow-hidden bg-canvas pb-(--mobile-tabbar-space) lg:pb-0">
-            <OfflineSessionRecorder scopeId={catalogScopeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
+            <OfflineSessionRecorder scopeId={catalogScopeId} storeId={storeContext.storeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
             {children}
             <MobileTabBar role={role} />
             <PullToRefresh />
