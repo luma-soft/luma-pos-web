@@ -13,22 +13,20 @@ const circle = "grid size-11 shrink-0 place-items-center rounded-full border bor
 
 /**
  * NativeServiceJobsView: today / 7-day field schedule with one card per work
- * order. Shared by the online page and the offline shell (`subtitle` shows
- * when the offline copy was saved).
+ * order. Shared by the online page and the offline shell.
  */
-export function ServiceJobsView({ jobs, scope, subtitle }: { jobs: ServiceJobRow[]; scope: ServiceJobsScope; subtitle?: string }) {
+export function ServiceJobsView({ jobs, scope }: { jobs: ServiceJobRow[]; scope: ServiceJobsScope }) {
   const t = useTranslations("mobile.serviceJobs");
   const tc = useTranslations();
   return (
     <div className="flex min-h-dvh flex-col bg-surface">
-      <header className="sticky top-0 z-20 bg-surface/85 px-ios-inset pb-2.5 pt-[calc(var(--mobile-safe-top)+0.5rem)] backdrop-blur-xl">
+      <header className="sticky top-0 z-20 bg-surface/85 px-ios-inset pb-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
           <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
           </HistoryBackLink>
           <div className="min-w-0 text-center">
             <h1 className="truncate text-[17px] font-semibold">{t("title")}</h1>
-            {subtitle && <p className="truncate text-[12px] text-ios-label-secondary">{subtitle}</p>}
           </div>
           <span aria-hidden="true" />
         </div>

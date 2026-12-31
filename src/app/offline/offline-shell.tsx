@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, Wifi, WifiOff } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, WifiOff } from "lucide-react";
 import { PosClient } from "@/app/(pos)/pos/pos-client";
 import type { PosBootProps } from "@/app/(pos)/pos/pos-boot-props";
+import { PosDesktopHeader } from "@/app/(pos)/pos/pos-desktop-header";
+import { INVENTORY_PAGE_CLASS, InventoryHeader } from "@/app/(app)/inventory/inventory-header";
 import { ProductCatalogProductsContent } from "@/app/(app)/inventory/tabs/product-catalog-products-content";
+import { AppNav } from "@/components/app-nav";
+import { AppSidebar } from "@/components/app-sidebar";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
 import { MobileTabBarFrame, MobileTabItemContent, mobileTabItemClass } from "@/components/mobile-tabbar";
-import { MobileTopBar } from "@/components/mobile-ui";
+import { useMobileTabBarHideRequested } from "@/components/mobile-tabbar-visibility";
 import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
 import { Button } from "@/components/ui/button";
@@ -25,12 +28,17 @@ import {
   type OfflineSession,
   type PosBootSnapshot,
 } from "@/lib/offline/pos-boot-snapshot";
+import type { Role } from "@/lib/auth/roles";
+import { NEW_STORE_FEATURE_DEFAULTS, type StoreFeatureSet } from "@/lib/tenancy/store-features";
 import { flushOfflineQueues } from "@/lib/offline/flush-queues";
 import { refreshOfflineData } from "@/lib/offline/snapshot-refresh";
 import { useServerReachable } from "@/lib/offline/use-server-reachable";
 import { canViewPurchasePrices } from "@/lib/pricing/system-price-books";
 import { parseProductSort } from "@/lib/product-sort-policy";
 import { Routes } from "@/lib/routes";
+import type { OfflineMoreFeatures } from "./insights-snapshot";
+import { OfflineDetailScreen, formatSavedAt } from "./offline-parts";
+import { OfflineStatusCard, OfflineStatusPill } from "./offline-status";
 import { OfflineProductDetail } from "./offline-product-detail";
 import { ServiceJobsView } from "@/app/(app)/services/jobs/service-jobs-view";
 import { OfflineCustomerDetail, OfflineCustomersScreen, OfflineOrderDetail, OfflineOrdersScreen } from "./offline-sales-screens";
@@ -51,15 +59,20 @@ type Screen = OfflineScreen;
 type TabId = "overview" | "pos" | "inventory" | "orders" | "more";
 
 function readScreen(value: string | null, role: string): Screen {
+  // Technicians only have the More tab online; their service jobs are the only other screen.
+  if (role === "technician") return value === "serviceJobs" ? "serviceJobs" : "more";
+  if (value === "reports" && role !== "owner" && role !== "manager") return "more";
   if (OFFLINE_SCREENS.includes(value as Screen)) return value as Screen;
-  // Default screen: the Overview tab, like the app's start page. Technicians
-  // only have the More tab online, so they start there.
-  return role === "technician" ? "more" : "overview";
+  // Default screen: the Overview tab, like the app's start page.
+  return "overview";
 }
 
 function readOrderTab(value: string | null): OfflineOrderTab | null {
   return OFFLINE_ORDER_TABS.includes(value as OfflineOrderTab) ? value as OfflineOrderTab : null;
 }
+
+/** The phone tab bar shows on these only; the rest are pushed over it, like online. */
+const TAB_ROOTS: readonly Screen[] = ["overview", "pos", "inventory", "orders", "more"];
 
 function tabOf(screen: Screen): TabId {
   if (screen === "product") return "inventory";
@@ -85,11 +98,23 @@ const ONLINE_ROUTE: Record<Screen, string> = {
   more: Routes.More,
 };
 
-function formatSavedAt(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+/** The sidebar entry of the online page a screen stands for. */
+function sidebarPath(screen: Screen) {
+  if (screen === "customers" || screen === "customer" || screen === "suppliers" || screen === "supplier") return Routes.Partners;
+  if (screen === "serviceJobs") return Routes.Services;
+  return ONLINE_ROUTE[screen].split("?")[0];
+}
+
+/** The sidebar hides what the store has not switched on; the device keeps those switches. */
+function sidebarFeatures(features: OfflineMoreFeatures | undefined): StoreFeatureSet {
+  return {
+    ...NEW_STORE_FEATURE_DEFAULTS,
+    camera_quote_builder: Boolean(features?.cameraQuote),
+    hunonic_price_list: Boolean(features?.hunonicPriceList),
+    rang_dong_price_list: Boolean(features?.rangDongPriceList),
+    field_services: Boolean(features?.fieldServices),
+    ai_assistant: Boolean(features?.ai),
+  };
 }
 
 /** Leave the shell for the live app; the service worker brings it back if the server is still down. */
@@ -122,7 +147,10 @@ function claimAutoReturn() {
 
 /** Same-document navigation between offline screens: no server round trip. */
 function openParams(params: URLSearchParams) {
-  window.history.pushState(null, "", `${OFFLINE_SHELL_PATH}?${params.toString()}`);
+  const current = new URLSearchParams(window.location.search);
+  // Another tab, range or period of the same screen is not a new step back.
+  const sameScreen = !params.has("id") && current.get("screen") === params.get("screen");
+  window.history[sameScreen ? "replaceState" : "pushState"](null, "", `${OFFLINE_SHELL_PATH}?${params.toString()}`);
   document.getElementById("offline-scroll")?.scrollTo({ top: 0 });
 }
 
@@ -231,17 +259,23 @@ export function OfflineShell() {
   const interceptLinks = useCallback((event: React.MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = (event.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
-    if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+    if (!anchor || anchor.hasAttribute("download") || !anchor.protocol.startsWith("http")) return;
     const url = new URL(anchor.href, window.location.href);
     if (url.origin !== window.location.origin) return;
     event.preventDefault();
     const next = offlineScreenParams(url);
+    // The back button of a reused header returns to where the user came from.
+    if (anchor.hasAttribute("data-history-back")) {
+      goBack((next?.get("screen") as Screen | null) ?? "more");
+      return;
+    }
     if (next && next.get("screen")) {
       openParams(next);
       return;
     }
     showNeedsConnection();
-  }, [showNeedsConnection]);
+  }, [goBack, showNeedsConnection]);
+  const tabBarHideRequested = useMobileTabBarHideRequested();
 
   if (session === undefined) {
     return (
@@ -258,14 +292,15 @@ export function OfflineShell() {
     return <Centered><MissingNotice title={t("offline.missingTitle")} body={t("offline.missingBody")} onReconnect={goReconnect} /></Centered>;
   }
 
-  const bannerText = serverReachable ? t("offline.bannerReachable")
-    : screen === "pos" && pos
-    ? t("offline.bannerSavedAt", { time: formatSavedAt(pos.savedAt) })
-    : t("offline.banner");
-  const insightsMissing = <MissingNotice title={t("offline.insightsMissingTitle")} body={t("offline.insightsMissingBody")} onReconnect={goReconnect} />;
-  const listsMissing = <MissingNotice title={t("offline.listsMissingTitle")} body={t("offline.listsMissingBody")} onReconnect={goReconnect} />;
-  const manager = session.role === "owner" || session.role === "manager";
+  const subScreen = !TAB_ROOTS.includes(screen);
   const technician = session.role === "technician";
+  // Pushed screens have no tab bar, so a missing copy still needs a way back.
+  const missingNotice = (title: string, body: string) => {
+    const missing = <MissingNotice title={title} body={body} onReconnect={goReconnect} />;
+    return subScreen ? <OfflineDetailScreen title="" onBack={() => goBack(tabOf(screen))}>{missing}</OfflineDetailScreen> : missing;
+  };
+  const insightsMissing = missingNotice(t("offline.insightsMissingTitle"), t("offline.insightsMissingBody"));
+  const listsMissing = missingNotice(t("offline.listsMissingTitle"), t("offline.listsMissingBody"));
   const tabs = (technician ? [{ id: "more", label: t("nav.more"), icon: Ellipsis }] : [
     { id: "overview", label: t("nav.dashboard"), icon: House },
     { id: "pos", label: t("nav.mobileSales"), icon: ShoppingCart },
@@ -274,34 +309,38 @@ export function OfflineShell() {
     { id: "more", label: t("nav.more"), icon: Ellipsis },
   ]) as Array<{ id: TabId; label: string; icon: typeof House }>;
 
+  const pillClears = screen === "pos" ? "tabBarAndCheckout"
+    : screen === "customers" || screen === "suppliers" ? "searchBar"
+      : subScreen ? "nothing" : "tabBar";
+
+  // When the data on screen was saved.
+  const savedAt = (screen === "pos" ? pos?.savedAt
+    : screen === "order" || screen === "customers" || screen === "customer" || (screen === "orders" && !readOrderTab(params.get("tab"))) ? lists?.savedAt
+      : insights?.savedAt) ?? null;
+  const status = { reachable: serverReachable, savedAt: savedAt && formatSavedAt(savedAt), onReconnect: goReconnect };
+
   let content: React.ReactNode = null;
-  const serviceJobsSaved = Boolean(insights?.serviceJobs);
-  const moreScreen = insights === undefined ? null
-    : <OfflineMoreScreen role={session.role} features={insights?.features} serviceJobsSaved={serviceJobsSaved} />;
   if (screen === "serviceJobs") {
     const scope = params.get("scope") === "week" ? "week" : "today";
     content = insights === undefined ? null
-      : insights?.serviceJobs ? (
-        <ServiceJobsView
-          jobs={insights.serviceJobs[scope]}
-          scope={scope}
-          subtitle={t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })}
-        />
-      ) : insightsMissing;
-  } else if (technician) {
-    // Technicians only have the More tab online; their service jobs are the only other screen.
-    content = moreScreen;
+      : insights?.serviceJobs ? <ServiceJobsView jobs={insights.serviceJobs[scope]} scope={scope} /> : insightsMissing;
+  } else if (screen === "more") {
+    content = insights === undefined ? null
+      : <OfflineMoreScreen role={session.role} features={insights?.features} serviceJobsSaved={Boolean(insights?.serviceJobs)} />;
   } else if (screen === "pos") {
-    content = pos === undefined ? null
-      : pos ? <div className="h-full"><PosClient {...pos.props} /></div>
-        : <MissingNotice title={t("offline.posMissingTitle")} body={t("offline.posMissingBody")} onReconnect={goReconnect} />;
+    content = pos === undefined ? null : (
+      <div className="flex h-full flex-col max-lg:pt-[env(safe-area-inset-top)]">
+        <PosDesktopHeader><OfflineStatusCard {...status} inline /></PosDesktopHeader>
+        <div className="min-h-0 flex-1">
+          {pos ? <PosClient {...pos.props} /> : missingNotice(t("offline.posMissingTitle"), t("offline.posMissingBody"))}
+        </div>
+      </div>
+    );
   } else if (screen === "inventory") {
     content = (
-      <div className="min-h-full bg-surface">
-        <MobileTopBar title={t("nav.mobileInventory")} className="pt-3" />
-        <div className="px-4 pb-4 sm:px-6">
-          <ProductCatalogProductsContent showPriceComparison={canViewPurchasePrices(session.role)} />
-        </div>
+      <div className={INVENTORY_PAGE_CLASS}>
+        <InventoryHeader activeTab="products" />
+        <ProductCatalogProductsContent showPriceComparison={canViewPurchasePrices(session.role)} />
       </div>
     );
   } else if (screen === "product") {
@@ -311,12 +350,10 @@ export function OfflineShell() {
       : insights?.dashboard ? <OfflineOverviewScreen insights={insights} range={readDashboardRange(params.get("range"))} />
         : insightsMissing;
   } else if (screen === "reports") {
+    const tab = readReportTab(params.get("tab"));
     content = insights === undefined ? null
-      : !manager ? moreScreen
-        : insights?.reports ? <OfflineReportsScreen insights={insights} period={readReportPeriod(params.get("period"))} tab={readReportTab(params.get("tab"))} onBack={() => goBack("more")} />
-          : insightsMissing;
-  } else if (screen === "more") {
-    content = moreScreen;
+      : insights?.reports ? <OfflineReportsScreen insights={insights} period={readReportPeriod(params.get("period"))} tab={tab} onPeriod={(period) => openScreen("reports", { tab, period })} />
+        : insightsMissing;
   } else if (screen === "returnDoc") {
     content = insights === undefined ? null
       : !insights?.returns ? insightsMissing
@@ -324,15 +361,26 @@ export function OfflineShell() {
   } else if (screen === "suppliers" || screen === "supplier") {
     content = insights === undefined ? null
       : !insights?.suppliers ? insightsMissing
-        : screen === "suppliers" ? <OfflineSuppliersScreen insights={insights} onOpen={openRecord} />
-          : <OfflineSupplierDetail insights={insights} supplierId={recordId} onBack={() => goBack("suppliers")} />;
+        : screen === "suppliers" ? <OfflineSuppliersScreen suppliers={insights.suppliers} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} />
+          : <OfflineSupplierDetail suppliers={insights.suppliers} supplierId={recordId} onBack={() => goBack("suppliers")} />;
   } else {
     content = lists === undefined || insights === undefined ? null
       : !lists ? listsMissing
-        : screen === "orders" ? <OfflineOrdersScreen lists={lists} insights={insights} tab={readOrderTab(params.get("tab"))} onOpen={openRecord} />
+        : screen === "orders" ? <OfflineOrdersScreen lists={lists} insights={insights} tab={readOrderTab(params.get("tab"))} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} />
           : screen === "order" ? <OfflineOrderDetail lists={lists} insights={insights} orderId={recordId} onBack={() => goBack("orders")} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} onNotice={showNotice} />
-            : screen === "customers" ? <OfflineCustomersScreen lists={lists} owingOnly={params.get("owing") === "1"} onOpen={openRecord} />
-              : <OfflineCustomerDetail lists={lists} customerId={recordId} onBack={() => goBack("customers")} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} onNotice={showNotice} />;
+            : screen === "customers" ? <OfflineCustomersScreen key={params.get("owing")} lists={lists} owingOnly={params.get("owing") === "1"} onOpen={openRecord} onNeedsConnection={showActionNeedsConnection} />
+              : (
+                <OfflineCustomerDetail
+                  lists={lists}
+                  customerId={recordId}
+                  showOrders={params.get("view") === "orders"}
+                  onOpenOrders={() => openScreen("customer", { id: recordId, view: "orders" })}
+                  onBack={() => goBack("customers")}
+                  onOpen={openRecord}
+                  onNeedsConnection={showActionNeedsConnection}
+                  onNotice={showNotice}
+                />
+              );
   }
 
   return (
@@ -344,60 +392,23 @@ export function OfflineShell() {
           scopeId={session.scopeId}
           initialDefaultSort={parseProductSort(session.initialDefaultSort)}
         >
-          <div className="flex h-dvh flex-col overflow-hidden bg-canvas pt-[env(safe-area-inset-top)]" onClickCapture={interceptLinks}>
-            <div
-              role="status"
-              className={cn(
-                "flex h-9 shrink-0 items-center gap-2 border-b pl-4 pr-2 text-xs",
-                serverReachable
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-100"
-                  : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100",
-              )}
-            >
-              {/* One line: each screen already shows when its data was saved. */}
-              {serverReachable ? <Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-              <span className="min-w-0 flex-1 truncate">{bannerText}</span>
-              <button
-                type="button"
-                onClick={goReconnect}
-                className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current dark:hover:bg-white/10"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("offline.reconnect")}
-              </button>
-            </div>
+          <div className="flex h-dvh overflow-hidden bg-canvas" onClickCapture={interceptLinks}>
+            {screen !== "pos" && (
+              <AppSidebar storeName={insights?.storeName ?? ""} role={session.role as Role} initial="expanded" footer={<OfflineStatusCard {...status} />}>
+                <AppNav aiConfigured={Boolean(insights?.features?.ai)} features={sidebarFeatures(insights?.features)} role={session.role as Role} activePath={sidebarPath(screen)} />
+              </AppSidebar>
+            )}
 
-            {/* Wide screens have no floating tab bar, so the same tabs sit here. */}
-            <nav aria-label={t("common.primaryNavigation")} className="hidden h-12 shrink-0 items-center gap-1 border-b border-border bg-surface px-4 lg:flex">
-              {tabs.map((tab) => {
-                const active = tabOf(screen) === tab.id;
-                const Icon = tab.icon;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => { if (screen !== tab.id) openScreen(tab.id); }}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
-                      active ? "bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-400" : "text-ios-label-secondary hover:bg-black/5 dark:hover:bg-white/10",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Screens' fixed large-title bars start under the banner (h-9); the
-                shell already clears the safe area above it. */}
-            <div
+            {/* The screens clear the status bar themselves, exactly as they do online. */}
+            <main
               id="offline-scroll"
-              className="min-h-0 flex-1 overflow-y-auto pb-(--mobile-tabbar-space) [--mobile-bar-top:calc(env(safe-area-inset-top)+2.25rem)] [--mobile-safe-top:0px] lg:pb-0"
+              className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden pb-(--mobile-tabbar-space) lg:pb-0"
             >
               {content}
-            </div>
+            </main>
+
+            {/* Pushed screens stay clean while offline; once the server answers, every screen offers the live app. */}
+            <OfflineStatusPill {...status} clears={pillClears} hidden={subScreen && !serverReachable} />
 
             {notice && (
               <div role="alert" className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--mobile-tabbar-space,5rem)+0.5rem)] z-50 mx-auto max-w-sm rounded-2xl bg-ios-label/90 px-4 py-3 text-center text-[15px] font-medium text-white shadow-lg dark:bg-white/90 dark:text-black">
@@ -405,7 +416,7 @@ export function OfflineShell() {
               </div>
             )}
 
-            <MobileTabBarFrame>
+            <MobileTabBarFrame hidden={subScreen || tabBarHideRequested}>
               {tabs.map((tab) => {
                 const active = tabOf(screen) === tab.id;
                 return (

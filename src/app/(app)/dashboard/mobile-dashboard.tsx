@@ -19,11 +19,10 @@ export const MOBILE_DASHBOARD_RANGES: DashboardRange[] = ["today", "week", "mont
  * Phone dashboard (DashboardView.swift). Rendered by the dashboard page and,
  * from the last saved data, by the offline Overview.
  */
-export function MobileDashboardView({ data, range, storeName, subtitle, className }: {
+export function MobileDashboardView({ data, range, storeName, className }: {
   data: DashboardData;
   range: DashboardRange;
   storeName: string;
-  subtitle?: React.ReactNode;
   className?: string;
 }) {
   const t = useTranslations();
@@ -36,7 +35,6 @@ export function MobileDashboardView({ data, range, storeName, subtitle, classNam
       <div className={cn("min-h-full bg-canvas", className)}>
         <MobileTopBar
           title={storeName.trim() || "LumaPOS"}
-          subtitle={subtitle}
           trailing={(
             <Link
               href={Routes.Notifications}

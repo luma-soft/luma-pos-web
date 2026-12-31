@@ -75,13 +75,17 @@ export function AppNav({
   aiConfigured = false,
   features,
   role,
+  activePath,
 }: {
   aiConfigured?: boolean;
+  /** The page shown when the address differs from it, e.g. in the offline shell. */
+  activePath?: string;
   features: StoreFeatureSet;
   role: Role;
 }) {
   const t = useTranslations();
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  const pathname = activePath ?? currentPath;
   const [notificationCount, setNotificationCount] = useState(0);
 
   useEffect(() => {

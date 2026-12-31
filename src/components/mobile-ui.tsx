@@ -306,16 +306,19 @@ export function MobileListRowContent({
 export function MobileListRow({
   href,
   target,
+  dimmed = false,
   ...content
 }: {
   href: string;
   target?: "_blank";
+  /** Shown but not usable right now (offline); the row still explains why when tapped. */
+  dimmed?: boolean;
   icon: LucideIcon;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
 }) {
   return (
-    <Link href={href} target={target} rel={target ? "noopener noreferrer" : undefined} className={mobileListRowClass}>
+    <Link href={href} target={target} rel={target ? "noopener noreferrer" : undefined} className={cn(mobileListRowClass, dimmed && "[&>*]:opacity-40")}>
       <MobileListRowContent {...content} />
     </Link>
   );

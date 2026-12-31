@@ -3,6 +3,10 @@ import "server-only";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getOrder, getOrders, type OrderListRow } from "@/lib/data/orders";
 import { getCustomers } from "@/lib/data/partners";
+import { getStoreSettings } from "@/lib/data/settings";
+import { effectiveTaxRate } from "@/lib/orders/effective-tax-rate";
+import { productDisplayName } from "@/lib/products/variant-presentation";
+import type { OrderMobileAmounts } from "@/app/(app)/orders/[id]/order-mobile-cards";
 import type { CustomerReceivableOverview } from "@/components/partners/customer-receivable-actions";
 
 /**
@@ -30,6 +34,13 @@ export type OfflineOrderLine = {
   unitPrice: string;
   discount: string;
   total: string;
+  // Missing on lines saved by older versions.
+  imageUrl?: string | null;
+  priceBookName?: string | null;
+  note?: string | null;
+  preDiscountUnitPrice?: string | null;
+  lineDiscountMode?: string | null;
+  lineDiscountValue?: string | null;
 };
 
 export type OfflineCustomerRow = {
@@ -51,12 +62,23 @@ export type OfflineReceivableOverview = CustomerReceivableOverview & {
   debt: string;
 };
 
+/** The totals row above the Customers list, and its walk-in row. */
+export type OfflineCustomerTotals = {
+  debt: number;
+  grossSales: number;
+  netSales: number;
+  walkIn: { orderCount: number; netSales: number } | null;
+};
+
 export type OfflineListsPayload = {
   orderDays: number;
   orders: OfflineOrderRow[];
   customers: OfflineCustomerRow[];
   /** Lines fetched in this refresh, by order id; merge with the device's copy. */
   orderLines: Record<string, OfflineOrderLine[]>;
+  /** Subtotal, discount, tax and shipping of the same orders. */
+  orderAmounts?: Record<string, OrderMobileAmounts>;
+  customerTotals?: OfflineCustomerTotals;
   /** By customer id, for customers with debt (sales roles; saved by the client). */
   receivables?: Record<string, OfflineReceivableOverview>;
 };
@@ -72,27 +94,42 @@ function iso(value: Date | string | null | undefined) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
-async function loadOrderLines(storeId: string, ids: string[]) {
-  const lines: Record<string, OfflineOrderLine[]> = {};
+async function loadOrderLines(storeId: string, ids: string[], priceIncludesTax: boolean) {
+  const orderLines: Record<string, OfflineOrderLine[]> = {};
+  const orderAmounts: Record<string, OrderMobileAmounts> = {};
+  const text = (value: string | number | null | undefined) => value == null ? null : String(value);
   for (let start = 0; start < ids.length; start += LINE_FETCH_CONCURRENCY) {
     await Promise.all(ids.slice(start, start + LINE_FETCH_CONCURRENCY).map(async (id) => {
       try {
         const detail = await getOrder(storeId, id);
         if (!detail) return;
-        lines[id] = detail.items.map((item) => ({
-          productName: item.productName,
+        orderLines[id] = detail.items.map((item) => ({
+          productName: productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs }),
           unitName: item.unitName,
           quantity: String(item.quantity),
           unitPrice: String(item.unitPrice),
           discount: String(item.discount ?? "0"),
           total: String(item.total),
+          imageUrl: Array.isArray(item.productImageUrls) && typeof item.productImageUrls[0] === "string" ? item.productImageUrls[0] : null,
+          priceBookName: item.priceBookName ?? null,
+          note: item.note ?? null,
+          preDiscountUnitPrice: text(item.preDiscountUnitPrice),
+          lineDiscountMode: item.lineDiscountMode ?? null,
+          lineDiscountValue: text(item.lineDiscountValue),
         }));
+        orderAmounts[id] = {
+          subtotal: String(detail.subtotal),
+          discount: String(detail.discount),
+          tax: String(detail.tax),
+          shippingFee: String(detail.shippingFee),
+          taxRate: effectiveTaxRate(detail, priceIncludesTax),
+        };
       } catch {
         // Skip this order; the next refresh retries it.
       }
     }));
   }
-  return lines;
+  return { orderLines, orderAmounts };
 }
 
 /**
@@ -132,8 +169,15 @@ export async function loadOfflineListsSnapshot(knownLineTotals: Record<string, s
   }
 
   const customers: OfflineCustomerRow[] = [];
+  let customerTotals: OfflineCustomerTotals | undefined;
   for (let page = 1; page <= CUSTOMER_PAGES; page += 1) {
     const result = await getCustomers(context.storeId, { page, pageSize: PAGE_SIZE });
+    customerTotals ??= {
+      debt: result.totalDebt,
+      grossSales: result.totalGrossSales,
+      netSales: result.totalNetSales,
+      walkIn: result.walkInSummary && { orderCount: result.walkInSummary.orderCount, netSales: result.walkInSummary.netSales },
+    };
     for (const row of result.rows) {
       customers.push({
         id: row.id,
@@ -155,7 +199,8 @@ export async function loadOfflineListsSnapshot(knownLineTotals: Record<string, s
     .filter((order) => knownLineTotals[order.id] !== order.total)
     .slice(0, LINE_FETCH_LIMIT)
     .map((order) => order.id);
-  const orderLines = await loadOrderLines(context.storeId, needLines);
+  const store = await getStoreSettings(context.storeId);
+  const details = await loadOrderLines(context.storeId, needLines, store.prefs.tax.priceIncludesTax);
 
-  return { orderDays: ORDER_DAYS, orders, customers, orderLines };
+  return { orderDays: ORDER_DAYS, orders, customers, customerTotals, ...details };
 }

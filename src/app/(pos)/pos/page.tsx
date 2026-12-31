@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { LayoutDashboard } from "lucide-react";
 import { getOrder } from "@/lib/data/orders";
 import { readOrderLinePricing } from "@/lib/orders/line-pricing-snapshot";
 import { mergeEquivalentOrderItems } from "@/lib/orders/merge-order-items";
@@ -12,6 +10,7 @@ import { requireStoreContext } from "@/lib/auth/store-context";
 import { PosClient, type PosSourceInvoice } from "./pos-client";
 import type { PosInitialContext } from "./pos-client";
 import { loadPosBootProps } from "./pos-boot-props";
+import { PosDesktopHeader } from "./pos-desktop-header";
 import { ProductEditorModal } from "@/app/(app)/inventory/tabs/product-editor-modal";
 import { EditBlockedNotice } from "@/components/edit-blocked-notice";
 
@@ -247,20 +246,17 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
     ...aiProductIds,
     ...(validCreatedProductId ? [validCreatedProductId] : []),
   ];
-  const [bootProps, t] = await Promise.all([
-    loadPosBootProps(context, {
-      includeProductIds,
-      // Lines already sold on the invoice(s) being edited/merged stay loadable
-      // even if the product was discontinued since (mirrors the checkout rule).
-      retainedProductIds: sourceInvoice && sourceInvoice.mode !== "copy" && sourceInvoice.mode !== "return"
-        ? sourceInvoice.items?.map((item) => item.productId) ?? []
-        : [],
-      retainedPriceBookIds: sourceInvoice && sourceInvoice.mode !== "copy"
-        ? [sourceInvoice.priceBookId, ...(sourceInvoice.items ?? []).map((item) => item.priceBookId)].filter((id): id is string => !!id)
-        : [],
-    }),
-    getTranslations(),
-  ]);
+  const bootProps = await loadPosBootProps(context, {
+    includeProductIds,
+    // Lines already sold on the invoice(s) being edited/merged stay loadable
+    // even if the product was discontinued since (mirrors the checkout rule).
+    retainedProductIds: sourceInvoice && sourceInvoice.mode !== "copy" && sourceInvoice.mode !== "return"
+      ? sourceInvoice.items?.map((item) => item.productId) ?? []
+      : [],
+    retainedPriceBookIds: sourceInvoice && sourceInvoice.mode !== "copy"
+      ? [sourceInvoice.priceBookId, ...(sourceInvoice.items ?? []).map((item) => item.priceBookId)].filter((id): id is string => !!id)
+      : [],
+  });
   const { data } = bootProps;
   // Lines whose product POS cannot load (e.g. deleted) would silently drop
   // out of the cart and lower the total: tell the cashier instead.
@@ -288,25 +284,7 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
     <>
     {/* Phones: no title bar, like the native Sales tab; content starts below the status bar. */}
     <div className="h-full flex flex-col max-lg:pt-[env(safe-area-inset-top)]">
-      {/* top bar gọn — thay cho sidebar admin (giống KiotViet) */}
-      <header className="hidden shrink-0 h-[58px] px-4 sm:px-6 lg:flex items-center justify-between bg-surface border-b border-border">
-        <Link
-          href={Routes.Home}
-          className="flex items-center gap-2.5 min-w-0 rounded-lg pr-2 transition hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          aria-label={t("common.appName")}
-        >
-          <div className="w-7 h-7 rounded-lg grid place-items-center text-white font-extrabold text-sm bg-gradient-to-br from-primary-600 to-primary-400">H</div>
-          <span className="font-bold text-sm truncate">{t("common.appName")}</span>
-          <span className="text-xs text-slate-400 hidden sm:inline">· {t("nav.pos")}</span>
-        </Link>
-        <Link
-          href={Routes.Dashboard}
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-primary-600 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-        >
-          <LayoutDashboard className="w-4 h-4" />
-          <span className="hidden sm:inline">{t("nav.dashboard")}</span>
-        </Link>
-      </header>
+      <PosDesktopHeader />
       <div className="flex-1 min-h-0">
         <PosClient
           {...bootProps}

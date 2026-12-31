@@ -114,6 +114,18 @@ export function SupplierMobileRow({ supplier, onOpen }: { supplier: MobileSuppli
   );
 }
 
+/** Name and code · phone at the top of the supplier profile. */
+export function SupplierIdentityCard({ name, subtitle }: { name: string; subtitle: string }) {
+  return (
+    <MobileGroupedSection>
+      <div className="space-y-2 px-4 py-[16px]">
+        <h2 className="text-[22px] font-bold leading-7 [overflow-wrap:anywhere]">{name}</h2>
+        {subtitle && <p className="text-[15px] text-ios-label-secondary">{subtitle}</p>}
+      </div>
+    </MobileGroupedSection>
+  );
+}
+
 /**
  * Supplier profile pushed on phones (SupplierDetailView): name and code, profile
  * fields, history and payables rows that push their own screens, and the "…" menu
@@ -194,12 +206,7 @@ export function MobileSupplierDetail({
             <p className="px-4 py-[11px] text-[15px] text-ios-orange">{t(error as never)}</p>
           </MobileGroupedSection>
         )}
-        <MobileGroupedSection>
-          <div className="space-y-2 px-4 py-[16px]">
-            <h2 className="text-[22px] font-bold leading-7 [overflow-wrap:anywhere]">{name}</h2>
-            {subtitle && <p className="text-[15px] text-ios-label-secondary">{subtitle}</p>}
-          </div>
-        </MobileGroupedSection>
+        <SupplierIdentityCard name={name} subtitle={subtitle} />
 
         {loading && !profile ? (
           <MobileGroupedSection>

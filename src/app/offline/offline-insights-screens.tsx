@@ -2,81 +2,29 @@
 
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  BarChart3,
-  BellDot,
-  BookOpen,
-  Building2,
-  Camera,
-  Clock3,
-  Cpu,
-  ChevronLeft,
-  FileText,
-  Images,
-  Lightbulb,
-  Phone,
-  Settings,
-  Sparkles,
-  Truck,
-  Users,
-  Wallet,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
-import { ListSearchInput } from "@/components/list-search-filter";
-import { MobileListRow, MobileListSection, MobileSegmentedLinks, MobileTopBar } from "@/components/mobile-ui";
+import { FileText, FileX2, Truck } from "lucide-react";
+import { MobileListRow, MobileListSection, MobileTopBar } from "@/components/mobile-ui";
+import { MobileGroupedSection } from "@/components/mobile-pushed-screen";
 import { MobileDashboardView } from "@/app/(app)/dashboard/mobile-dashboard";
-import { SupplierMobileRow } from "@/app/(app)/partners/tabs/supplier-mobile";
+import { MoreMenu, MoreSettingsRow } from "@/app/(app)/more/more-menu";
+import { LabeledRow, MobileListTotalsCard, nativeCurrency } from "@/app/(app)/partners/tabs/customer-mobile";
+import { SupplierIdentityCard, SupplierMobileRow } from "@/app/(app)/partners/tabs/supplier-mobile";
 import { CustomersReport, InventoryReport, OrdersReport, OverviewReport, ProductsReport } from "@/app/(app)/reports/report-dashboard";
-import { REPORT_TABS, isReportTab, type ReportTab } from "@/app/(app)/reports/report-tabs";
+import { REPORTS_MAIN_CLASS, ReportsHeader } from "@/app/(app)/reports/reports-header";
+import { isReportTab, type ReportTab } from "@/app/(app)/reports/report-tabs";
 import { ReturnDetailMobileContent } from "@/app/(app)/sales/tabs/return-detail-mobile-content";
-import { GroupTabs } from "@/components/group-tabs";
 import { MobileDocumentRow } from "@/app/(app)/sales/tabs/mobile-document-row";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
+import { offlineScreenParams } from "@/lib/offline/offline-routes";
 import type { OfflineInsightsSnapshot } from "@/lib/offline/pos-boot-snapshot";
 import type { OrderListRow } from "@/lib/data/orders";
 import type { ReturnListRow } from "@/lib/data/returns";
-import { normalizeSearch } from "@/lib/normalize";
 import { Routes } from "@/lib/routes";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { OFFLINE_DASHBOARD_RANGES, OFFLINE_REPORT_PERIODS, OFFLINE_REPORT_TABLE_ROWS, type OfflineDashboardRange, type OfflineReportPeriod } from "./insights-shared";
 import type { OfflineMoreFeatures, OfflineSupplierRow } from "./insights-snapshot";
-import { SHIFT_MANAGEMENT_UI_ENABLED } from "@/lib/features";
-
-type Open = (screen: "order" | "customer" | "supplier" | "returnDoc", id: string) => void;
-
-export function formatSavedAt(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
-}
-
-function matches(query: string, ...fields: Array<string | null | undefined>) {
-  const needle = normalizeSearch(query.trim());
-  if (!needle) return true;
-  return fields.some((field) => field && normalizeSearch(field).includes(needle));
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-ios-inset py-10 text-center text-sm text-ios-label-secondary">{children}</p>;
-}
-
-function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
-  const t = useTranslations();
-  return (
-    <button
-      type="button"
-      onClick={onBack}
-      aria-label={t("common.back")}
-      data-button-radius="pill"
-      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pr-2 text-[17px] text-ios-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-accent"
-    >
-      <ChevronLeft className="size-7" strokeWidth={2.2} aria-hidden="true" />
-      {label}
-    </button>
-  );
-}
+import { MoneyRow, PartnerListScreen, type OwingFilter } from "./offline-partner-parts";
+import { OfflineDetailScreen, OfflineEmpty, OfflineFilterMenu, OfflineSegmented, matchesQuery, type OpenRecord } from "./offline-parts";
 
 // ---- Overview ----------------------------------------------------------
 
@@ -88,15 +36,12 @@ export function readDashboardRange(value: string | null): OfflineDashboardRange 
 export function OfflineOverviewScreen({ insights, range }: { insights: OfflineInsightsSnapshot; range: OfflineDashboardRange }) {
   const t = useTranslations();
   const data = insights.dashboard?.[range];
-  if (!data) return <Empty>{t("offline.insightsMissing")}</Empty>;
+  if (!data) return <OfflineEmpty>{t("offline.insightsMissing")}</OfflineEmpty>;
   return (
-    <MobileDashboardView
-      data={data}
-      range={range}
-      storeName={insights.storeName}
-      subtitle={t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })}
-      className="lg:mx-auto lg:max-w-3xl lg:pt-4"
-    />
+    <>
+      <h1 className="mx-auto max-w-3xl px-ios-inset pt-6 text-2xl font-bold max-lg:hidden">{t("nav.dashboard")}</h1>
+      <MobileDashboardView data={data} range={range} storeName={insights.storeName} className="lg:mx-auto lg:max-w-3xl lg:pt-4" />
+    </>
   );
 }
 
@@ -111,109 +56,69 @@ export function readReportTab(value: string | null): ReportTab {
 }
 
 /** Reports for the periods kept on the device (owners and managers): every tab, first page of each table. */
-export function OfflineReportsScreen({ insights, period, tab, onBack }: { insights: OfflineInsightsSnapshot; period: OfflineReportPeriod; tab: ReportTab; onBack: () => void }) {
+export function OfflineReportsScreen({ insights, period, tab, onPeriod }: { insights: OfflineInsightsSnapshot; period: OfflineReportPeriod; tab: ReportTab; onPeriod: (period: OfflineReportPeriod) => void }) {
   const t = useTranslations();
   const data = insights.reports?.[period];
   const tables = insights.reportTables?.[period];
-  const missing = <Empty>{t("offline.insightsMissing")}</Empty>;
+  const missing = <OfflineEmpty>{t("offline.insightsMissing")}</OfflineEmpty>;
   const content = tab === "overview" ? (data ? <OverviewReport data={data} /> : missing)
     : tab === "invoices" ? (data && tables?.invoices ? <OrdersReport data={data} rows={tables.invoices} /> : missing)
       : tab === "products" ? (data && tables?.products ? <ProductsReport data={data} rows={tables.products} /> : missing)
         : tab === "customers" ? (data && tables?.customers ? <CustomersReport data={data} rows={tables.customers} /> : missing)
           : tables?.inventory ? <InventoryReport data={tables.inventory} /> : missing;
+  const periodOptions = OFFLINE_REPORT_PERIODS.map((value) => ({ value, label: t(`reports.period.options.${value}` as never) }));
   const partial = tab !== "overview" && tables && (tab === "inventory" ? tables.inventory && tables.inventory.pageCount > 1
     : (tables[tab]?.length ?? 0) >= OFFLINE_REPORT_TABLE_ROWS);
   return (
-    <div className="min-h-full bg-canvas pb-6">
-      <MobileTopBar
+    <div className="min-h-full bg-canvas">
+      <ReportsHeader
         title={t("reports.title")}
-        subtitle={t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })}
-        leading={<BackButton label={t("nav.more")} onBack={onBack} />}
-        className="pt-0"
+        backLabel={t("common.back")}
+        periodLabel={t(`reports.period.options.${period}` as never)}
+        mobileFilter={<OfflineFilterMenu circle label={t("reports.period.label")} options={periodOptions} value={period} onChange={onPeriod} />}
+        desktopActions={<OfflineSegmented label={t("reports.period.label")} options={periodOptions} value={period} onChange={onPeriod} />}
       />
-      <div className="sticky top-11 z-10 mb-3 border-b border-border bg-canvas px-ios-inset">
-        <GroupTabs base={Routes.Reports} items={REPORT_TABS} preserveParams={["period"]} edgeToEdge={false} linkClassName="h-11" />
-      </div>
-      <div className="space-y-4 px-ios-inset">
-        <MobileSegmentedLinks
-          label={t("reports.title")}
-          items={OFFLINE_REPORT_PERIODS.map((item) => ({
-            href: `${Routes.Reports}?period=${item}&tab=${tab}`,
-            label: t(`reports.period.options.${item}` as never),
-            active: item === period,
-          }))}
-        />
+      <main className={REPORTS_MAIN_CLASS}>
         {content}
-        {partial && <p className="px-1 text-center text-[13px] text-ios-label-secondary">{t("offline.reportFirstPage", { count: OFFLINE_REPORT_TABLE_ROWS })}</p>}
-      </div>
+        {partial && <p className="mt-4 px-1 text-center text-[13px] text-ios-label-secondary">{t("offline.reportFirstPage", { count: OFFLINE_REPORT_TABLE_ROWS })}</p>}
+      </main>
     </div>
   );
 }
 
 // ---- More --------------------------------------------------------------
 
-/**
- * The More tab, same sections and order as the online page (MoreView.swift).
- * Rows with an offline screen open it; the rest stay visible, marked as
- * needing a connection. Feature rows follow the store features saved online.
- */
+/** The More tab: the online list, with the destinations that need a connection dimmed. */
 export function OfflineMoreScreen({ role, features, serviceJobsSaved = false }: { role: string; features?: OfflineMoreFeatures; serviceJobsSaved?: boolean }) {
   const t = useTranslations();
   const manager = role === "owner" || role === "manager";
-  const stock = manager || role === "warehouse";
   const sales = manager || role === "cashier";
-  const online = t("offline.needsConnection");
-  const row = (href: string, icon: LucideIcon, title: string, available: boolean) => (
-    <MobileListRow key={href} href={href} icon={icon} title={title} subtitle={available ? undefined : online} />
-  );
+  const isAvailable = (href: string) => href === Routes.ServiceJobs
+    ? serviceJobsSaved
+    : offlineScreenParams(new URL(href, "http://offline.local")) !== null;
   return (
-    <div className="min-h-full bg-canvas pb-6">
-      <MobileTopBar title={t("nav.more")} className="pt-3" />
-      <div className="space-y-ios-section px-ios-inset">
-        {(sales || stock) && (
-          <MobileListSection title={t("nav.groups.partners")}>
-            {sales && row(Routes.Customers, Users, t("nav.customers"), true)}
-            {stock && row(Routes.Suppliers, Truck, t("nav.suppliers"), true)}
-          </MobileListSection>
-        )}
-        <MobileListSection>
-          {row(Routes.Notifications, BellDot, t("nav.notifications"), false)}
-          {manager && row(Routes.Reports, BarChart3, t("nav.reports"), true)}
-          {manager && row(`${Routes.Finance}?tab=summary`, Wallet, t("nav.groups.finance"), false)}
-          {manager && row(Routes.Accounting, BookOpen, t("nav.accounting"), false)}
-          {manager && row(Routes.TaxDeclarations, FileText, t("nav.taxDeclarations"), false)}
-        </MobileListSection>
-        {(sales || serviceJobsSaved) && (
-          <MobileListSection>
-            {(serviceJobsSaved || (sales && features?.fieldServices)) && row(Routes.ServiceJobs, Wrench, t("mobile.more.serviceJobs"), serviceJobsSaved)}
-            {sales && row(Routes.Projects, Building2, t("nav.projects"), false)}
-          </MobileListSection>
-        )}
-        <MobileListSection title={t("nav.tools")}>
-          {row(Routes.Tools, Wrench, t("nav.tools"), false)}
-          {sales && features?.cameraQuote && row(Routes.CameraQuote, Camera, t("mobile.more.cameraQuote"), false)}
-          {sales && features?.hunonicPriceList && row(Routes.HunonicPriceList, Cpu, t("mobile.more.hunonicPriceList"), false)}
-          {sales && features?.rangDongPriceList && row(Routes.RangDongSmartPriceList, Lightbulb, t("mobile.more.rangDongPriceList"), false)}
-        </MobileListSection>
-        {features?.ai && (
-          <MobileListSection title="AI">
-            {row("/ai", Sparkles, t("nav.ai"), false)}
-          </MobileListSection>
-        )}
-        <MobileListSection title={t("nav.groups.system")}>
-          {row(Routes.Library, Images, t("nav.library"), false)}
-        </MobileListSection>
-        {sales && SHIFT_MANAGEMENT_UI_ENABLED && (
-          <MobileListSection title={t("nav.shifts")}>
-            {row(`${Routes.Finance}?tab=shifts`, Clock3, t("nav.shifts"), false)}
-          </MobileListSection>
-        )}
-        {manager && (
-          <MobileListSection title={t("mobile.more.account")}>
-            {row(Routes.Settings, Settings, t("nav.settings"), false)}
-          </MobileListSection>
-        )}
-        <p className="px-1 text-[13px] leading-5 text-ios-label-secondary">{t("offline.moreHint")}</p>
+    <div className="min-h-full bg-canvas lg:p-6">
+      <MobileTopBar title={t("nav.more")} />
+      <div className="mx-auto max-w-2xl px-ios-inset pb-6 lg:rounded-card lg:border lg:border-border lg:bg-surface lg:p-6">
+        <MoreMenu
+          access={{
+            manager,
+            stock: manager || role === "warehouse",
+            sales,
+            serviceJobs: serviceJobsSaved || (sales && Boolean(features?.fieldServices)),
+            cameraQuote: Boolean(features?.cameraQuote),
+            hunonicPriceList: Boolean(features?.hunonicPriceList),
+            rangDongPriceList: Boolean(features?.rangDongPriceList),
+            ai: Boolean(features?.ai),
+          }}
+          isAvailable={isAvailable}
+        >
+          {manager && (
+            <MobileListSection title={t("mobile.more.account")}>
+              <MoreSettingsRow dimmed />
+            </MobileListSection>
+          )}
+        </MoreMenu>
       </div>
     </div>
   );
@@ -221,81 +126,74 @@ export function OfflineMoreScreen({ role, features, serviceJobsSaved = false }: 
 
 // ---- Suppliers ---------------------------------------------------------
 
-export function OfflineSuppliersScreen({ insights, onOpen }: { insights: OfflineInsightsSnapshot; onOpen: Open }) {
+export function OfflineSuppliersScreen({ suppliers: saved, onOpen, onNeedsConnection }: { suppliers: OfflineSupplierRow[]; onOpen: OpenRecord; onNeedsConnection: () => void }) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
+  const [owing, setOwing] = useState<OwingFilter>("all");
   const suppliers = useMemo(
-    () => (insights.suppliers ?? []).filter((row) => matches(query, row.name, row.phone, row.code)),
-    [insights.suppliers, query],
+    () => saved.filter((row) => (owing === "all" || Number(row.currentDebt) > 0) && matchesQuery(query, row.name, row.phone, row.code)),
+    [saved, owing, query],
   );
+  const totalPurchase = saved.reduce((sum, row) => sum + Number(row.totalPurchase), 0);
+  const totalDebt = saved.reduce((sum, row) => sum + Number(row.currentDebt), 0);
   return (
-    <div className="min-h-full bg-surface">
-      <MobileTopBar title={t("nav.suppliers")} subtitle={t("offline.savedAt", { time: formatSavedAt(insights.savedAt) })} className="pt-3" />
-      <div className="px-4 pb-3">
-        <ListSearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mobile.customers.searchPrompt")} autoComplete="off" />
-      </div>
-      {!insights.suppliers ? <Empty>{t("offline.insightsMissing")}</Empty>
-        : suppliers.length === 0 ? <Empty>{t("suppliers.empty")}</Empty> : (
-          <div>
-            {suppliers.map((supplier) => (
-              // Inset separator like the online suppliers list (starts after the icon).
-              <div key={supplier.id} className="bg-[linear-gradient(var(--color-border),var(--color-border))] bg-[length:calc(100%-70px)_1px] bg-right-bottom bg-no-repeat">
-                <SupplierMobileRow supplier={supplier} onOpen={() => onOpen("supplier", supplier.id)} />
-              </div>
-            ))}
-          </div>
-        )}
-    </div>
+    <PartnerListScreen
+      tab="suppliers"
+      query={query}
+      onQuery={setQuery}
+      searchPlaceholder={t("mobile.suppliers.searchPrompt")}
+      owing={owing}
+      onOwing={setOwing}
+      createLabel={t("mobile.suppliers.add")}
+      onNeedsConnection={onNeedsConnection}
+      totals={(
+        <MobileListTotalsCard
+          large
+          metrics={[
+            { id: "purchase", title: t("mobile.suppliers.totalPurchase"), value: nativeCurrency(totalPurchase), tone: "text-ios-accent" },
+            { id: "debt", title: t("mobile.suppliers.totalDebt"), value: nativeCurrency(totalDebt), tone: totalDebt > 0 ? "text-ios-red" : "text-ios-label-secondary" },
+          ]}
+        />
+      )}
+      empty={suppliers.length === 0 && <OfflineEmpty icon={Truck}>{t("suppliers.empty")}</OfflineEmpty>}
+    >
+      {suppliers.map((supplier) => <SupplierMobileRow key={supplier.id} supplier={supplier} onOpen={() => onOpen("supplier", supplier.id)} />)}
+    </PartnerListScreen>
   );
 }
 
-function DetailRow({ label, value, tone }: { label: React.ReactNode; value: React.ReactNode; tone?: "warn" | "accent" }) {
-  return (
-    <div className="group flex min-h-[52px] items-center pl-ios-inset">
-      <div className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 border-b border-border py-2.5 pr-ios-inset group-last:border-b-0">
-        <span className="min-w-0 shrink-0 text-[17px] leading-[22px] text-ios-label">{label}</span>
-        <span className={
-          tone === "warn" ? "min-w-0 flex-1 text-right text-[17px] font-semibold leading-[22px] text-ios-orange tabular-nums"
-            : tone === "accent" ? "min-w-0 flex-1 text-right text-[17px] font-semibold leading-[22px] text-ios-accent tabular-nums"
-              : "min-w-0 flex-1 text-right text-[17px] leading-[22px] text-ios-label-secondary tabular-nums"
-        }>{value}</span>
-      </div>
-    </div>
-  );
-}
-
-export function OfflineSupplierDetail({ insights, supplierId, onBack }: { insights: OfflineInsightsSnapshot; supplierId: string; onBack: () => void }) {
+export function OfflineSupplierDetail({ suppliers, supplierId, onBack }: { suppliers: OfflineSupplierRow[]; supplierId: string; onBack: () => void }) {
   const t = useTranslations();
-  const supplier: OfflineSupplierRow | undefined = insights.suppliers?.find((row) => row.id === supplierId);
-  const back = <BackButton label={t("nav.suppliers")} onBack={onBack} />;
+  const ts = useTranslations("mobile.suppliers");
+  const supplier = suppliers.find((row) => row.id === supplierId);
   if (!supplier) {
     return (
-      <>
-        <MobileTopBar title={t("offline.detail.overview")} leading={back} className="pt-0" />
-        <Empty>{t("offline.supplierNotFound")}</Empty>
-      </>
+      <OfflineDetailScreen title={ts("title")} onBack={onBack}>
+        <OfflineEmpty icon={Truck}>{t("offline.supplierNotFound")}</OfflineEmpty>
+      </OfflineDetailScreen>
     );
   }
   const debt = Number(supplier.currentDebt);
   return (
-    <div className="pb-6">
-      <MobileTopBar title={supplier.name} subtitle={supplier.code ?? undefined} leading={back} className="pt-0" />
-      <div className="space-y-4 px-ios-inset">
-        <MobileListSection title={t("mobile.customers.contact")}>
-          {supplier.phone && (
-            <a href={`tel:${supplier.phone.replace(/\s+/g, "")}`} className="block">
-              <DetailRow label={<span className="inline-flex items-center gap-2"><Phone className="size-4 text-ios-accent" aria-hidden="true" />{t("mobile.customers.phone")}</span>} value={supplier.phone} tone="accent" />
-            </a>
-          )}
-          {supplier.address && <DetailRow label={t("mobile.customers.address")} value={supplier.address} />}
-          {!supplier.phone && !supplier.address && <p className="px-ios-inset py-3 text-[15px] text-ios-label-secondary">{t("mobile.customers.noContact")}</p>}
-        </MobileListSection>
-        <MobileListSection>
-          <DetailRow label={t("offline.detail.payable")} value={formatCurrency(debt)} tone={debt > 0 ? "warn" : undefined} />
-          <DetailRow label={t("offline.detail.totalPurchase")} value={formatCurrency(Number(supplier.totalPurchase))} />
-        </MobileListSection>
+    <OfflineDetailScreen title={supplier.name} onBack={onBack}>
+      <div className="space-y-ios-section px-ios-inset pt-2">
+        <SupplierIdentityCard name={supplier.name} subtitle={[supplier.code, supplier.phone].filter(Boolean).join(" · ")} />
+        {(supplier.phone || supplier.address) && (
+          <MobileGroupedSection title={ts("profile")}>
+            {supplier.phone && (
+              <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`} className="block [&_span:last-child]:text-ios-accent">
+                <LabeledRow label={ts("phone")} value={supplier.phone} />
+              </a>
+            )}
+            {supplier.address && <LabeledRow label={ts("address")} value={supplier.address} />}
+          </MobileGroupedSection>
+        )}
+        <MobileGroupedSection>
+          <MoneyRow label={ts("totalPurchase")} value={Number(supplier.totalPurchase)} valueClassName="text-ios-accent" />
+          <MoneyRow label={ts("payables")} value={debt} valueClassName={debt > 0 ? "text-ios-orange" : "text-ios-label"} />
+        </MobileGroupedSection>
       </div>
-    </div>
+    </OfflineDetailScreen>
   );
 }
 
@@ -312,14 +210,14 @@ function useDayGroups<T extends { id: string; createdAt: Date | string }>(rows: 
   });
 }
 
-export function OfflineReturnsList({ rows, query, onOpen }: { rows: ReturnListRow[]; query: string; onOpen: Open }) {
+export function OfflineReturnsList({ rows, query, onOpen }: { rows: ReturnListRow[]; query: string; onOpen: OpenRecord }) {
   const t = useTranslations();
   const locale = useLocale();
-  const visible = useMemo(() => rows.filter((row) => matches(query, row.code, row.orderCode, row.customerName)), [rows, query]);
+  const visible = useMemo(() => rows.filter((row) => matchesQuery(query, row.code, row.orderCode, row.customerName)), [rows, query]);
   const groups = useDayGroups(visible, (row) => Number(row.totalRefund));
-  if (visible.length === 0) return <Empty>{t("returns.empty")}</Empty>;
+  if (visible.length === 0) return <OfflineEmpty icon={FileX2}>{t("returns.empty")}</OfflineEmpty>;
   return (
-    <div>
+    <div className="border-t border-border bg-surface">
       {visible.map((row) => (
         <MobileDocumentRow
           key={row.id}
@@ -352,14 +250,14 @@ export function OfflineReturnsList({ rows, query, onOpen }: { rows: ReturnListRo
 }
 
 /** Quotes and bookings: the same rows as the online tabs; tapping opens the offline order detail. */
-export function OfflineDocumentOrdersList({ kind, rows, query, onOpen }: { kind: "quotes" | "bookings"; rows: OrderListRow[]; query: string; onOpen: Open }) {
+export function OfflineDocumentOrdersList({ kind, rows, query, onOpen }: { kind: "quotes" | "bookings"; rows: OrderListRow[]; query: string; onOpen: OpenRecord }) {
   const t = useTranslations();
   const locale = useLocale();
-  const visible = useMemo(() => rows.filter((row) => matches(query, row.code, row.customerName, row.projectName, row.productNames)), [rows, query]);
+  const visible = useMemo(() => rows.filter((row) => matchesQuery(query, row.code, row.customerName, row.projectName, row.productNames)), [rows, query]);
   const groups = useDayGroups(visible, (row) => Number(row.total));
-  if (visible.length === 0) return <Empty>{t(kind === "quotes" ? "quotes.empty" : "bookings.empty")}</Empty>;
+  if (visible.length === 0) return <OfflineEmpty icon={FileX2}>{t(kind === "quotes" ? "quotes.empty" : "bookings.empty")}</OfflineEmpty>;
   return (
-    <div>
+    <div className="border-t border-border bg-surface">
       {visible.map((row) => (
         <MobileDocumentRow
           key={row.id}
@@ -389,12 +287,10 @@ export function OfflineReturnDetail({ insights, returnId, onBack }: { insights: 
   const t = useTranslations();
   const detail = insights.returnDetails?.[returnId];
   const row = insights.returns?.find((item) => item.id === returnId);
-  const back = <BackButton label={t("nav.returns")} onBack={onBack} />;
   if (!detail) {
     return (
-      <>
-        <MobileTopBar title={row?.code ?? t("nav.returns")} leading={back} className="pt-0" />
-        <Empty>{t("offline.returnNotSaved")}</Empty>
+      <OfflineDetailScreen title={row?.code ?? t("nav.returns")} onBack={onBack}>
+        <OfflineEmpty>{t("offline.returnNotSaved")}</OfflineEmpty>
         {row?.orderId && (
           <div className="px-ios-inset">
             <MobileListSection>
@@ -402,13 +298,12 @@ export function OfflineReturnDetail({ insights, returnId, onBack }: { insights: 
             </MobileListSection>
           </div>
         )}
-      </>
+      </OfflineDetailScreen>
     );
   }
   return (
-    <div className="min-h-full bg-canvas pb-6">
-      <MobileTopBar title={detail.code} subtitle={t("offline.returnReadOnly")} leading={back} className="pt-0" />
+    <OfflineDetailScreen title={detail.code} onBack={onBack}>
       <ReturnDetailMobileContent ret={detail} />
-    </div>
+    </OfflineDetailScreen>
   );
 }

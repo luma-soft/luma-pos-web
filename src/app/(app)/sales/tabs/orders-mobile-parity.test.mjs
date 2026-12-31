@@ -2,8 +2,8 @@ import { readSource } from "../../../../test-support/read-source.mjs";
 import { expect, test } from "bun:test";
 
 const orders = readSource("./orders-table.tsx", import.meta.url);
-const sales = readSource("../page.tsx", import.meta.url);
-const inventory = readSource("../../inventory/page.tsx", import.meta.url);
+const sales = readSource("../sales-header.tsx", import.meta.url);
+const inventory = readSource("../../inventory/inventory-header.tsx", import.meta.url);
 const groupTabs = readSource("../../../../components/group-tabs.tsx", import.meta.url);
 const row = orders.slice(orders.indexOf("export function OrderMobileRow("), orders.indexOf("export function OrdersTable("));
 

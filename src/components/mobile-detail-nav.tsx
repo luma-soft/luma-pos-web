@@ -17,7 +17,12 @@ export const DetailCloseContext = createContext<(() => void) | null>(null);
  * a circular "…" button that opens the screen's actions as a UIMenu.
  * Phones only; desktop keeps each screen's own header and action footer.
  */
-export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
+export function MobileDetailNav({ title, actions, trailing }: {
+  title: ReactNode;
+  actions?: ReactNode;
+  /** A screen's own menu button in place of `actions`, when it controls the menu itself. */
+  trailing?: ReactNode;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const close = useContext(DetailCloseContext);
@@ -40,7 +45,7 @@ export function MobileDetailNav({ title, actions }: { title: ReactNode; actions?
         <h1 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{title}</h1>
         {actions
           ? <MobileDetailMenuButton ref={menuButtonRef} expanded={menuOpen} onClick={() => setMenuOpen(true)} />
-          : <span className="size-11 shrink-0" aria-hidden="true" />}
+          : trailing ?? <span className="size-11 shrink-0" aria-hidden="true" />}
       </div>
       {actions && <MobileActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} anchorRef={menuButtonRef}>{actions}</MobileActionSheet>}
     </>

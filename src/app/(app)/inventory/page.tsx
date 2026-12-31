@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Routes } from "@/lib/routes";
-import { Text } from "@/components/ui/text";
 import { StockTab } from "./tabs/stock";
 import { ProductsTab, ProductsTabLoading } from "./tabs/products";
 import { PricingTab } from "./tabs/pricing";
@@ -10,7 +9,7 @@ import { PurchasesTab } from "./tabs/purchases";
 import { PurchaseReturnsTab } from "./tabs/purchase-returns";
 import { InternalUseTab } from "./tabs/internal-use";
 import { MovementsTab } from "./tabs/movements";
-import { InventoryNavigation } from "./inventory-navigation";
+import { INVENTORY_PAGE_CLASS, InventoryHeader } from "./inventory-header";
 import { InventoryTabErrorBoundary } from "./inventory-tab-error-boundary";
 import { KeepPreviousContent } from "@/components/keep-previous-content";
 
@@ -53,16 +52,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     tab === "products" && !effectiveParams.productModal && effectiveParams.catalog !== "categories";
 
   return (
-    // Phones use the native plain list: white page, full-bleed rows.
-    <div className="p-4 sm:p-6 max-lg:min-h-full max-lg:bg-surface">
-      <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 border-b border-border bg-surface sm:-mx-6 sm:-mt-6 lg:mb-5">
-        <div className="hidden items-center gap-3 px-4 sm:px-6 lg:flex lg:min-h-13 lg:pt-2.5">
-          <div className="min-w-0 flex-1">
-            <Text as="h1" weight="bold" className="text-xl tracking-[-0.01em] lg:text-[17px]" text={t("nav.groups.inventory")} />
-          </div>
-        </div>
-        <div className="overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:pb-2 [&::-webkit-scrollbar]:hidden"><InventoryNavigation activeTab={tab} /></div>
-      </div>
+    <div className={INVENTORY_PAGE_CLASS}>
+      <InventoryHeader activeTab={tab} />
 
       <InventoryTabErrorBoundary tabTitle={tabTitle}>
         {tab === "products" && effectiveParams.catalog !== "categories" ? (

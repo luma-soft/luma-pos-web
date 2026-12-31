@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronLeft, Package } from "lucide-react";
+import { Package } from "lucide-react";
 import { useProductCatalog } from "@/components/product-catalog-provider";
-import { MobileListSection, MobileTopBar } from "@/components/mobile-ui";
+import { MobileListSection } from "@/components/mobile-ui";
+import { OfflineDetailScreen } from "./offline-parts";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 
@@ -34,26 +35,12 @@ export function OfflineProductDetail({ productId, showCost, onBack }: { productI
     [catalog.snapshot?.warehouses],
   );
 
-  const back = (
-    <button
-      type="button"
-      onClick={onBack}
-      aria-label={t("common.back")}
-      data-button-radius="pill"
-      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pr-2 text-[17px] text-ios-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-accent"
-    >
-      <ChevronLeft className="size-7" strokeWidth={2.2} aria-hidden="true" />
-      {t("nav.mobileInventory")}
-    </button>
-  );
-
   if (!product) {
     if (catalog.status === "loading") return null;
     return (
-      <>
-        <MobileTopBar title={t("offline.detail.overview")} leading={back} className="pt-0" />
+      <OfflineDetailScreen title={t("nav.products")} onBack={onBack}>
         <p className="px-ios-inset py-8 text-center text-sm text-ios-label-secondary">{t("offline.productNotFound")}</p>
-      </>
+      </OfflineDetailScreen>
     );
   }
 
@@ -70,9 +57,8 @@ export function OfflineProductDetail({ productId, showCost, onBack }: { productI
   const extraUnits = product.units.filter((unit) => unit.unitName !== product.baseUnit);
 
   return (
-    <div className="pb-6">
-      <MobileTopBar title={productDisplayName(product)} subtitle={t("offline.readOnly")} leading={back} className="pt-0 [&_h1]:whitespace-normal [&_h1]:text-[26px] [&_h1]:leading-8" />
-      <div className="space-y-4 px-ios-inset">
+    <OfflineDetailScreen title={productDisplayName(product)} onBack={onBack}>
+      <div className="space-y-ios-section px-ios-inset pt-2">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element -- remote product media, may be unavailable offline
           <img src={image} alt="" onError={() => setImageFailed(true)} className="aspect-square w-full max-w-xs rounded-[26px] bg-surface object-contain" />
@@ -81,6 +67,8 @@ export function OfflineProductDetail({ productId, showCost, onBack }: { productI
             <Package className="size-10" aria-hidden="true" />
           </div>
         )}
+
+        <h2 className="px-1 text-[22px] font-bold leading-7 [overflow-wrap:anywhere]">{productDisplayName(product)}</h2>
 
         <MobileListSection title={t("offline.detail.overview")}>
           <DetailRow label={t("offline.detail.sku")} value={product.sku} />
@@ -128,6 +116,6 @@ export function OfflineProductDetail({ productId, showCost, onBack }: { productI
           )}
         </MobileListSection>
       </div>
-    </div>
+    </OfflineDetailScreen>
   );
 }

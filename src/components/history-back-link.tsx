@@ -9,7 +9,8 @@ import { backAction } from "@/lib/back-navigation";
  * Back button of a pushed phone screen that can be opened from several places
  * (Home cards, the More list, notifications): returns to the page the user
  * came from, else (opened directly, reload) links to `fallbackHref`.
- * Modified clicks keep the plain link behaviour.
+ * Modified clicks keep the plain link behaviour. `data-history-back` lets the
+ * offline shell go back in its own history instead.
  */
 export function HistoryBackLink({ fallbackHref, onClick, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { fallbackHref: string }) {
   const router = useRouter();
@@ -17,6 +18,7 @@ export function HistoryBackLink({ fallbackHref, onClick, ...props }: Omit<Compon
   return (
     <Link
       {...props}
+      data-history-back
       href={fallbackHref}
       onClick={(event) => {
         onClick?.(event);

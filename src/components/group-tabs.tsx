@@ -16,6 +16,7 @@ export interface GroupTab {
 export function GroupTabs({
   base,
   items,
+  activeTab,
   preserveParams = [],
   edgeToEdge = true,
   linkClassName,
@@ -24,6 +25,8 @@ export function GroupTabs({
 }: {
   base: string;
   items: readonly GroupTab[];
+  /** When the URL does not carry ?tab=, e.g. in the offline shell. */
+  activeTab?: string;
   preserveParams?: readonly string[];
   edgeToEdge?: boolean;
   linkClassName?: string;
@@ -34,7 +37,7 @@ export function GroupTabs({
 }) {
   const t = useTranslations();
   const sp = useSearchParams();
-  const requestedTab = sp.get("tab");
+  const requestedTab = activeTab ?? sp.get("tab");
   const active = items.some((item) => item.tab === requestedTab) ? requestedTab : items[0]?.tab;
 
   function tabHref(tab: string) {

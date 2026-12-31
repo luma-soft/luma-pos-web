@@ -2,9 +2,8 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ClipboardList, FilePlus2, RotateCcw, ShoppingCart } from "lucide-react";
 import { Routes } from "@/lib/routes";
-import { GroupTabs } from "@/components/group-tabs";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Text } from "@/components/ui/text";
+import { SALES_PAGE_CLASS, SALES_TABS, SalesHeader } from "./sales-header";
 import { OrdersTab } from "./tabs/orders";
 import { QuotesTab } from "./tabs/quotes";
 import { BookingsTab } from "./tabs/bookings";
@@ -17,18 +16,11 @@ import { ListPrimaryActionProvider } from "@/components/list-search-filter";
 
 export const dynamic = "force-dynamic";
 
-const CORE_TABS = [
-  { tab: "orders", labelKey: "mobile.invoices.tabSales" },
-  { tab: "returns", labelKey: "nav.returns" },
-  { tab: "quotes", labelKey: "nav.quotes" },
-  { tab: "bookings", labelKey: "nav.bookings" },
-];
-
 export default async function SalesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [t, context] = await Promise.all([getTranslations(), requireStoreContext()]);
   const params = await searchParams;
   const einvoiceEnabled = EINVOICE_UI_ENABLED && context.features.einvoice;
-  const tabs = einvoiceEnabled ? [...CORE_TABS, { tab: "einvoices", labelKey: "nav.einvoices" }] : CORE_TABS;
+  const tabs = einvoiceEnabled ? [...SALES_TABS, { tab: "einvoices", labelKey: "nav.einvoices" }] : SALES_TABS;
   const tab = params.tab === "einvoices" && !einvoiceEnabled ? "orders" : params.tab ?? "orders";
   const primaryLabels = {
     orders: t("orders.createViaPos"),
@@ -38,21 +30,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   };
 
   return (
-    // Phones use the native plain list: white page, full-bleed rows.
-    <div className="p-4 sm:p-6 max-lg:min-h-full max-lg:bg-surface">
-      <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 border-b border-border bg-surface sm:-mx-6 sm:-mt-6 lg:mb-5">
-        <div className="hidden items-center px-4 sm:px-6 lg:flex lg:min-h-[52px] lg:pt-2.5">
-          <div className="min-w-0">
-            <Text as="h1" weight="bold" className="text-xl tracking-[-0.01em] lg:text-[17px]" text={t("nav.groups.sales")} />
-          </div>
-        </div>
-        <div className="flex items-center gap-3 px-4 sm:px-6 lg:pb-1.5">
-          <div className="min-w-0 flex-1">
-            <GroupTabs base={Routes.Sales} items={tabs} edgeToEdge={false} nativeMobileStyle />
-          </div>
-          <SalesPrimaryAction tab={tab} labels={primaryLabels} />
-        </div>
-      </div>
+    <div className={SALES_PAGE_CLASS}>
+      <SalesHeader tabs={tabs} action={<SalesPrimaryAction tab={tab} labels={primaryLabels} />} />
 
       <ListPrimaryActionProvider action={salesPrimaryAction(tab, primaryLabels)}>
         {tab === "quotes" ? <QuotesTab searchParams={params} />

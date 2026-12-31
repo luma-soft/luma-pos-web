@@ -80,19 +80,25 @@ async function loadReceivables(customers: OfflineCustomerRow[], saved: Record<st
 async function refreshLists(session: OfflineSession, current: OfflineListsSnapshot | null) {
   // Reuse line items the device already has for unchanged orders.
   const previousLines = current?.orderLines ?? {};
+  const previousAmounts = current?.orderAmounts ?? {};
   const known: Record<string, string> = {};
-  for (const order of current?.orders ?? []) if (previousLines[order.id]) known[order.id] = order.total;
+  for (const order of current?.orders ?? []) if (previousLines[order.id] && previousAmounts[order.id]) known[order.id] = order.total;
   const payload = await loadSnapshot<OfflineListsPayload>("lists", known);
   if (!payload) return;
   const orderLines: OfflineListsSnapshot["orderLines"] = {};
+  const orderAmounts: NonNullable<OfflineListsSnapshot["orderAmounts"]> = {};
+  const savedTotals = new Map(current?.orders.map((order) => [order.id, order.total]));
   for (const order of payload.orders) {
-    const lines = payload.orderLines[order.id] ?? (known[order.id] === order.total ? previousLines[order.id] : undefined);
+    const unchanged = savedTotals.get(order.id) === order.total;
+    const lines = payload.orderLines[order.id] ?? (unchanged ? previousLines[order.id] : undefined);
+    const amounts = payload.orderAmounts?.[order.id] ?? (unchanged ? previousAmounts[order.id] : undefined);
     if (lines) orderLines[order.id] = lines;
+    if (amounts) orderAmounts[order.id] = amounts;
   }
   // Debt collection is for sales roles, like the online form.
   const sales = session.role === "owner" || session.role === "manager" || session.role === "cashier";
   const receivables = sales ? await loadReceivables(payload.customers, current?.receivables ?? {}) : undefined;
-  await saveOfflineLists({ ...payload, orderLines, receivables, scopeId: session.scopeId, userId: session.userId });
+  await saveOfflineLists({ ...payload, orderLines, orderAmounts, receivables, scopeId: session.scopeId, userId: session.userId });
 }
 
 /** Overview, Reports, other sales documents and suppliers. */

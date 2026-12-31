@@ -225,6 +225,35 @@ export function MenuAction({ icon: Icon, label, onSelect, disabled, destructive 
   );
 }
 
+/** NativeCustomerProfileIdentityRow. */
+export function CustomerIdentityCard({ name, type }: { name: string; type: CustomerType }) {
+  const t = useTranslations("mobile.customers");
+  return (
+    <MobileGroupedSection>
+      <div className="flex items-center gap-3.5 px-4 py-[18px]">
+        <span className="grid size-[62px] shrink-0 place-items-center rounded-full bg-ios-accent/12 text-[22px] font-semibold text-ios-accent">
+          {initials(name)}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[20px] font-bold leading-[25px]">{name}</span>
+          <span className="mt-1 block text-[15px] text-ios-label-secondary">{t(`tier.${type}`)}</span>
+        </span>
+      </div>
+    </MobileGroupedSection>
+  );
+}
+
+/** "Gọi khách hàng" row under the contact details. */
+export function CallRow({ phone }: { phone: string }) {
+  const t = useTranslations("mobile.customers");
+  return (
+    <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center gap-2 px-4 py-[11px] text-[17px] text-ios-accent">
+      <Phone className="size-[18px]" aria-hidden="true" />
+      {t("call")}
+    </a>
+  );
+}
+
 /**
  * Customer profile pushed on phones (CustomerDetailView): identity, history and
  * debt rows that push their own screens, gross profit, contact details, and the
@@ -276,18 +305,7 @@ export function MobileCustomerDetail({
       )}
     >
       <div className="space-y-ios-section px-ios-inset pt-2">
-        <MobileGroupedSection>
-          {/* NativeCustomerProfileIdentityRow */}
-          <div className="flex items-center gap-3.5 px-4 py-[18px]">
-            <span className="grid size-[62px] shrink-0 place-items-center rounded-full bg-ios-accent/12 text-[22px] font-semibold text-ios-accent">
-              {initials(customer.name)}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[20px] font-bold leading-[25px]">{customer.name}</span>
-              <span className="mt-1 block text-[15px] text-ios-label-secondary">{t(`tier.${customer.type}`)}</span>
-            </span>
-          </div>
-        </MobileGroupedSection>
+        <CustomerIdentityCard name={customer.name} type={customer.type} />
 
         <MobileGroupedSection>
           <button type="button" onClick={() => setRoute("history")} className="flex min-h-11 w-full items-center gap-1 py-[11px] pl-4 pr-2 text-left text-[17px] active:bg-black/[0.04]">
@@ -305,12 +323,7 @@ export function MobileCustomerDetail({
 
         <MobileGroupedSection title={t("contact")}>
           {customer.phone && <LabeledRow label={t("phone")} value={customer.phone} />}
-          {customer.phone && (
-            <a href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center gap-2 px-4 py-[11px] text-[17px] text-ios-accent">
-              <Phone className="size-[18px]" aria-hidden="true" />
-              {t("call")}
-            </a>
-          )}
+          {customer.phone && <CallRow phone={customer.phone} />}
           {customer.email && <LabeledRow label={t("email")} value={customer.email} />}
           {customer.address && <LabeledRow label={t("address")} value={customer.address} />}
           {customer.zaloUserId && <LabeledRow label={t("zalo")} value={customer.zaloUserId} />}

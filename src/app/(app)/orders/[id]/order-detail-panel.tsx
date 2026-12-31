@@ -7,6 +7,8 @@ import { Routes } from "@/lib/routes";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { getOrderEditHistory, type OrderDetail } from "@/lib/data/orders";
 import { OrderEditHistory } from "./order-edit-history";
+import { OrderMobileInfoRow, OrderMobileItemRow, OrderMobileItemsCard, OrderMobilePaymentCard, OrderMobileSummaryCard, OrderMobileTotalsCard } from "./order-mobile-cards";
+import { effectiveTaxRate } from "@/lib/orders/effective-tax-rate";
 import { readOrderLinePricing } from "@/lib/orders/line-pricing-snapshot";
 import { getStoreSettings } from "@/lib/data/settings";
 import { getPrintTemplate, getPrintTemplatesForDoc } from "@/lib/print/template";
@@ -37,7 +39,6 @@ import { productDisplayName } from "@/lib/products/variant-presentation";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { MobileDetailNav } from "@/components/mobile-detail-nav";
 import { mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
-import { Package } from "lucide-react";
 import { MANAGER_ROLES, SALES_ACCESS_ROLES } from "@/lib/auth/roles";
 
 export async function OrderDetailPanel({
@@ -63,11 +64,7 @@ export async function OrderDetailPanel({
   const remaining = Number(order.amountDue);
   const deductedCredit = Math.max(0, total - paid - remaining);
   const taxAmount = Number(order.tax);
-  const subtotalAfterDiscount = Math.max(0, Number(order.subtotal) - Number(order.discount));
-  const taxableBase = Math.max(0, subtotalAfterDiscount - (store.prefs.tax.priceIncludesTax ? taxAmount : 0));
-  const effectiveTaxRate = taxableBase > 0
-    ? Math.round((taxAmount / taxableBase) * 10_000) / 100
-    : null;
+  const taxRate = effectiveTaxRate(order, store.prefs.tax.priceIncludesTax);
   // Cancelled return slips stay listed, but nothing was returned by them.
   const completedReturns = order.returns.filter((row) => row.status !== "cancelled").length;
   // Returns imported from KiotViet have no reason.
@@ -215,95 +212,58 @@ export async function OrderDetailPanel({
       <MobileDetailNav title={order.code} actions={mobileActions} />
       {/* NativeInvoiceDetailView: summary, products, payment info, totals, history and note cards. */}
       <div className="space-y-ios-section px-ios-inset pb-8 pt-3 lg:hidden">
-        <section className="rounded-[22px] bg-surface p-ios-inset">
-          <FitText className="block truncate text-[22px] font-bold leading-7" minScale={0.7}>{order.code}</FitText>
-          <div className="mt-1.5 text-[17px]">
-            <PartnerDetailLink kind="customer" partnerId={order.customerId} name={order.customerName ?? t("orders.walkIn")} openInCurrentTab className="!min-h-0 text-ios-accent" />
-          </div>
-          <div className="mt-1.5 flex items-center gap-1 text-[13px] text-ios-label-secondary">
-            <span>{mobileDocumentTimestamp(order.createdAt, locale)}</span>
-            {canQuickEditDate && <QuickEditDateButton kind="order" id={order.id} value={order.createdAt} className="-my-3" />}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {/* iOS status capsules: full labels, 15pt semibold, tinted. The total moves to its own line when they leave it no room. */}
-            <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", order.status === "completed" ? "bg-ios-green/12 text-ios-green" : order.status === "cancelled" ? "bg-ios-red/12 text-ios-red" : order.status === "returned" ? "bg-ios-orange/12 text-ios-orange" : "bg-ios-accent/12 text-ios-accent")}>
-              {t(`mobile.orderDetail.status.${["completed", "cancelled", "returned", "draft", "quote", "confirmed", "delivering", "merged"].includes(order.status) ? order.status : "draft"}`)}
-            </span>
-            {!isQuote && !cancelled && (
-              <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", order.paymentStatus === "paid" ? "bg-ios-green/12 text-ios-green" : "bg-ios-orange/12 text-ios-orange")}>
-                {t(`mobile.orderDetail.payment.${order.paymentStatus === "paid" ? "paid" : order.paymentStatus === "partial" || order.paymentStatus === "deposit" ? "partial" : "unpaid"}`)}
-              </span>
-            )}
-            <FitText className="block min-w-0 grow basis-[100px] truncate text-right text-[20px] font-bold tabular-nums text-ios-accent" minScale={0.7}>{formatCurrency(total)}</FitText>
-          </div>
+        <OrderMobileSummaryCard
+          code={order.code}
+          customer={<PartnerDetailLink kind="customer" partnerId={order.customerId} name={order.customerName ?? t("orders.walkIn")} openInCurrentTab className="!min-h-0 text-ios-accent" />}
+          time={(
+            <>
+              <span>{mobileDocumentTimestamp(order.createdAt, locale)}</span>
+              {canQuickEditDate && <QuickEditDateButton kind="order" id={order.id} value={order.createdAt} className="-my-3" />}
+            </>
+          )}
+          status={order.status}
+          paymentStatus={!isQuote && !cancelled ? order.paymentStatus : undefined}
+          total={total}
+        >
           {(mergedSource && order.replacedByOrderId) || completedReturns > 0 ? (
             <div className="mt-2 flex flex-wrap gap-3 text-[15px] font-semibold">
               {mergedSource && order.replacedByOrderId && <Link href={Routes.order(order.replacedByOrderId)} className="text-ios-accent">Xem đơn gộp</Link>}
               {completedReturns > 0 && <Link href="#order-returns-mobile" className="text-ios-orange">Đã trả hàng ({completedReturns})</Link>}
             </div>
           ) : null}
-        </section>
+        </OrderMobileSummaryCard>
 
-        <section className="rounded-[22px] bg-surface p-ios-inset">
-          <h2 className="text-[17px] font-bold">{t("mobile.orderDetail.products", { count: order.items.length })}</h2>
-          <div className="mt-2 divide-y divide-border">
-            {order.items.map((item) => {
-              const pricing = readOrderLinePricing(item);
-              const image = Array.isArray(item.productImageUrls) && typeof item.productImageUrls[0] === "string" ? item.productImageUrls[0] : null;
-              return (
-                <div key={item.id} className="flex items-start gap-3 py-3">
-                  {image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" loading="lazy" decoding="async" className="size-16 shrink-0 rounded-[14px] border border-border bg-white object-cover" />
-                  ) : (
-                    <span className="grid size-16 shrink-0 place-items-center rounded-[14px] border border-border bg-black/[0.05] text-ios-label-tertiary dark:bg-white/10" aria-hidden="true">
-                      <Package className="size-7" strokeWidth={1.6} />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[15px] leading-5 [&_a]:!min-h-0 [&_a]:!text-ios-label">
-                      <OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} unitName={item.unitName} />
-                    </div>
-                    <div className="mt-1 text-[13px] text-ios-label-secondary">{formatNumber(Number(item.quantity))} {item.unitName} · {formatCurrency(pricing.unitPrice)}</div>
-                    {pricing.discount > 0 && (
-                      <div className="mt-1 text-[11px] text-ios-label-secondary">{t("mobile.orderDetail.discount", { amount: `${pricing.lineDiscountMode === "pct" ? `${formatNumber(pricing.lineDiscountValue)}% · ` : ""}${formatCurrency(pricing.lineDiscount)}` })}</div>
-                    )}
-                    <div className="mt-1 text-[11px] text-ios-label-secondary">{t("mobile.orderDetail.netUnitPrice", { amount: formatCurrency(pricing.netUnitPrice) })}</div>
-                    {item.priceBookName && <div className="mt-1 text-[13px] text-ios-label-secondary">{item.priceBookName}</div>}
-                    {item.note && <div className="mt-1 whitespace-pre-wrap break-words text-[13px] text-ios-label-secondary">{t("orders.lineNote", { note: item.note })}</div>}
-                    {(order.returnedByItem[item.id] ?? 0) > 0 && (
-                      <div className="mt-1 text-[13px] text-ios-orange">{t("returns.returnedQty", { qty: formatNumber(order.returnedByItem[item.id]), unit: item.unitName })}</div>
-                    )}
-                  </div>
-                  <FitText className="block max-w-[45%] shrink-0 truncate text-right text-[15px] tabular-nums" minScale={0.75}>{formatCurrency(Number(item.total))}</FitText>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <OrderMobileItemsCard count={order.items.length}>
+          {order.items.map((item) => (
+            <OrderMobileItemRow
+              key={item.id}
+              item={{
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                total: item.total,
+                discount: item.discount,
+                preDiscountUnitPrice: item.preDiscountUnitPrice,
+                lineDiscountMode: item.lineDiscountMode,
+                lineDiscountValue: item.lineDiscountValue,
+                unitName: item.unitName,
+                priceBookName: item.priceBookName,
+                note: item.note,
+              }}
+              name={<OrderProductLink productId={item.productId} productName={productDisplayName({ name: item.productName, variantName: item.productVariantName, specs: item.productSpecs })} unitName={item.unitName} />}
+              image={Array.isArray(item.productImageUrls) && typeof item.productImageUrls[0] === "string" ? item.productImageUrls[0] : null}
+              returnedQty={order.returnedByItem[item.id] ?? 0}
+            />
+          ))}
+        </OrderMobileItemsCard>
 
-        {!isQuote && (
-          <section className="space-y-2.5 rounded-[22px] bg-surface p-ios-inset text-[15px]">
-            <h2 className="text-[17px] font-bold">{t("mobile.orderDetail.paymentInfo")}</h2>
-            <MobileInfoRow label={t("orders.detail.paid")} value={formatCurrency(paid)} />
-            <MobileInfoRow label={t("mobile.orderDetail.paymentMethod")} value={lastPaymentMethod ? t(`pos.payMethods.${lastPaymentMethod}` as never) : t("mobile.orderDetail.notSpecified")} />
-          </section>
-        )}
+        {!isQuote && <OrderMobilePaymentCard paid={paid} method={lastPaymentMethod ?? null} />}
 
-        <section className="space-y-2.5 rounded-[22px] bg-surface p-ios-inset text-[15px]">
-          <h2 className="text-[17px] font-bold">{t("mobile.orderDetail.totals")}</h2>
-          <MobileInfoRow label={t("pos.subtotal")} value={formatCurrency(Number(order.subtotal))} />
-          <MobileInfoRow label={t("pos.discount")} value={formatCurrency(Number(order.discount))} />
-          <MobileInfoRow label={effectiveTaxRate === null ? t("pos.tax") : t("mobile.orderDetail.taxRate", { rate: formatNumber(effectiveTaxRate) })} value={formatCurrency(taxAmount)} />
-          <MobileInfoRow label={t("mobile.orderDetail.shipping")} value={formatCurrency(Number(order.shippingFee))} />
-          <div className="border-t border-border pt-2.5">
-            <MobileInfoRow label={t("pos.total")} value={formatCurrency(total)} valueClassName="font-semibold text-ios-accent" />
-          </div>
-          {!isQuote && !mergedSource && <MobileInfoRow label={t("orders.detail.paid")} value={formatCurrency(paid)} valueClassName="font-semibold text-ios-green" />}
-          {!isQuote && !cancelled && deductedCredit > 0 && <MobileInfoRow label={t("orders.detail.deductedCredit")} value={formatCurrency(deductedCredit)} valueClassName="font-semibold text-ios-green" />}
-          {!isQuote && !mergedSource && <MobileInfoRow label={t("mobile.orderDetail.remaining")} value={formatCurrency(remaining)} valueClassName={remaining > 0 ? undefined : "text-ios-green"} />}
+        <OrderMobileTotalsCard amounts={{ subtotal: order.subtotal, discount: order.discount, tax: order.tax, shippingFee: order.shippingFee, taxRate }} total={total}>
+          {!isQuote && !mergedSource && <OrderMobileInfoRow label={t("orders.detail.paid")} value={formatCurrency(paid)} valueClassName="font-semibold text-ios-green" />}
+          {!isQuote && !cancelled && deductedCredit > 0 && <OrderMobileInfoRow label={t("orders.detail.deductedCredit")} value={formatCurrency(deductedCredit)} valueClassName="font-semibold text-ios-green" />}
+          {!isQuote && !mergedSource && <OrderMobileInfoRow label={t("mobile.orderDetail.remaining")} value={formatCurrency(remaining)} valueClassName={remaining > 0 ? undefined : "text-ios-green"} />}
           {order.grossProfit !== null && <ProfitVisibility label={t("dashboard.grossProfit")} value={Number(order.grossProfit)} className="pt-1 [&>div:first-child]:text-[17px]" />}
-        </section>
+        </OrderMobileTotalsCard>
 
         {order.returns.length > 0 && (
           <section id="order-returns-mobile" className="rounded-[22px] bg-surface p-ios-inset">
@@ -600,7 +560,7 @@ export async function OrderDetailPanel({
             <InfoLine label={t("pos.discount")} value={formatCurrency(Number(order.discount))} />
             <InfoLine
               label={t("pos.tax")}
-              value={`${formatCurrency(taxAmount)}${effectiveTaxRate === null ? "" : ` (${formatNumber(effectiveTaxRate)}%)`}`}
+              value={`${formatCurrency(taxAmount)}${taxRate === null ? "" : ` (${formatNumber(taxRate)}%)`}`}
             />
             <InfoLine label={t("pos.shipping")} value={formatCurrency(Number(order.shippingFee))} />
             <InfoLine label={t("pos.total")} value={formatCurrency(total)} valueClassName="text-base text-primary-600" strong />
@@ -655,15 +615,6 @@ function InfoLine({
       <span className={cn("text-right tabular-nums", strong && "font-semibold", valueClassName)}>
         {children ?? value ?? "—"}
       </span>
-    </div>
-  );
-}
-
-function MobileInfoRow({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="shrink-0 text-ios-label-secondary">{label}</span>
-      <FitText className={cn("block min-w-0 truncate text-right tabular-nums", valueClassName)} minScale={0.75}>{value}</FitText>
     </div>
   );
 }
