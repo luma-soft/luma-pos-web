@@ -3,8 +3,9 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Copy, Download } from "lucide-react";
+import { MobileFullScreenModal } from "@/components/mobile-full-screen-modal";
 import { DebtBalanceSummary, PartnerDebtDialog } from "@/components/partners/partner-debt-dialog";
-import { DebtSheet, DebtSheetAmount, DebtSheetBalance, DebtSheetNote, DebtSheetSection } from "@/components/partners/partner-debt-sheet";
+import { DebtSheetAmount, DebtSheetBalance, DebtSheetNote, DebtSheetSection } from "@/components/partners/partner-debt-sheet";
 import { useQrEncoder, type TransferAccount } from "@/components/pos/transfer-qr";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -212,7 +213,7 @@ export function CustomerDebtQrDialog({ customerId, currentDebt, onClose }: { cus
 
   if (phone) {
     return (
-      <DebtSheet title={TITLE} closeLabel="Đóng" confirmLabel="Chia sẻ" confirmDisabled={!svg} pending={false} onConfirm={() => void share()} onClose={onClose}>
+      <MobileFullScreenModal title={TITLE} closeLabel="Đóng" action={{ label: "Chia sẻ", disabled: !svg, onSelect: () => void share() }} onClose={onClose}>
         <DebtSheetSection title="Số tiền cần thu">
           <DebtSheetBalance value={debt} />
           {!received && <>
@@ -222,7 +223,7 @@ export function CustomerDebtQrDialog({ customerId, currentDebt, onClose }: { cus
           {problem && <DebtSheetNote tone="error">{problem}</DebtSheetNote>}
         </DebtSheetSection>
         {(code || status) && <DebtSheetSection title={received ? "Tiền đã về" : "Mã QR"}>{code}{status}</DebtSheetSection>}
-      </DebtSheet>
+      </MobileFullScreenModal>
     );
   }
   const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-50";

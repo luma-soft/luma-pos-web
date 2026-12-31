@@ -15,7 +15,6 @@ import { useModalLayer } from "@/components/ui/use-modal-layer";
  */
 export function DebtSheet({
   title,
-  closeLabel = "Hủy",
   confirmLabel,
   confirmDisabled,
   pending,
@@ -24,7 +23,6 @@ export function DebtSheet({
   children,
 }: {
   title: string;
-  closeLabel?: string;
   confirmLabel: string;
   confirmDisabled: boolean;
   pending: boolean;
@@ -52,7 +50,7 @@ export function DebtSheet({
       >
         <div className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-full bg-black/20 dark:bg-white/25" aria-hidden="true" />
         <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 pb-2 pt-2">
-          <button type="button" onClick={onClose} disabled={pending} data-button-radius="pill" className={cn(capsule, "text-ios-accent disabled:opacity-50")}>{closeLabel}</button>
+          <button type="button" onClick={onClose} disabled={pending} data-button-radius="pill" className={cn(capsule, "text-ios-accent disabled:opacity-50")}>Hủy</button>
           {/* iOS shrinks long titles (minimumScaleFactor 0.75) instead of truncating. */}
           <h2 className={cn("truncate text-center font-semibold", title.length > 20 ? "text-[13.5px]" : "text-[17px]")}>{title}</h2>
           <button

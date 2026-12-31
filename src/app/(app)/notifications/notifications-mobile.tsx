@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
+import { MobileFullScreenModal } from "@/components/mobile-full-screen-modal";
 import { LabeledRow, MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
 import { Routes } from "@/lib/routes";
 import { HistoryBackLink } from "@/components/history-back-link";
@@ -146,11 +147,14 @@ export function NotificationsMobile({
   const locale = useLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  // The row stays while the screen slides away, so it does not go blank first.
   const [detail, setDetail] = useState<NotificationRow | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const highlighted = actionableRows.find((row) => row.priority === "high") ?? actionableRows[0];
 
   const open = (row: NotificationRow) => {
     setDetail(row);
+    setDetailOpen(true);
     if (row.unread) onRead(row);
   };
 
@@ -267,9 +271,9 @@ export function NotificationsMobile({
         </div>
       </MobileActionSheet>
 
-      <MobileActionSheet open={detail !== null} onClose={() => setDetail(null)} title={t("detailTitle")}>
+      <MobileFullScreenModal open={detailOpen} onClose={() => setDetailOpen(false)} title={t("detailTitle")} closeLabel={tc("common.close")}>
         {detail && (
-          <div className="space-y-ios-section">
+          <>
             <div className="rounded-[14px] bg-surface px-4 py-3">
               <div className="flex items-start gap-2.5 text-[17px] font-semibold">
                 <DetailIcon className="mt-0.5 size-5 shrink-0 text-ios-accent" aria-hidden="true" />
@@ -283,9 +287,8 @@ export function NotificationsMobile({
                 label={notificationActionLabel(detail.action, locale) ?? t(`action.${actionKey(detailAction.target)}` as never)}
                 disabled={pending}
                 onSelect={() => {
-                  const row = detail;
-                  setDetail(null);
-                  onAction({ ...row, action: detailAction });
+                  setDetailOpen(false);
+                  onAction({ ...detail, action: detailAction });
                 }}
               />
             )}
@@ -316,9 +319,9 @@ export function NotificationsMobile({
                 </ul>
               </section>
             )}
-          </div>
+          </>
         )}
-      </MobileActionSheet>
+      </MobileFullScreenModal>
     </div>
   );
 }
