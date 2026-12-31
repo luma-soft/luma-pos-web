@@ -41,6 +41,7 @@ mock.module("./order-detail-lazy-parts", () => ({
   SendOrderZaloButton: () => null,
   SharePrintDocButton: () => null,
   BookingCreateOrderButton: () => null,
+  InvoicePaymentWatch: ({ orderId, status, amountPaid }) => createElement("i", { "data-watch": `${orderId}:${status}:${amountPaid}` }),
   QuoteDeleteButton: () => null,
   PrintTemplateMenu: () => null,
   QuickEditDate: () => null,
@@ -157,5 +158,19 @@ describe("order detail returns", () => {
     expect(html).not.toContain("Đã trả hàng (");
     expect(phonePart(html)).toContain(messages.returns.status.cancelled);
     expect(phonePart(html)).toContain(messages.returns.reasons.other);
+  });
+});
+
+describe("order detail payment watch", () => {
+  const due = { paymentStatus: "unpaid", total: "2000", amountPaid: "0", amountDue: 2000 };
+
+  test("an invoice with money due follows payments made elsewhere", async () => {
+    expect(await renderPanel(due)).toContain('data-watch="order-1:completed:0"');
+  });
+
+  test("paid, cancelled and quote documents are not polled", async () => {
+    expect(await renderPanel({ ...due, amountPaid: "2000", amountDue: 0 })).not.toContain("data-watch");
+    expect(await renderPanel({ ...due, status: "cancelled" })).not.toContain("data-watch");
+    expect(await renderPanel({ ...due, status: "quote" })).not.toContain("data-watch");
   });
 });

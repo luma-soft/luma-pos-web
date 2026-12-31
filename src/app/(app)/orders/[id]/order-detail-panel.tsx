@@ -14,6 +14,7 @@ import type { ShareablePrintDocType } from "@/lib/print/share-document";
 import { OrderStatusBadge, PaymentStatusBadge } from "../status-badges";
 import {
   BookingCreateOrderButton,
+  InvoicePaymentWatch,
   OrderActions,
   PaymentForm,
   PrintTemplateMenu,
@@ -210,6 +211,7 @@ export async function OrderDetailPanel({
   return (
     <div className={cn("bg-surface max-lg:bg-canvas", compact && "flex h-full min-h-0 flex-col")}>
       <div className={cn(compact ? "min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 max-lg:p-0" : "space-y-4")}>
+      {!isQuote && !cancelled && remaining > 0 && <InvoicePaymentWatch orderId={order.id} status={order.status} amountPaid={paid} />}
       <MobileDetailNav title={order.code} actions={mobileActions} />
       {/* NativeInvoiceDetailView: summary, products, payment info, totals, history and note cards. */}
       <div className="space-y-ios-section px-ios-inset pb-8 pt-3 lg:hidden">
