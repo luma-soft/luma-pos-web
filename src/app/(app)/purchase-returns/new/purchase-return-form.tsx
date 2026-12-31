@@ -45,6 +45,7 @@ import { setSelectedProductQuantity } from "@/components/product-search/product-
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { unitResultScanFields } from "@/lib/scan-match";
+import { quantityWithinBase, returnLineUnits, withReturnLineUnit } from "./return-line-unit";
 
 type Line = {
   key: string;
@@ -181,16 +182,8 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
     setLines((current) => {
       const existing = current.find((item) => item.productId === product.id);
       if (existing) {
-        const oldMultiplier = existing.unitMultiplier > 0 ? existing.unitMultiplier : 1;
         return current.map((item) => item.productId === product.id
-          ? {
-              ...item,
-              unitName,
-              unitMultiplier: multiplier,
-              quantity: Math.round((item.quantity * oldMultiplier / multiplier) * 10_000) / 10_000,
-              unitCost: Math.round((item.unitCost / oldMultiplier) * multiplier),
-              returnUnitCost: Math.round((item.returnUnitCost / oldMultiplier) * multiplier),
-            }
+          ? withReturnLineUnit(item, { unitName, unitMultiplier: multiplier }, remainingBaseQuantity(item))
           : item);
       }
       return [{ ...line, unitName, unitMultiplier: multiplier, unitCost: Math.round(line.unitCost * multiplier), returnUnitCost: Math.round(line.returnUnitCost * multiplier) }, ...current];
@@ -247,9 +240,47 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
         ));
   }
 
+  /** Changes the unit of one line, keeping the same goods and line total. */
+  function changeUnit(key: string, unitName: string) {
+    setLines((current) => current.map((line) => {
+      if (line.key !== key || line.unitName === unitName) return line;
+      const unit = lineUnits(line).find((item) => item.unitName === unitName);
+      return unit ? withReturnLineUnit(line, unit, remainingBaseQuantity(line)) : line;
+    }));
+  }
+
+  function lineUnits(line: Line) {
+    return returnLineUnits(catalogProductsById.get(line.productId), line);
+  }
+
+  function unitPicker(line: Line, size?: "sm") {
+    const units = lineUnits(line);
+    if (units.length < 2) return line.unitName;
+    return (
+      <Select
+        aria-label={`${t("purchaseReturns.cols.unit")} · ${lineName(line)}`}
+        size={size}
+        value={line.unitName}
+        onChange={(event) => changeUnit(line.key, event.target.value)}
+        className={size ? undefined : "h-11"}
+        rootClassName="w-full"
+        menuMinWidth={140}
+        options={units.map((unit) => ({
+          value: unit.unitName,
+          label: unit.unitMultiplier === 1 ? unit.unitName : `${unit.unitName} (×${formatNumber(unit.unitMultiplier)})`,
+        }))}
+      />
+    );
+  }
+
+  /** Base quantity the source receipt still allows; undefined for a return without a receipt. */
+  function remainingBaseQuantity(line: Line) {
+    if (!initialPurchase) return undefined;
+    return (line.purchaseOrderItemId ? remainingBySourceLine.get(line.purchaseOrderItemId) : undefined) ?? 0;
+  }
+
   function remainingFromSource(line: Line) {
-    if (!initialPurchase || !line.purchaseOrderItemId) return 0;
-    return Math.max(0, (remainingBySourceLine.get(line.purchaseOrderItemId) ?? 0) / line.unitMultiplier);
+    return quantityWithinBase(remainingBaseQuantity(line) ?? 0, line.unitMultiplier);
   }
 
   /** Quantity received on the source purchase line, in the line's selected unit. */
@@ -510,7 +541,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                         <div className="grid grid-cols-2 gap-3 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-1.5 [&>div]:space-y-0 [&>div]:text-[13px] [&>div]:font-normal [&>div]:text-ios-label-secondary">
                           <div className="space-y-1">
                             <div className="text-xs font-semibold text-slate-500 max-lg:text-[13px] max-lg:font-normal max-lg:text-ios-label-secondary">{t(initialPurchase ? "purchaseReturns.remainingToReturn" : "purchaseReturns.availableStock", { stock: formatNumber(initialPurchase ? remainingFromSource(line) : availableStock(line)), unit: line.unitName })}</div>
-                            <div className="text-sm font-semibold text-slate-700 dark:text-slate-200 max-lg:text-[17px] max-lg:font-normal max-lg:text-ios-label">{line.unitName}</div>
+                            <div className="text-sm font-semibold text-slate-700 dark:text-slate-200 max-lg:text-[17px] max-lg:font-normal max-lg:text-ios-label">{unitPicker(line)}</div>
                           </div>
                           <div className="col-span-2 space-y-1 text-xs font-semibold text-slate-500">
                             <span>{t("purchaseReturns.cols.qty")}</span>
@@ -547,9 +578,9 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
             <div className="hidden lg:block">
               <table className="w-full min-w-[940px] table-fixed text-sm">
               <colgroup>
-                <col className="w-14" />
-                <col className="w-64" />
-                <col className="w-20" />
+                <col className="w-12" />
+                <col className="w-60" />
+                <col className="w-28" />
                 <col className="w-32" />
                 <col className="w-28" />
                 <col className="w-30" />
@@ -598,7 +629,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                           {t(initialPurchase ? "purchaseReturns.remainingToReturn" : "purchaseReturns.availableStock", { stock: formatNumber(initialPurchase ? remainingFromSource(line) : availableStock(line)), unit: line.unitName })}
                         </div>
                       </td>
-                      <td className="px-3 py-2 text-slate-500">{line.unitName}</td>
+                      <td className="px-3 py-2 text-slate-500">{unitPicker(line, "sm")}</td>
                       <td className="px-3 py-2">
                         <QuantityInput
                           min={0}
