@@ -32,7 +32,7 @@ export async function PurchasesTab({ searchParams }: { searchParams: SP }) {
 /** List filters shared by the server page and the phone load-more action. */
 export function purchasesListFilters(params: SP) {
   const status = PSTATUS.includes(params.status as typeof PSTATUS[number]) ? (params.status ?? "") : "";
-  return { q: params.q, status: status || undefined, supplierId: params.supplierId, from: params.from, to: params.to, debtOnly: params.debtOnly === "1" };
+  return { q: params.q, status: status || undefined, supplierId: params.supplierId, productId: params.productId || undefined, from: params.from, to: params.to, debtOnly: params.debtOnly === "1" };
 }
 
 async function PurchasesContent({ searchParams }: { searchParams: SP }) {
@@ -61,7 +61,7 @@ async function PurchasesContent({ searchParams }: { searchParams: SP }) {
           <ListPrimaryActionProvider action={{ href: Routes.PurchaseNew, label: t("mobile.purchases.create") }}>
             <ListSearchFilterBar
               search={<ListSearchInput name="q" defaultValue={params.q ?? ""} placeholder={t("purchases.searchPlaceholder")} />}
-              filter={<InventoryFilterDrawer title="Bộ lọc phiếu nhập" values={params} resultCount={total} resultLabel="phiếu nhập" countEndpoint="/api/inventory/purchases/count" fields={["status", "supplier", "time", "debt"]} suppliers={options.suppliers.map((item) => ({ value: item.id, label: item.name }))} />}
+              filter={<InventoryFilterDrawer title="Bộ lọc phiếu nhập" values={params} resultCount={total} resultLabel="phiếu nhập" countEndpoint="/api/inventory/purchases/count" fields={["status", "supplier", "product", "time", "debt"]} suppliers={options.suppliers.map((item) => ({ value: item.id, label: item.name }))} />}
             />
           </ListPrimaryActionProvider>
           <Link href={Routes.PurchaseNew} className="ml-auto max-lg:hidden inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-medium text-white transition hover:brightness-110 active:scale-[0.98]"><Plus className="w-4 h-4" />{t("purchases.createNew")}</Link>

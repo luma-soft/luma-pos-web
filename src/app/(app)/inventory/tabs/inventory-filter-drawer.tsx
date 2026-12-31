@@ -32,6 +32,7 @@ type Field =
   | "view"
   | "warehouse"
   | "supplier"
+  | "product"
   | "stock"
   | "time"
   | "debt"
@@ -131,6 +132,7 @@ export function InventoryFilterDrawer({
       view: values.view ?? "grouped",
       warehouse: fields.includes("warehouse") ? values.warehouseId ?? values.warehouse ?? "" : "",
       supplier: values.supplierId ?? "",
+      product: fields.includes("product") ? values.productId ?? "" : "",
       stock: values.stock ?? "",
       time: values.timePreset ?? DEFAULT_TIME_FILTER_PRESET,
       from: values.from ?? "",
@@ -259,6 +261,7 @@ export function InventoryFilterDrawer({
               q: queryValue ?? params.get("q") ?? "",
               status: draft.status,
               supplierId: draft.supplier,
+              productId: draft.product,
               warehouseId: draft.warehouse,
               from: range.from,
               to: range.to,
@@ -292,28 +295,34 @@ export function InventoryFilterDrawer({
     setDraft((current) => ({ ...current, [field]: value }));
   }
 
+  // The catalog is too long to send along: the picked name travels in the URL.
+  const productOptions = values.productId
+    ? [{ value: values.productId, label: values.productLabel ?? "" }]
+    : [];
+
   function optionLabel(field: DraftField, options: Option[]) {
     const value = draft[field];
     return entityLabels[field] ?? options.find((option) => option.value === value)?.label ?? "";
   }
 
   function asyncPicker(
-    field: "category" | "brand" | "supplier" | "warehouse",
+    field: "category" | "brand" | "supplier" | "warehouse" | "product",
     label: string,
     options: Option[],
     kind: EntityPickerKind,
+    placeholder = `Tìm ${label.toLocaleLowerCase("vi")}`,
   ) {
     if (useLocalOptions && field !== "warehouse") return picker(field, label, options);
     return (
       <LumaEntityPicker
         label={label}
-        name={field === "supplier" ? "supplierId" : field === "warehouse" ? "warehouseId" : field === "brand" ? "brandId" : "category"}
+        name={field === "supplier" ? "supplierId" : field === "product" ? "productId" : field === "warehouse" ? "warehouseId" : field === "brand" ? "brandId" : "category"}
         labelName={`${field}Label`}
         kind={kind}
         endpoint="/api/inventory/filter-options"
         value={draft[field]}
         labelValue={optionLabel(field, options)}
-        placeholder={`Tìm ${label.toLocaleLowerCase("vi")}`}
+        placeholder={placeholder}
         showLabel={isPurchaseFilter}
         onChange={(next) => {
           update(field, next.value);
@@ -344,6 +353,7 @@ export function InventoryFilterDrawer({
       view: "grouped",
       warehouse: "",
       supplier: "",
+      product: "",
       stock: "",
       time: DEFAULT_TIME_FILTER_PRESET,
       from: "",
@@ -388,6 +398,14 @@ export function InventoryFilterDrawer({
       "priceCondition",
       "priceAgainst",
     ]) next.delete(key);
+    if (fields.includes("product")) {
+      next.delete("productId");
+      next.delete("productLabel");
+      if (draft.product) {
+        next.set("productId", draft.product);
+        next.set("productLabel", optionLabel("product", productOptions));
+      }
+    }
     const map: Record<string, string> = {
       category: draft.category,
       status: draft.status,
@@ -446,8 +464,9 @@ export function InventoryFilterDrawer({
         active={active > 0}
       />
 
+      {/* The list's instant form must not apply a draft while it is being edited. */}
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/30" role="presentation" onMouseDown={close}>
+        <div className="fixed inset-0 z-50 bg-black/30" role="presentation" onMouseDown={close} onInput={(event) => event.stopPropagation()} onChange={(event) => event.stopPropagation()}>
           <aside
             ref={panelRef}
             role="dialog"
@@ -472,6 +491,7 @@ export function InventoryFilterDrawer({
                   <h3 className="mb-3 font-bold">Tìm theo</h3>
                   <div className="space-y-3">
                     {fields.includes("supplier") && asyncPicker("supplier", "Nhà cung cấp", suppliers, "supplier")}
+                    {fields.includes("product") && asyncPicker("product", "Có sản phẩm", productOptions, "product", "Tên, SKU hoặc mã vạch")}
                     {SHOW_WAREHOUSE && fields.includes("warehouse") && asyncPicker("warehouse", "Kho nhận", warehouses, "warehouse")}
                   </div>
                 </section>
