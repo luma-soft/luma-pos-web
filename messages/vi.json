@@ -5525,7 +5525,9 @@
           "limitHint": "Gói Free của SePay là 50. Nhập 0 nếu không giới hạn.",
           "cycleDay": "Kỳ bắt đầu từ ngày",
           "cycleDayHint": "Xem ở SePay: Gói dịch vụ → Mức sử dụng giao dịch.",
-          "countHint": "POS đếm số giao dịch SePay báo về, có thể ít hơn vài giao dịch so với trang SePay. Muốn chắc chắn không phát sinh phí, đặt thấp hơn hạn mức một chút.",
+          "sepayUsed": "Số lượt SePay đang hiện",
+          "sepayUsedHint": "Xem “Tổng giao dịch” ở trang Bộ đếm của SePay. Nhập vào khi hai bên lệch nhau.",
+          "countHint": "POS đếm số giao dịch SePay báo về. Giao dịch SePay tính mà không báo được sang POS sẽ làm hai bên lệch; nhập lại số của SePay để khớp trong kỳ này.",
           "invalid": "Nhập số giao dịch, và ngày từ 1 đến 31."
         },
         "title": "Tài khoản ngân hàng SePay / VietQR",

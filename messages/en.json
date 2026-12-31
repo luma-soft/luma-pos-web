@@ -5525,7 +5525,9 @@
           "limitHint": "SePay's Free plan has 50. Enter 0 for no limit.",
           "cycleDay": "Period starts on day",
           "cycleDayHint": "See SePay: Gói dịch vụ → Mức sử dụng giao dịch.",
-          "countHint": "The POS counts the transactions SePay reports, which can be a few fewer than SePay's own page shows. To be sure there is no charge, set this slightly below the plan.",
+          "sepayUsed": "SePay's own count",
+          "sepayUsedHint": "See “Tổng giao dịch” on SePay's Bộ đếm page. Enter it here when the two differ.",
+          "countHint": "The POS counts the transactions SePay reports. One that SePay counted but could not deliver makes the two differ; enter SePay's number to match them for this period.",
           "invalid": "Enter a number of transactions, and a day from 1 to 31."
         },
         "title": "SePay / VietQR bank accounts",

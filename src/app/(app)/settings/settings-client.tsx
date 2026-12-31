@@ -1801,6 +1801,7 @@ function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean
   const [usage, setUsage] = useState<SepayUsage | null>(null);
   const [limit, setLimit] = useState("");
   const [cycleDay, setCycleDay] = useState("");
+  const [used, setUsed] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
@@ -1808,6 +1809,7 @@ function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean
     setUsage(next);
     setLimit(String(next.limit));
     setCycleDay(String(next.cycleDay));
+    setUsed(String(next.used));
   };
   useEffect(() => {
     let active = true;
@@ -1827,10 +1829,13 @@ function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean
     .toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
   const digits = (value: string) => value.replace(/\D/g, "").slice(0, 7);
   const validDay = Number(cycleDay) >= 1 && Number(cycleDay) <= 31;
-  const dirty = limit !== String(usage.limit) || cycleDay !== String(usage.cycleDay);
+  const usedChanged = used !== String(usage.used);
+  const dirty = limit !== String(usage.limit) || cycleDay !== String(usage.cycleDay) || usedChanged;
   const save = () => start(async () => {
-    if (limit === "" || !validDay) { setError(t("invalid")); return; }
-    const result = await settleAction(updateSepayLimit({ monthlyLimit: Number(limit), cycleDay: Number(cycleDay) }));
+    if (limit === "" || used === "" || !validDay) { setError(t("invalid")); return; }
+    const result = await settleAction(updateSepayLimit({
+      monthlyLimit: Number(limit), cycleDay: Number(cycleDay), ...(usedChanged && { used: Number(used) }),
+    }));
     setError(result.ok ? "" : tRoot(result.error as never));
     if (result.ok) { show(result.data); setSaved(true); onSaved(result.data); }
   });
@@ -1853,7 +1858,7 @@ function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean
       {enabled && usage.quotaReached && (
         <p role="status" className="mt-2 text-[11px] font-medium leading-relaxed text-er max-lg:text-[13px]">{t("reached", { date: day(usage.periodEnd) })}</p>
       )}
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1">
           <span className={FL}>{t("limit")}</span>
           <input inputMode="numeric" className={FI} value={limit} onChange={(e) => { setLimit(digits(e.target.value)); setSaved(false); }} />
@@ -1863,6 +1868,11 @@ function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean
           <span className={FL}>{t("cycleDay")}</span>
           <input inputMode="numeric" className={FI} value={cycleDay} onChange={(e) => { setCycleDay(digits(e.target.value)); setSaved(false); }} />
           <span className="text-[11px] text-slate-500 max-lg:text-[13px]">{t("cycleDayHint")}</span>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className={FL}>{t("sepayUsed")}</span>
+          <input inputMode="numeric" className={FI} value={used} onChange={(e) => { setUsed(digits(e.target.value)); setSaved(false); }} />
+          <span className="text-[11px] text-slate-500 max-lg:text-[13px]">{t("sepayUsedHint")}</span>
         </label>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-slate-500 max-lg:text-[13px]">{t("countHint")}</p>
