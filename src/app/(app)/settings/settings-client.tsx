@@ -1829,12 +1829,13 @@ function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean
     .toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
   const digits = (value: string) => value.replace(/\D/g, "").slice(0, 7);
   const validDay = Number(cycleDay) >= 1 && Number(cycleDay) <= 31;
-  const usedChanged = used !== String(usage.used);
-  const dirty = limit !== String(usage.limit) || cycleDay !== String(usage.cycleDay) || usedChanged;
+  // A new start day means a new period, so the number on screen is sent again for it.
+  const countChanged = used !== String(usage.used) || cycleDay !== String(usage.cycleDay);
+  const dirty = limit !== String(usage.limit) || countChanged;
   const save = () => start(async () => {
     if (limit === "" || used === "" || !validDay) { setError(t("invalid")); return; }
     const result = await settleAction(updateSepayLimit({
-      monthlyLimit: Number(limit), cycleDay: Number(cycleDay), ...(usedChanged && { used: Number(used) }),
+      monthlyLimit: Number(limit), cycleDay: Number(cycleDay), ...(countChanged && { used: Number(used) }),
     }));
     setError(result.ok ? "" : tRoot(result.error as never));
     if (result.ok) { show(result.data); setSaved(true); onSaved(result.data); }
