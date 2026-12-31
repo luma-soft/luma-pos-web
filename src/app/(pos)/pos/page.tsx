@@ -1,24 +1,17 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { LayoutDashboard } from "lucide-react";
-import { getPosData } from "@/lib/data/pos";
-import { getEnabledPaymentBankAccounts } from "@/lib/data/payment-bank-accounts";
-import { CAMERA_QUOTE_UTILITY_SKUS } from "@/lib/data/camera-quote-constants";
-import { getStoreSettings } from "@/lib/data/settings";
 import { getOrder } from "@/lib/data/orders";
 import { readOrderLinePricing } from "@/lib/orders/line-pricing-snapshot";
 import { mergeEquivalentOrderItems } from "@/lib/orders/merge-order-items";
 import { getIssuedEInvoiceOrderIds } from "@/lib/data/web-pages";
 import { sourceInvoicePriceBookId } from "@/lib/pos/source-invoice-price-book";
-import { getPrintTemplatesForDoc } from "@/lib/print/template";
 import { Routes } from "@/lib/routes";
 import { formatDate } from "@/lib/utils";
 import { requireStoreContext } from "@/lib/auth/store-context";
-import { productCatalogScopeId } from "@/lib/product-catalog";
-import { getProductSortPreference } from "@/lib/product-sort-preference-server";
-import { getSyncRelayConfig } from "@/lib/sync/config";
 import { PosClient, type PosSourceInvoice } from "./pos-client";
 import type { PosInitialContext } from "./pos-client";
+import { loadPosBootProps } from "./pos-boot-props";
 import { ProductEditorModal } from "@/app/(app)/inventory/tabs/product-editor-modal";
 import { EditBlockedNotice } from "@/components/edit-blocked-notice";
 
@@ -254,33 +247,21 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
     ...aiProductIds,
     ...(validCreatedProductId ? [validCreatedProductId] : []),
   ];
-  const defaultSort = await getProductSortPreference(context.storeId, context.role);
-  const syncRelayEnabled = getSyncRelayConfig().enabled;
-  const [data, bankAccounts, settings, t, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates] = await Promise.all([
-    getPosData(context.storeId, {
+  const [bootProps, t] = await Promise.all([
+    loadPosBootProps(context, {
       includeProductIds,
       // Lines already sold on the invoice(s) being edited/merged stay loadable
       // even if the product was discontinued since (mirrors the checkout rule).
       retainedProductIds: sourceInvoice && sourceInvoice.mode !== "copy" && sourceInvoice.mode !== "return"
         ? sourceInvoice.items?.map((item) => item.productId) ?? []
         : [],
-      includeProductSkus: CAMERA_QUOTE_UTILITY_SKUS,
-      includeProductCategories: ["Camera giám sát"],
       retainedPriceBookIds: sourceInvoice && sourceInvoice.mode !== "copy"
         ? [sourceInvoice.priceBookId, ...(sourceInvoice.items ?? []).map((item) => item.priceBookId)].filter((id): id is string => !!id)
         : [],
-      role: context.role,
-      userId: context.userId,
-      sort: defaultSort,
     }),
-    getEnabledPaymentBankAccounts(context.storeId),
-    getStoreSettings(context.storeId),
     getTranslations(),
-    getPrintTemplatesForDoc(context.storeId, "order"),
-    getPrintTemplatesForDoc(context.storeId, "quote"),
-    getPrintTemplatesForDoc(context.storeId, "booking"),
-    getPrintTemplatesForDoc(context.storeId, "return"),
   ]);
+  const { data } = bootProps;
   // Lines whose product POS cannot load (e.g. deleted) would silently drop
   // out of the cart and lower the total: tell the cashier instead.
   const loadedProductIds = new Set(data.products.map((product) => product.id));
@@ -328,32 +309,10 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
       </header>
       <div className="flex-1 min-h-0">
         <PosClient
-          storageScope={productCatalogScopeId(context.storeId, context.userId, context.role)}
-          storeId={context.storeId}
-          syncRelayEnabled={syncRelayEnabled}
-          canRecoverLegacyOutbox={context.role === "owner" || context.role === "manager"}
-          data={data}
-          transferAccounts={bankAccounts.map((account) => ({
-            id: account.id,
-            bankCode: account.bankCode,
-            gateway: account.gateway,
-            accountNumber: account.accountNumber,
-            accountName: account.accountName,
-            isDefault: account.isDefault,
-            autoConfirm: account.autoConfirm,
-            sepayQuotaReached: account.sepayQuotaReached,
-          }))}
-          orderPrintTemplates={orderPrintTemplates}
-          quotePrintTemplates={quotePrintTemplates}
-          bookingPrintTemplates={bookingPrintTemplates}
-          returnPrintTemplates={returnPrintTemplates}
+          {...bootProps}
           initialSourceInvoice={sourceInvoiceForPos}
           initialContext={initialContext}
           createdProductId={validCreatedProductId}
-          posPrefs={settings.prefs.pos}
-          taxPrefs={settings.prefs.tax}
-          cameraQuoteSettings={settings.prefs.cameraQuote}
-          offlineBoot={{ userId: context.userId }}
         />
       </div>
     </div>

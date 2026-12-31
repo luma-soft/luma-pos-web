@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, Wifi, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PosClient } from "@/app/(pos)/pos/pos-client";
+import type { PosBootProps } from "@/app/(pos)/pos/pos-boot-props";
 import { ProductCatalogProductsContent } from "@/app/(app)/inventory/tabs/product-catalog-products-content";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
 import { MobileTabBarFrame, MobileTabItemContent, mobileTabItemClass } from "@/components/mobile-tabbar";
@@ -24,7 +25,8 @@ import {
   type OfflineSession,
   type PosBootSnapshot,
 } from "@/lib/offline/pos-boot-snapshot";
-import { flushQueuedOrders } from "@/lib/offline/order-queue";
+import { flushOfflineQueues } from "@/lib/offline/flush-queues";
+import { refreshOfflineData } from "@/lib/offline/snapshot-refresh";
 import { useServerReachable } from "@/lib/offline/use-server-reachable";
 import { canViewPurchasePrices } from "@/lib/pricing/system-price-books";
 import { parseProductSort } from "@/lib/product-sort-policy";
@@ -45,7 +47,6 @@ import {
 } from "./offline-insights-screens";
 import { OFFLINE_ORDER_TABS, OFFLINE_SCREENS, offlineScreenParams, type OfflineOrderTab, type OfflineScreen } from "@/lib/offline/offline-routes";
 
-type PosBootProps = Omit<ComponentProps<typeof PosClient>, "initialSourceInvoice" | "initialContext" | "createdProductId" | "offlineBoot">;
 type Screen = OfflineScreen;
 type TabId = "overview" | "pos" | "inventory" | "orders" | "more";
 
@@ -94,6 +95,29 @@ function formatSavedAt(value: string) {
 /** Leave the shell for the live app; the service worker brings it back if the server is still down. */
 function reconnect(screen: Screen) {
   window.location.assign(ONLINE_ROUTE[screen]);
+}
+
+const AUTO_RETURN_KEY = "luma.offline.auto-return.v1";
+const AUTO_RETURN_CHECK_MS = 2_000;
+/** A live page that fails to load lands here again: do not bounce back and forth. */
+const AUTO_RETURN_PAUSE_MS = 2 * 60_000;
+
+/** Nothing half done on screen: no dialog open, no field being typed in. */
+function isIdle() {
+  const focused = document.activeElement;
+  return !document.querySelector('[role="dialog"], [role="alertdialog"]')
+    && !(focused instanceof HTMLElement && focused.matches("input, textarea, select, [contenteditable=true]"));
+}
+
+/** True at most once per pause, across reloads of this tab. */
+function claimAutoReturn() {
+  try {
+    if (Date.now() - Number(window.sessionStorage.getItem(AUTO_RETURN_KEY) ?? 0) < AUTO_RETURN_PAUSE_MS) return false;
+    window.sessionStorage.setItem(AUTO_RETURN_KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false; // Without storage a failing live page could loop.
+  }
 }
 
 /** Same-document navigation between offline screens: no server round trip. */
@@ -157,15 +181,30 @@ export function OfflineShell() {
 
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
-  // Tell the user when the server answers again instead of leaving them to try.
-  // The screen stays: they may be in the middle of a sale. Queued sales go now;
-  // payments follow once the live app opens.
+  // The server answers again: send what was taken offline, then return to the
+  // live app. In POS a sale may be under way and a record may be being read, so
+  // there the banner offers it and only the saved data is updated.
   const serverReachable = useServerReachable();
-  const scopeId = session?.scopeId;
+  const [queuesSent, setQueuesSent] = useState(false);
+  const staysOpen = screen === "pos" || Boolean(recordId);
   useEffect(() => {
+    if (!serverReachable || !session) return;
+    let current = true;
     // Scope ids start with the store id (productCatalogScopeId).
-    if (serverReachable && scopeId) void flushQueuedOrders(scopeId, scopeId.split(":")[0]);
-  }, [serverReachable, scopeId]);
+    void flushOfflineQueues(session.scopeId, session.scopeId.split(":")[0]).then(() => { if (current) setQueuesSent(true); });
+    return () => { current = false; setQueuesSent(false); };
+  }, [serverReachable, session]);
+  useEffect(() => {
+    if (!queuesSent || !session) return;
+    if (staysOpen) {
+      void refreshOfflineData(session, "open");
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && isIdle() && claimAutoReturn()) reconnect(screen);
+    }, AUTO_RETURN_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [queuesSent, session, screen, staysOpen]);
 
   const goReconnect = useCallback(() => reconnect(screen), [screen]);
   const openRecord = useCallback((target: "order" | "customer" | "supplier" | "returnDoc", id: string) => openScreen(target, { id }), []);

@@ -1,4 +1,5 @@
-import { UnauthorizedError } from "@/lib/auth/store-context";
+import { loadPosBootProps } from "@/app/(pos)/pos/pos-boot-props";
+import { requireStoreContext, UnauthorizedError } from "@/lib/auth/store-context";
 import { encodeRpc } from "@backend/lib/web-rpc/codec";
 import { loadOfflineInsightsSnapshot } from "../insights-snapshot";
 import { loadOfflineListsSnapshot } from "../lists-snapshot";
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   const known = knownRecords(body?.known);
   const headers = { "Cache-Control": "private, no-store", "Content-Type": "application/json" };
   try {
+    if (body?.part === "pos") return new Response(encodeRpc(await loadPosBootProps(await requireStoreContext())), { headers });
     if (body?.part === "lists") return new Response(encodeRpc(await loadOfflineListsSnapshot(known)), { headers });
     if (body?.part === "insights") return new Response(encodeRpc(await loadOfflineInsightsSnapshot(known)), { headers });
     return new Response(null, { status: 400, headers });

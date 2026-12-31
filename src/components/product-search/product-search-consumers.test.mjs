@@ -16,7 +16,7 @@ const stockSearchConsumers = [
 const scopeConsumers = [
   "../../app/(pos)/layout.tsx",
   "../../app/(app)/layout.tsx",
-  "../../app/(pos)/pos/page.tsx",
+  "../../app/(pos)/pos/pos-boot-props.ts",
   "../../lib/actions/product-catalog.ts",
   "../../lib/data/product-catalog.ts",
   "../../app/api/mobile/products/catalog/route.ts",

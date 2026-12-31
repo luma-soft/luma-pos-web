@@ -252,11 +252,8 @@ export function ProductCatalogProvider({
   }, [scopeId, userId]);
 
   const refresh = useCallback(async (expectedRevision?: string | null) => {
-    // navigator.onLine is only a hint: WebKit can keep reporting offline while
-    // the server answers. Skip the request only when a catalog is already on
-    // screen; with none, try anyway so the page never waits forever (a real
-    // failure still ends in "unavailable").
-    if (typeof navigator !== "undefined" && !navigator.onLine && snapshotRef.current) return;
+    // navigator.onLine is not consulted: WebKit can keep reporting offline while
+    // the server answers. A real failure keeps the catalog already on screen.
     const queue = syncQueueRef.current;
     if (!queue) return;
     const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
@@ -346,7 +343,6 @@ export function ProductCatalogProvider({
       }
       return checkingRef.current;
     }
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
     const check = checkProductCatalogRevision()
       .then(async (remoteRevision) => {

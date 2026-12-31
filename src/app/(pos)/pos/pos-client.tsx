@@ -84,7 +84,6 @@ import {
 } from "@/lib/offline/pos-store";
 import { claimQueuedOrder, flushQueuedOrders } from "@/lib/offline/order-queue";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
-import { savePosBootSnapshot, warmOfflineShell } from "@/lib/offline/pos-boot-snapshot";
 import {
   fetchSyncRelayReceipts,
   isRelayRejection,
@@ -669,7 +668,6 @@ export function PosClient({
   posPrefs,
   taxPrefs,
   cameraQuoteSettings,
-  offlineBoot,
 }: {
   storageScope: string;
   storeId: string;
@@ -688,11 +686,6 @@ export function PosClient({
   posPrefs: StorePrefs["pos"];
   taxPrefs: StorePrefs["tax"];
   cameraQuoteSettings: CameraQuoteSettings;
-  /**
-   * Online render only: who this POS belongs to, so its props can be saved for
-   * the offline cold-launch shell (/offline). Absent when the shell renders.
-   */
-  offlineBoot?: { userId: string } | null;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -1615,33 +1608,6 @@ export function PosClient({
   // Per-browser switch. Off: orders call the server action directly; nothing
   // new is queued. Previously queued orders are still drained below.
   const offlineSyncEnabled = useOfflineSyncEnabled();
-  // Save what this server render gave the POS, so a later cold launch without
-  // a server can open the same screen from the device (see /offline).
-  useEffect(() => {
-    if (!offlineBoot || !offlineSyncEnabled) return;
-    const timer = window.setTimeout(() => {
-      void savePosBootSnapshot({
-        scopeId: storageScope,
-        userId: offlineBoot.userId,
-        props: {
-          storageScope,
-          storeId,
-          syncRelayEnabled,
-          canRecoverLegacyOutbox,
-          data,
-          transferAccounts,
-          orderPrintTemplates,
-          quotePrintTemplates,
-          bookingPrintTemplates,
-          returnPrintTemplates,
-          posPrefs,
-          taxPrefs,
-          cameraQuoteSettings,
-        },
-      }).then((saved) => { if (saved) warmOfflineShell(); });
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [offlineBoot, offlineSyncEnabled, storageScope, storeId, syncRelayEnabled, canRecoverLegacyOutbox, data, transferAccounts, orderPrintTemplates, quotePrintTemplates, bookingPrintTemplates, returnPrintTemplates, posPrefs, taxPrefs, cameraQuoteSettings]);
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [legacyOutboxCount, setLegacyOutboxCount] = useState(0);

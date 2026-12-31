@@ -8489,9 +8489,9 @@
     "reconnect": "Reconnect",
     "loading": "Opening on-device data…",
     "missingTitle": "No offline data yet",
-    "missingBody": "This device hasn't saved any data. Sign in and open Sales or Inventory once while online (with offline selling on) to use them without a connection.",
+    "missingBody": "This device hasn't saved any data. Sign in and keep the app open for a few seconds while online (with offline selling on) to use it without a connection.",
     "posMissingTitle": "No offline Sales data yet",
-    "posMissingBody": "Open Sales once while online to sell without a connection.",
+    "posMissingBody": "Open the app while online and wait a few seconds so this device saves the sales data.",
     "productNotFound": "This product isn't in the on-device data.",
     "readOnly": "Viewing offline · Connect to edit this product.",
     "detail": {

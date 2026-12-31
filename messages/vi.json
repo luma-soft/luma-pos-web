@@ -8489,9 +8489,9 @@
     "reconnect": "Kết nối lại",
     "loading": "Đang mở dữ liệu trên thiết bị…",
     "missingTitle": "Chưa có dữ liệu offline",
-    "missingBody": "Thiết bị này chưa lưu dữ liệu. Hãy đăng nhập và mở Bán hàng hoặc Hàng hóa một lần khi có mạng (bật Cho phép bán offline) để dùng được khi mất kết nối.",
+    "missingBody": "Thiết bị này chưa lưu dữ liệu. Hãy đăng nhập và mở app khi có mạng vài giây (bật Cho phép bán offline) để dùng được khi mất kết nối.",
     "posMissingTitle": "Chưa có dữ liệu Bán hàng offline",
-    "posMissingBody": "Hãy mở màn Bán hàng một lần khi có mạng để bán được khi mất kết nối.",
+    "posMissingBody": "Hãy mở app khi có mạng và đợi vài giây để thiết bị tự lưu dữ liệu bán hàng.",
     "productNotFound": "Không tìm thấy sản phẩm này trong dữ liệu trên thiết bị.",
     "readOnly": "Đang xem offline · Kết nối mạng để sửa sản phẩm.",
     "detail": {

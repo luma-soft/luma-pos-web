@@ -5,13 +5,17 @@
 import { decodeRpc } from "@backend/lib/web-rpc/codec";
 import type { OfflineCustomerRow, OfflineListsPayload, OfflineReceivableOverview } from "@/app/offline/lists-snapshot";
 import type { OfflineInsightsPayload } from "@/app/offline/insights-snapshot";
+import type { PosBootProps } from "@/app/(pos)/pos/pos-boot-props";
 import {
   OFFLINE_INSIGHTS_REFRESH_MS,
   OFFLINE_LISTS_REFRESH_MS,
+  offlineDataEpoch,
   readOfflineInsights,
   readOfflineLists,
+  readPosBootSnapshot,
   saveOfflineInsights,
   saveOfflineLists,
+  savePosBootSnapshot,
   type OfflineListsSnapshot,
   type OfflineSession,
 } from "./pos-boot-snapshot";
@@ -20,8 +24,11 @@ const RECEIVABLE_FETCH_LIMIT = 150;
 const RECEIVABLE_FETCH_CONCURRENCY = 4;
 /** After a failed load, so an unreachable or busy server is not asked every minute. */
 const RETRY_AFTER_MS = 3 * 60_000;
+/** Opening the app brings anything older than this up to date at once. */
+const OPEN_MAX_AGE_MS = 2 * 60_000;
+const OPEN_INSIGHTS_MAX_AGE_MS = 10 * 60_000;
 
-async function loadSnapshot<T>(part: "lists" | "insights", known: Record<string, string>): Promise<T | null> {
+async function loadSnapshot<T>(part: "pos" | "lists" | "insights", known: Record<string, string>): Promise<T | null> {
   const response = await fetch("/offline/snapshot", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -102,28 +109,36 @@ async function refreshInsights(session: OfflineSession, saved: NonNullable<Offli
   await saveOfflineInsights({ ...payload, returnDetails, scopeId: session.scopeId, userId: session.userId });
 }
 
-/** When each part is next due, by scope; spares reading the saved copy every minute. */
-const dueAt = new Map<string, number>();
+/** Why a refresh runs: the app came on screen, its timer, or something was just recorded. */
+export type RefreshReason = "open" | "timer" | "recorded";
+
+/** Per part and scope; spares reading the saved copy every minute. */
+const savedAt = new Map<string, number>();
+const retryAt = new Map<string, number>();
 const running = new Map<string, Promise<void>>();
 
-function refreshPart(key: string, maxAge: number, force: boolean, load: () => Promise<{ savedAt: string } | null>, refresh: () => Promise<void>): Promise<void> {
-  if (!force && Date.now() < (dueAt.get(key) ?? 0)) return Promise.resolve();
+function refreshPart(part: string, reason: RefreshReason, maxAge: number, load: () => Promise<{ savedAt: string } | null>, refresh: () => Promise<void>): Promise<void> {
+  const key = `${offlineDataEpoch}:${part}`;
+  const force = reason === "recorded";
   const active = running.get(key);
   // A forced refresh must show what was just recorded: run again afterwards.
-  if (active) return force ? active.then(() => refreshPart(key, maxAge, true, load, refresh)) : active;
+  if (active) return force ? active.then(() => refreshPart(part, reason, maxAge, load, refresh)) : active;
+  if (reason === "timer" && Date.now() < (retryAt.get(key) ?? 0)) return Promise.resolve();
+  const fresh = () => Math.abs(Date.now() - (savedAt.get(key) ?? 0)) < maxAge;
+  if (!force && fresh()) return Promise.resolve();
   const task = (async () => {
     try {
-      const current = force ? null : await load();
-      const age = current ? Date.now() - new Date(current.savedAt).getTime() : Infinity;
-      if (age < maxAge) {
-        dueAt.set(key, Date.now() + maxAge - Math.max(0, age));
-        return;
+      if (!force && !savedAt.has(key)) {
+        const current = await load();
+        if (current) savedAt.set(key, new Date(current.savedAt).getTime());
+        if (fresh()) return;
       }
       await refresh();
-      dueAt.set(key, Date.now() + maxAge);
+      savedAt.set(key, Date.now());
+      retryAt.delete(key);
     } catch {
       // Offline or server error: keep the previous snapshot and retry later.
-      dueAt.set(key, Date.now() + RETRY_AFTER_MS);
+      retryAt.set(key, Date.now() + RETRY_AFTER_MS);
     } finally {
       running.delete(key);
     }
@@ -132,15 +147,31 @@ function refreshPart(key: string, maxAge: number, force: boolean, load: () => Pr
   return task;
 }
 
-export function refreshOfflineLists(session: OfflineSession, force = false): Promise<void> {
+/** What the POS opens with, so selling offline works without opening POS first. */
+function refreshPos(session: OfflineSession, reason: RefreshReason): Promise<void> {
+  const { scopeId, userId } = session;
+  return refreshPart(`pos:${scopeId}`, reason, reason === "open" ? OPEN_MAX_AGE_MS : OFFLINE_LISTS_REFRESH_MS, () => readPosBootSnapshot(scopeId), async () => {
+    const props = await loadSnapshot<PosBootProps>("pos", {});
+    if (props) await savePosBootSnapshot({ scopeId, userId, props });
+  });
+}
+
+export function refreshOfflineLists(session: OfflineSession, reason: RefreshReason): Promise<void> {
   // Technicians only see their service jobs.
   if (session.role === "technician") return Promise.resolve();
   const read = () => readOfflineLists(session.scopeId);
-  return refreshPart(`lists:${session.scopeId}`, OFFLINE_LISTS_REFRESH_MS, force, read, async () => refreshLists(session, await read()));
+  return refreshPart(`lists:${session.scopeId}`, reason, reason === "open" ? OPEN_MAX_AGE_MS : OFFLINE_LISTS_REFRESH_MS, read, async () => refreshLists(session, await read()));
 }
 
-export function refreshOfflineInsights(session: OfflineSession): Promise<void> {
+function refreshOfflineInsights(session: OfflineSession, reason: RefreshReason): Promise<void> {
   const read = () => readOfflineInsights(session.scopeId);
-  return refreshPart(`insights:${session.scopeId}`, OFFLINE_INSIGHTS_REFRESH_MS, false, read,
+  return refreshPart(`insights:${session.scopeId}`, reason, reason === "open" ? OPEN_INSIGHTS_MAX_AGE_MS : OFFLINE_INSIGHTS_REFRESH_MS, read,
     async () => refreshInsights(session, (await read())?.returnDetails ?? {}));
+}
+
+/** Everything the offline screens need, what selling needs first. */
+export async function refreshOfflineData(session: OfflineSession, reason: "open" | "timer"): Promise<void> {
+  if (session.role !== "technician") await refreshPos(session, reason);
+  await refreshOfflineLists(session, reason);
+  await refreshOfflineInsights(session, reason);
 }

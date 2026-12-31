@@ -5,8 +5,8 @@
  * - every signed-in screen records the current session (store/user/role
  *   scope ids, no business data) in localStorage, so the public `/offline`
  *   shell knows whose on-device data to open;
- * - the online POS saves the props it was rendered with in IndexedDB, keyed
- *   by that scope, so the shell can render the POS without a server.
+ * - what the POS opens with is saved in IndexedDB, keyed by that scope, so the
+ *   shell can render the POS without a server, even if POS was never opened.
  * - recent orders and the customer list (ids, totals, contact fields) are
  *   refreshed every few minutes by the signed-in app for the offline Orders
  *   and Customers screens.
@@ -87,7 +87,11 @@ function transact<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => ID
   }));
 }
 
+/** Goes up whenever the saved data is wiped, so refresh times noted before no longer count. */
+export let offlineDataEpoch = 0;
+
 function removeSessionPointer() {
+  offlineDataEpoch += 1;
   try {
     window.localStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(LEGACY_LAST_SCOPE_KEY);
@@ -124,7 +128,7 @@ export function readOfflineSession(): OfflineSession | null {
 }
 
 export async function savePosBootSnapshot<P>(snapshot: Omit<PosBootSnapshot<P>, "version" | "savedAt">): Promise<boolean> {
-  if (typeof window === "undefined" || !isOfflineSyncEnabled()) return false;
+  if (!isCurrentSession(snapshot.scopeId)) return false;
   const record: PosBootSnapshot<P> = { ...snapshot, version: POS_BOOT_SNAPSHOT_VERSION, savedAt: new Date().toISOString() };
   try {
     await transact("readwrite", (store) => store.put(record, snapshot.scopeId));
