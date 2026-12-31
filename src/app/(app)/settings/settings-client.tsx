@@ -1772,7 +1772,7 @@ function PaymentsSection({
       {tab === "accounts" && (
         accountsLoading || accountsError
           ? <LazySectionState L={L} loading={accountsLoading} error={accountsError} />
-          : <SePayAccountsSection L={L} accounts={bankAccounts} canManage={canManage} />
+          : <SePayAccountsSection L={L} accounts={bankAccounts} canManage={canManage} autoConfirm={sepayNotificationsEnabled} />
       )}
       {tab === "notifications" && (
         <SePayNotificationsSection
@@ -1865,7 +1865,7 @@ function SePayNotificationsSection({
   );
 }
 
-function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts: PaymentBankAccountRow[]; canManage: boolean }) {
+function SePayAccountsSection({ L, accounts, canManage, autoConfirm }: { L: boolean; accounts: PaymentBankAccountRow[]; canManage: boolean; autoConfirm: boolean }) {
   const dialog = useConfirmDialog();
   const t = useTranslations("settings.payments.sepay");
   const [form, setForm] = useState<PaymentBankAccountInput>(EMPTY_BANK_ACCOUNT);
@@ -1989,6 +1989,9 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
                 </div>
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                   <span className="rounded-full border border-border px-2 py-0.5 text-[9px] font-semibold text-slate-500">{account.webhookEnabled ? t("webhookOn") : t("webhookOff")}</span>
+                  {account.webhookEnabled && !autoConfirm && (
+                    <span className="rounded-full bg-er-soft px-2 py-0.5 text-[9px] font-semibold text-er">{t("autoConfirmOff")}</span>
+                  )}
                   {account.webhookEnabled && !account.webhookSecretSet && !account.apiKeySet && (
                     <span className="rounded-full bg-er-soft px-2 py-0.5 text-[9px] font-semibold text-er">{t("secretMissing")}</span>
                   )}

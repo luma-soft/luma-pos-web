@@ -32,3 +32,8 @@ test("the SePay key can be entered, is never shown, and its absence is visible",
   assert.match(field, /set\("webhookSecret", e\.target\.value\)/);
   assert.match(source, /webhookEnabled && !account\.webhookSecretSet && !account\.apiKeySet && \(/);
 });
+
+test("an account warns when received transfers are not confirmed automatically", () => {
+  assert.match(source, /account\.webhookEnabled && !autoConfirm && \(/);
+  assert.match(source, /autoConfirm=\{sepayNotificationsEnabled\}/);
+});
