@@ -340,7 +340,8 @@ export default async function POSPage({ searchParams }: { searchParams: Promise<
             accountNumber: account.accountNumber,
             accountName: account.accountName,
             isDefault: account.isDefault,
-            autoConfirm: account.provider === "sepay" && account.webhookEnabled && settings.prefs.payments.sepayNotificationsEnabled,
+            autoConfirm: account.autoConfirm,
+            sepayQuotaReached: account.sepayQuotaReached,
           }))}
           orderPrintTemplates={orderPrintTemplates}
           quotePrintTemplates={quotePrintTemplates}

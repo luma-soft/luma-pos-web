@@ -37,3 +37,8 @@ test("an account warns when received transfers are not confirmed automatically",
   assert.match(source, /account\.webhookEnabled && !autoConfirm && \(/);
   assert.match(source, /autoConfirm=\{sepayNotificationsEnabled\}/);
 });
+
+test("saving the payment methods keeps the SePay switch and limit set in the other tab", () => {
+  assert.match(source, /payments: \{ \.\.\.pm, \.\.\.sepayLimits, sepayNotificationsEnabled \}/);
+  assert.match(source, /onLimitSaved=\{\(usage\) => setSepayLimits\(/);
+});

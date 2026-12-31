@@ -30,6 +30,14 @@ export async function updateSepayPaymentNotificationsEnabled(...args: Parameters
   return callBackend("lib/actions/settings.ts#updateSepayPaymentNotificationsEnabled", args);
 }
 
+export async function loadSepayUsage(...args: Parameters<typeof backend.loadSepayUsage>): Promise<Awaited<ReturnType<typeof backend.loadSepayUsage>>> {
+  return callBackend("lib/actions/settings.ts#loadSepayUsage", args);
+}
+
+export async function updateSepayLimit(...args: Parameters<typeof backend.updateSepayLimit>): Promise<Awaited<ReturnType<typeof backend.updateSepayLimit>>> {
+  return callBackend("lib/actions/settings.ts#updateSepayLimit", args);
+}
+
 export async function updateCameraQuoteSettings(...args: Parameters<typeof backend.updateCameraQuoteSettings>): Promise<Awaited<ReturnType<typeof backend.updateCameraQuoteSettings>>> {
   return callBackend("lib/actions/settings.ts#updateCameraQuoteSettings", args);
 }

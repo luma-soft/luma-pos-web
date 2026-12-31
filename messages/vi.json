@@ -2833,6 +2833,7 @@
       "reference": "Nội dung"
     },
     "transfer": {
+      "sepayQuotaReached": "SePay tạm ngừng vì hết lượt kỳ này. Thấy tiền về thì tự xác nhận.",
       "title": "Quét VietQR để thanh toán",
       "qrAlt": "Mã thanh toán VietQR",
       "enlarge": "Phóng to mã QR cho khách quét",
@@ -5504,11 +5505,24 @@
     },
     "payments": {
       "sepay": {
+        "tab": "SePay",
+        "usage": {
+          "used": "Đã dùng {used}/{limit} giao dịch",
+          "usedNoLimit": "Đã dùng {used} giao dịch · không giới hạn",
+          "period": "Kỳ {start} – {end}",
+          "reached": "Đã hết lượt nên POS tạm ngừng dùng SePay. QR đang dùng số tài khoản chính, thu ngân tự xác nhận. SePay tự chạy lại từ {date}.",
+          "limit": "Tự ngừng SePay sau (giao dịch/kỳ)",
+          "limitHint": "Gói Free của SePay là 50. Nhập 0 nếu không giới hạn.",
+          "cycleDay": "Kỳ bắt đầu từ ngày",
+          "cycleDayHint": "Xem ở SePay: Gói dịch vụ → Mức sử dụng giao dịch.",
+          "countHint": "POS đếm số giao dịch SePay báo về, có thể ít hơn vài giao dịch so với trang SePay. Muốn chắc chắn không phát sinh phí, đặt thấp hơn hạn mức một chút.",
+          "invalid": "Nhập số giao dịch, và ngày từ 1 đến 31."
+        },
         "title": "Tài khoản ngân hàng SePay / VietQR",
-        "notificationTitle": "Thông báo thanh toán SePay",
-        "autoConfirm": "Tự động xác nhận",
-        "autoConfirmHint": "Tắt mục này chỉ dừng webhook SePay tự khớp và xác nhận tiền về. POS vẫn tự tạo mã VietQR (chuẩn NAPAS) từ tài khoản ngân hàng đã bật; thu ngân xác nhận đã nhận tiền thủ công.",
-        "toggleSaveError": "Không lưu được cài đặt thông báo thanh toán.",
+        "notificationTitle": "SePay",
+        "autoConfirm": "Dùng SePay",
+        "autoConfirmHint": "Bật: SePay báo tiền vào, POS tự xác nhận hóa đơn. Tắt: POS không dùng SePay; QR vẫn tạo được, dùng số tài khoản chính đã nhập, thu ngân tự xác nhận khi thấy tiền về.",
+        "toggleSaveError": "Không lưu được cài đặt SePay.",
         "setupTitle": "Thiết lập SePay",
         "setupHelp": "Hải Đăng POS quản lý webhook URL và secret ở server. Người dùng cửa hàng chỉ cần thêm tài khoản ngân hàng nhận tiền tại đây.",
         "qrOnlyHelp": "Người dùng không cần cấu hình SePay để tạo mã VietQR. Chỉ cần thêm tài khoản ngân hàng, Hải Đăng POS sẽ dùng tài khoản mặc định để tạo QR ở POS và hiển thị trên phiếu in.",
@@ -5563,7 +5577,7 @@
         "enabledHint": "Dùng tài khoản này khi thanh toán",
         "webhookEnabled": "Webhook",
         "webhookHint": "Nhận callback từ SePay",
-        "autoConfirmOff": "Tự xác nhận đang tắt · bật ở Thông báo thanh toán",
+        "autoConfirmOff": "SePay đang tắt · bật ở tab SePay",
         "webhookSecretHint": "Lấy ở SePay: Tích hợp WebHooks → Sửa → Bảo mật. Thiếu khóa này, POS không nhận báo tiền vào.",
         "makeDefault": "Mặc định",
         "defaultHint": "Ưu tiên cho thanh toán VietQR mới",

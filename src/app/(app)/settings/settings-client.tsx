@@ -38,6 +38,7 @@ import {
   deletePaymentBankAccount,
   loadSettingsAiUsage,
   loadSettingsPaymentBankAccounts,
+  loadSepayUsage,
   savePaymentBankAccount,
   setDefaultPaymentBankAccount,
   setPaymentBankAccountEnabled,
@@ -46,6 +47,7 @@ import {
   updateShopeeSettings,
   updateZaloSettings,
   updateStoreSettings,
+  updateSepayLimit,
   updateSepayPaymentNotificationsEnabled,
   updateStorePrefs,
   updateCameraQuoteSettings,
@@ -1720,13 +1722,14 @@ function PaymentsSection({
   const [saveError, setSaveError] = useState("");
   const tRoot = useTranslations();
   const [sepayNotificationsEnabled, setSepayNotificationsEnabled] = useState(prefs.sepayNotificationsEnabled);
+  const [sepayLimits, setSepayLimits] = useState({ sepayMonthlyLimit: prefs.sepayMonthlyLimit, sepayCycleDay: prefs.sepayCycleDay });
   const [notificationError, setNotificationError] = useState("");
   const [notificationPending, startNotificationTransition] = useTransition();
   const t = useTranslations("settings.payments.sepay");
   const toggle = (id: keyof typeof pm) => { if (!canManage) return; setPm((p) => ({ ...p, [id]: !p[id] })); setDirty(true); setSaved(false); };
   function save() {
     start(async () => {
-      const r = await settleAction(updateStorePrefs({ payments: { ...pm, sepayNotificationsEnabled } }));
+      const r = await settleAction(updateStorePrefs({ payments: { ...pm, ...sepayLimits, sepayNotificationsEnabled } }));
       setSaveError(r.ok ? "" : tRoot(r.error as never));
       if (r.ok) { setDirty(false); setSaved(true); }
     });
@@ -1747,7 +1750,7 @@ function PaymentsSection({
   const tabs = [
     { id: "methods", label: settingsTextByFlag(L, "legacy.75b7ecc9fa25") },
     { id: "accounts", label: settingsTextByFlag(L, "legacy.6cf92dd12923") },
-    { id: "notifications", label: settingsTextByFlag(L, "legacy.9f8d503d1f1c") },
+    { id: "notifications", label: t("tab") },
   ] as const;
   return (
     <>
@@ -1761,7 +1764,7 @@ function PaymentsSection({
                 <div key={p.id} className={ROW}>
                   <span className="w-9 h-9 rounded-[10px] grid place-items-center text-lg shrink-0" style={{ background: p.color + "22", border: `1px solid ${p.color}33` }}>{p.ico}</span>
                   <div className="flex-1 min-w-0"><div className="text-xs font-bold max-lg:text-[17px] max-lg:font-normal">{settingsTextByFlag(L, `ui.payments.${p.labelKey}`)}</div><div className="text-[10px] text-slate-500 max-lg:text-[13px] max-lg:text-ios-label-secondary">{settingsTextByFlag(L, `ui.paymentNotes.${p.labelKey}`)}</div></div>
-                  <TouchTargetToggle checked={pm[id]} onChange={() => toggle(id)} aria-label={settingsTextByFlag(L, `ui.payments.${p.labelKey}`)} />
+                  <TouchTargetToggle checked={Boolean(pm[id])} onChange={() => toggle(id)} aria-label={settingsTextByFlag(L, `ui.payments.${p.labelKey}`)} />
                 </div>
               );
             })}
@@ -1782,9 +1785,89 @@ function PaymentsSection({
           pending={notificationPending}
           error={notificationError}
           onChange={toggleSepayNotifications}
+          onLimitSaved={(usage) => setSepayLimits({ sepayMonthlyLimit: usage.limit, sepayCycleDay: usage.cycleDay })}
         />
       )}
     </>
+  );
+}
+
+type SepayUsage = Extract<Awaited<ReturnType<typeof loadSepayUsage>>, { ok: true }>["data"];
+
+/** Transactions used in SePay's billing period, and the number after which the POS stops using SePay. */
+function SepayUsagePanel({ L, enabled, onSaved }: { L: boolean; enabled: boolean; onSaved: (usage: SepayUsage) => void }) {
+  const t = useTranslations("settings.payments.sepay.usage");
+  const tRoot = useTranslations();
+  const [usage, setUsage] = useState<SepayUsage | null>(null);
+  const [limit, setLimit] = useState("");
+  const [cycleDay, setCycleDay] = useState("");
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  const show = (next: SepayUsage) => {
+    setUsage(next);
+    setLimit(String(next.limit));
+    setCycleDay(String(next.cycleDay));
+  };
+  useEffect(() => {
+    let active = true;
+    void settleAction(loadSepayUsage()).then((result) => {
+      if (!active) return;
+      if (result.ok) show(result.data);
+      else setError(tRoot(result.error as never));
+    });
+    return () => { active = false; };
+  }, [tRoot]);
+  if (!usage) {
+    return error
+      ? <div role="alert" className="text-[11px] font-medium text-er">{error}</div>
+      : <div aria-hidden="true" className="h-28 animate-pulse rounded-xl bg-surface-2" />;
+  }
+  const day = (iso: string, shift = 0) => new Date(new Date(iso).getTime() + shift)
+    .toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
+  const digits = (value: string) => value.replace(/\D/g, "").slice(0, 7);
+  const validDay = Number(cycleDay) >= 1 && Number(cycleDay) <= 31;
+  const dirty = limit !== String(usage.limit) || cycleDay !== String(usage.cycleDay);
+  const save = () => start(async () => {
+    if (limit === "" || !validDay) { setError(t("invalid")); return; }
+    const result = await settleAction(updateSepayLimit({ monthlyLimit: Number(limit), cycleDay: Number(cycleDay) }));
+    setError(result.ok ? "" : tRoot(result.error as never));
+    if (result.ok) { show(result.data); setSaved(true); onSaved(result.data); }
+  });
+  return (
+    <div className="rounded-xl border border-border bg-canvas p-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="text-xs font-bold max-lg:text-[17px] max-lg:font-semibold">
+          {usage.limit > 0 ? t("used", { used: usage.used, limit: usage.limit }) : t("usedNoLimit", { used: usage.used })}
+        </div>
+        <div className="text-[11px] tabular-nums text-slate-500 max-lg:text-[13px]">{t("period", { start: day(usage.periodStart), end: day(usage.periodEnd, -1) })}</div>
+      </div>
+      {usage.limit > 0 && (
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
+          <div
+            className={cn("h-full rounded-full", usage.quotaReached ? "bg-er" : "bg-primary-600")}
+            style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }}
+          />
+        </div>
+      )}
+      {enabled && usage.quotaReached && (
+        <p role="status" className="mt-2 text-[11px] font-medium leading-relaxed text-er max-lg:text-[13px]">{t("reached", { date: day(usage.periodEnd) })}</p>
+      )}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className={FL}>{t("limit")}</span>
+          <input inputMode="numeric" className={FI} value={limit} onChange={(e) => { setLimit(digits(e.target.value)); setSaved(false); }} />
+          <span className="text-[11px] text-slate-500 max-lg:text-[13px]">{t("limitHint")}</span>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className={FL}>{t("cycleDay")}</span>
+          <input inputMode="numeric" className={FI} value={cycleDay} onChange={(e) => { setCycleDay(digits(e.target.value)); setSaved(false); }} />
+          <span className="text-[11px] text-slate-500 max-lg:text-[13px]">{t("cycleDayHint")}</span>
+        </label>
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-500 max-lg:text-[13px]">{t("countHint")}</p>
+      <SaveBar L={L} dirty={dirty} saved={saved} pending={pending} canManage onSave={save} error={error} />
+    </div>
   );
 }
 
@@ -1795,6 +1878,7 @@ function SePayNotificationsSection({
   pending,
   error,
   onChange,
+  onLimitSaved,
 }: {
   L: boolean;
   canManage: boolean;
@@ -1802,6 +1886,7 @@ function SePayNotificationsSection({
   pending: boolean;
   error: string;
   onChange: (enabled: boolean) => void;
+  onLimitSaved: (usage: SepayUsage) => void;
 }) {
   const t = useTranslations("settings.payments.sepay");
   const [copied, setCopied] = useState(false);
@@ -1836,6 +1921,7 @@ function SePayNotificationsSection({
       <div className="p-4 flex flex-col gap-4">
         <div className="text-[11px] leading-relaxed text-slate-500">{t("autoConfirmHint")}</div>
         {error && <div role="alert" className="text-[11px] font-medium text-er">{error}</div>}
+        {canManage && <SepayUsagePanel L={L} enabled={enabled} onSaved={onLimitSaved} />}
         <div className="rounded-xl border border-border bg-canvas p-3.5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">

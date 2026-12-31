@@ -18,7 +18,34 @@ export type TransferAccount = {
   isDefault: boolean;
   /** The bank reports arrivals on this account, so the screen can show them. */
   autoConfirm: boolean;
+  /** It would, but this period's SePay transactions are used up. */
+  sepayQuotaReached?: boolean;
 };
+
+/**
+ * The POS stays open all day, while SePay may be switched off or run out of
+ * transactions meanwhile. Each QR asks once which number to show; offline, or
+ * until the answer comes, it draws the one the screen was opened with.
+ */
+function useCurrentAccounts(accounts: TransferAccount[]) {
+  const [current, setCurrent] = useState<Map<string, Partial<TransferAccount>>>(new Map());
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/mobile/payments/methods", { cache: "no-store" });
+        const result = await response.json() as { ok: boolean; data?: { bankAccounts?: TransferAccount[] } };
+        if (!active || !result.ok || !result.data?.bankAccounts) return;
+        setCurrent(new Map(result.data.bankAccounts.map(({ id, accountNumber, autoConfirm, sepayQuotaReached }) =>
+          [id, { accountNumber, autoConfirm, sepayQuotaReached }])));
+      } catch {
+        // Keep the numbers the POS was opened with.
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+  return accounts.map((account) => ({ ...account, ...current.get(account.id) }));
+}
 
 type QrEncoder = (payload: string) => string;
 let encoder: QrEncoder | null = null;
@@ -97,7 +124,7 @@ function useTransferArrived(reference: string, amount: number, enabled: boolean)
  * nothing: customers may also scan the shop's printed QR. Once the bank reports
  * exactly this transfer, `onReceived` saves the invoice without a click.
  */
-export function TransferQr({ accounts, accountId, onAccountChange, amount, reference, canSave, onReceived, variant = "desktop" }: {
+export function TransferQr({ accounts: openedAccounts, accountId, onAccountChange, amount, reference, canSave, onReceived, variant = "desktop" }: {
   accounts: TransferAccount[];
   accountId: string;
   onAccountChange: (accountId: string) => void;
@@ -110,6 +137,7 @@ export function TransferQr({ accounts, accountId, onAccountChange, amount, refer
 }) {
   const t = useTranslations("pos.transfer");
   const encode = useQrEncoder();
+  const accounts = useCurrentAccounts(openedAccounts);
   const [enlarged, setEnlarged] = useState(false);
   const account = accounts.find((row) => row.id === accountId) ?? null;
   const arrived = useTransferArrived(reference, amount, account?.autoConfirm === true);
@@ -150,6 +178,8 @@ export function TransferQr({ accounts, accountId, onAccountChange, amount, refer
     <p role="status" className={cn("flex items-center gap-1.5 font-semibold", mobile ? "text-[15px] text-ios-green" : "text-xs text-ok")}>
       <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />{t("received")}
     </p>
+  ) : account.sepayQuotaReached ? (
+    <p className={mobile ? "text-[13px] text-ios-orange" : "text-[11px] text-warn"}>{t("sepayQuotaReached")}</p>
   ) : null;
 
   if (mobile) {
