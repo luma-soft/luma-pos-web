@@ -4138,8 +4138,8 @@ export function PosClient({
                   actionIcon={<UserPlus className="h-4 w-4" />}
                   onAction={() => setCustomerCreateOpen(true)}
                 />
-                {customer && Number(customer.currentDebt) > 0 && (
-                  <div className="-mt-2 pb-1 text-[12px] font-bold tabular-nums text-ios-red">
+                {customer && Number(customer.currentDebt) !== 0 && (
+                  <div className={cn("-mt-2 pb-1 text-[12px] font-bold tabular-nums", Number(customer.currentDebt) > 0 ? "text-ios-red" : "text-ios-label")}>
                     {t("mobile.pos.debtBadge", { debt: formatCurrency(Number(customer.currentDebt)) })}
                   </div>
                 )}
