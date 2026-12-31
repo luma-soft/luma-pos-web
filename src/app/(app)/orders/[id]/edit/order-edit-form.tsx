@@ -4,7 +4,6 @@ import { settleAction } from "@/lib/settle-action";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 
 import { useCallback, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2, Save, Trash2 } from "lucide-react";
 import { withListFilters } from "@/lib/list-return-navigation";
@@ -14,6 +13,9 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { MoneyInput } from "@/components/ui/money-input";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { OrderEditMobileLine } from "@/components/order-edit-mobile-line";
+import { DocumentLineUnitPicker } from "@/components/document-line-unit-picker";
+import { ProductRecordLink } from "@/components/product-record-link";
+import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { updateOrder } from "@/lib/actions/order-edit";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { getCatalogWarehouseStock, type ProductCatalogItem } from "@/lib/product-catalog";
@@ -53,7 +55,6 @@ interface Props {
 
 export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Props) {
   const t = useTranslations();
-  const router = useRouter();
   const catalog = useProductCatalog();
   const warehouse = catalog.snapshot?.warehouses.find((item) => item.id === warehouseId);
 
@@ -67,6 +68,10 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
   const [productQuery, setProductQuery] = useState("");
   const browseSearchResults = useMemo(
     () => expandPosSearchUnitResults(catalog.products),
+    [catalog.products],
+  );
+  const catalogProductsById = useMemo(
+    () => new Map(catalog.products.map((product) => [product.id, product] as const)),
     [catalog.products],
   );
   const searchProducts = useCallback(
@@ -95,32 +100,66 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
         ));
   }
 
+  function resultUnit(result: PosSearchUnitResult<ProductCatalogItem>) {
+    const p = result.product;
+    const unitMultiplier = Number(result.alternateUnit?.multiplier) || 1;
+    const override = result.alternateUnit?.priceOverride;
+    return {
+      unitName: result.unitName ?? p.baseUnit,
+      unitMultiplier,
+      unitPrice: override == null ? Number(p.retailPrice) * unitMultiplier : Number(override),
+    };
+  }
+
+  /** Same goods in another unit, at that unit's list price (as in POS). */
+  function withUnit(line: Line, unit: ReturnType<typeof resultUnit>): Line {
+    const oldMultiplier = line.unitMultiplier > 0 ? line.unitMultiplier : 1;
+    return {
+      ...line,
+      ...unit,
+      quantity: Math.round((line.quantity * oldMultiplier / unit.unitMultiplier) * 10_000) / 10_000,
+      preDiscountUnitPrice: unit.unitPrice,
+      lineDiscount: 0,
+      lineDiscountMode: "vnd",
+      lineDiscountValue: 0,
+    };
+  }
+
+  /** Units this line can be sold in; its own unit stays even when no longer sold. */
+  function sellableUnits(line: Line) {
+    const product = catalogProductsById.get(line.productId);
+    const units = product && !product.isVariantParent ? expandPosSearchUnitResults([product]).map(resultUnit) : [];
+    return units.some((unit) => unit.unitName === line.unitName)
+      ? units
+      : [...units, { unitName: line.unitName, unitMultiplier: line.unitMultiplier, unitPrice: line.unitPrice }];
+  }
+
+  function changeUnit(idx: number, unitName: string) {
+    setItems((ls) => ls.map((line, i) => {
+      if (i !== idx || line.unitName === unitName) return line;
+      const unit = sellableUnits(line).find((item) => item.unitName === unitName);
+      return unit ? withUnit(line, unit) : line;
+    }));
+  }
+
+  function unitPicker(line: Line, idx: number, size?: "sm") {
+    return (
+      <DocumentLineUnitPicker units={sellableUnits(line)} value={line.unitName} productName={line.productName} size={size} onChange={(unitName) => changeUnit(idx, unitName)} />
+    );
+  }
+
   function addProduct(result: PosSearchUnitResult<ProductCatalogItem>) {
     const p = result.product;
-    const unitName = result.unitName ?? p.baseUnit;
-    const multiplier = Number(result.alternateUnit?.multiplier) || 1;
-    const override = result.alternateUnit?.priceOverride;
-    const unitPrice = override == null ? Number(p.retailPrice) * multiplier : Number(override);
+    const unit = resultUnit(result);
     setItems((ls) => {
       const existing = ls.find((line) => line.productId === p.id);
       if (!existing) return [{
         productId: p.id, productName: productDisplayName(p),
-        unitName, unitMultiplier: multiplier,
-        quantity: 1, unitPrice,
+        ...unit,
+        quantity: 1,
       }, ...ls];
-      if (existing.unitName === unitName) return ls;
-      const oldMultiplier = existing.unitMultiplier > 0 ? existing.unitMultiplier : 1;
-      return ls.map((line) => line.productId === p.id ? {
-        ...line,
-        unitName,
-        unitMultiplier: multiplier,
-        quantity: Math.round((line.quantity * oldMultiplier / multiplier) * 10_000) / 10_000,
-        unitPrice,
-        preDiscountUnitPrice: unitPrice,
-        lineDiscount: 0,
-        lineDiscountMode: "vnd",
-        lineDiscountValue: 0,
-      } : line);
+      if (existing.unitName === unit.unitName) return ls;
+      return ls.map((line) => line.productId === p.id ? withUnit(line, unit) : line);
     });
   }
 
@@ -137,7 +176,9 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
       items: items.filter((l) => l.quantity > 0).map((line) => ({ ...line, manualUnitPrice: line.preDiscountUnitPrice ?? line.unitPrice })),
     }));
     setBusy(false);
-    if (res.ok) router.push(withListFilters(Routes.salesOrder(orderId, "completed")));
+    // A client-side push right after the save can be dropped, leaving the saved
+    // form on screen; load the invoice directly.
+    if (res.ok) window.location.assign(withListFilters(Routes.salesOrder(orderId, "completed")));
     else setError(t(res.error as never));
   }
 
@@ -173,6 +214,7 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
                 delete: t("common.delete"),
               }}
               inputClassName={inputCls}
+              unitControl={unitPicker(l, idx)}
               onQuantityChange={(quantity) => patch(idx, { quantity })}
               onUnitPriceChange={(unitPrice) => patch(idx, { unitPrice })}
               onDelete={() => setItems((ls) => ls.filter((_, i) => i !== idx))}
@@ -183,7 +225,7 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
           <table data-testid="order-edit-desktop-table" className="w-full min-w-[840px] table-fixed text-sm">
             <colgroup>
               <col />
-              <col className="w-20" />
+              <col className="w-32" />
               <col className="w-36" />
               <col className="w-40" />
               <col className="w-44" />
@@ -192,7 +234,7 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
             <thead>
               <tr className="bg-canvas text-left text-xs uppercase text-slate-500">
                 <th className="px-4 py-3 font-semibold">{t("orders.cols.product")}</th>
-                <th className="px-4 py-3 font-semibold">{t("orders.cols.unit")}</th>
+                <th className="px-2 py-3 font-semibold">{t("orders.cols.unit")}</th>
                 <th className="px-4 py-3 font-semibold text-right">{t("orders.cols.qty")}</th>
                 <th className="px-4 py-3 font-semibold text-right">{t("orders.cols.unitPrice")}</th>
                 <th className="px-4 py-3 font-semibold text-right">{t("orders.cols.lineTotal")}</th>
@@ -202,8 +244,13 @@ export function OrderEditForm({ orderId, orderCode, warehouseId, initial }: Prop
             <tbody className="divide-y divide-border-soft">
             {items.map((l, idx) => (
               <tr key={`${l.productId}-${idx}`}>
-                <td className="px-4 py-2.5 font-medium [overflow-wrap:anywhere]">{l.productName}</td>
-                <td className="px-4 py-2.5 text-slate-500 [overflow-wrap:anywhere]">{l.unitName}</td>
+                <td className="px-4 py-2.5 [overflow-wrap:anywhere]">
+                  {/* New tab: opening the product must not lose the unsaved edit. */}
+                  <ProductRecordLink productId={l.productId} unitName={l.unitName} deleted={isDeletedProductName(l.productName)} newTab className="font-medium" linkClassName="text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                    {l.productName}
+                  </ProductRecordLink>
+                </td>
+                <td className="px-2 py-2.5 text-slate-500 [overflow-wrap:anywhere]">{unitPicker(l, idx, "sm")}</td>
                 <td className="px-4 py-2.5 text-right">
                   <QuantityInput
                     min={0}

@@ -12,6 +12,8 @@ import { AiQuickActionModal } from "@/components/ai-quick-actions/ai-quick-actio
 import type { AiQuickActionApplyMode } from "@/components/ai-quick-actions/types";
 import { SearchableSelect } from "@/components/combobox";
 import { MobileFormLineCard } from "@/components/mobile-ui";
+import { ProductRecordLink } from "@/components/product-record-link";
+import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { QuantityInput } from "@/components/ui/quantity-input";
@@ -22,7 +24,6 @@ import { documentLineSku, productUnitCodes } from "@/lib/product-unit-projection
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
-import { useRouter } from "next/navigation";
 import type { AiActionPreview } from "@/lib/ai/actions";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { catalogItemToPurchaseProduct } from "@/lib/inventory/product-catalog-adapter";
@@ -55,7 +56,6 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
   const t = useTranslations();
   const locale = useLocale();
   const L = locale === "vi";
-  const router = useRouter();
   const catalog = useProductCatalog();
   const [pending, start] = useTransition();
   const submitInFlightRef = useRef(false);
@@ -214,7 +214,9 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
           href: destination,
           message: intent === "draft" ? t("internalUse.savedDraft") : t("internalUse.submitted"),
         });
-        router.push(destination);
+        // A client-side push right after the save can be dropped, leaving the
+        // saved form on screen; load the document directly, as the receipt form does.
+        window.location.assign(destination);
       } else {
         setToast(t(res.error as never));
         setTimeout(() => setToast(""), 3500);
@@ -315,7 +317,11 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                 return (
                   <MobileFormLineCard
                     key={l.key}
-                    title={l.productName}
+                    title={(
+                      <ProductRecordLink productId={l.productId} unitName={l.unitName} deleted={isDeletedProductName(l.productName)} newTab className="inline-flex min-h-11 min-w-11 max-w-full items-center font-semibold" linkClassName="text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                        <span className="truncate">{l.productName}</span>
+                      </ProductRecordLink>
+                    )}
                     subtitle={lineSku(l)}
                     amount={formatCurrency(l.unitCost * l.quantity)}
                     actions={(
@@ -403,7 +409,12 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                     <tr key={l.key} className="border-b border-border-soft transition hover:bg-surface-2/70">
                       <td className="px-3 py-3 text-center font-mono text-slate-500">{index + 1}</td>
                       <td className="px-3 py-3 font-mono text-primary-600">{lineSku(l)}</td>
-                      <td className="px-3 py-3 font-semibold">{l.productName}</td>
+                      <td className="px-3 py-3">
+                        {/* New tab: opening the product must not lose the unsaved slip. */}
+                        <ProductRecordLink productId={l.productId} unitName={l.unitName} deleted={isDeletedProductName(l.productName)} newTab className="font-semibold" linkClassName="text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                          {l.productName}
+                        </ProductRecordLink>
+                      </td>
                       <td className="px-3 py-2">
                         <Select
                           value={l.unitName}

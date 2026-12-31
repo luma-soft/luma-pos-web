@@ -1,6 +1,6 @@
-export type ReturnLineUnit = { unitName: string; unitMultiplier: number };
+export type LineUnit = { unitName: string; unitMultiplier: number };
 
-type ReturnLineAmounts = ReturnLineUnit & { quantity: number; unitCost: number; returnUnitCost: number };
+type LineAmounts = LineUnit & { quantity: number; unitCost: number; returnUnitCost: number };
 
 /** Quantities are stored with 4 decimals. */
 const QUANTITY_SCALE = 10_000;
@@ -13,11 +13,11 @@ export function quantityWithinBase(baseQuantity: number, multiplier: number): nu
   return Math.max(0, Math.floor(baseQuantity / multiplierOf(multiplier) * QUANTITY_SCALE + 1e-4) / QUANTITY_SCALE);
 }
 
-/** Units a return line can use; a unit since removed from the product stays selectable on its own line. */
-export function returnLineUnits(
+/** Units a document line can use; a unit since removed from the product stays selectable on its own line. */
+export function documentLineUnits(
   product: { baseUnit: string; units: ReadonlyArray<{ unitName: string; multiplier: string | number }> } | undefined,
-  line: ReturnLineUnit,
-): ReturnLineUnit[] {
+  line: LineUnit,
+): LineUnit[] {
   const units = new Map<string, number>();
   if (product) {
     units.set(product.baseUnit, 1);
@@ -34,7 +34,7 @@ export function returnLineUnits(
  * Same goods and money in another unit. Rounding the converted quantity must
  * not push a line that fit its receipt over `maxBaseQuantity`.
  */
-export function withReturnLineUnit<T extends ReturnLineAmounts>(line: T, unit: ReturnLineUnit, maxBaseQuantity?: number): T {
+export function withLineUnit<T extends LineAmounts>(line: T, unit: LineUnit, maxBaseQuantity?: number): T {
   const from = multiplierOf(line.unitMultiplier);
   const to = multiplierOf(unit.unitMultiplier);
   const baseQuantity = line.quantity * from;
@@ -50,4 +50,19 @@ export function withReturnLineUnit<T extends ReturnLineAmounts>(line: T, unit: R
     unitCost: Math.round(line.unitCost / from * to),
     returnUnitCost: Math.round(line.returnUnitCost / from * to),
   };
+}
+
+/** A base quantity shown in another unit. */
+export function quantityInUnit(baseQuantity: number, multiplier: number): number {
+  return Math.round(baseQuantity / multiplierOf(multiplier) * QUANTITY_SCALE) / QUANTITY_SCALE;
+}
+
+/**
+ * Base quantity of a count typed in another unit. A count that reads the same
+ * as the system stock is the system stock, so rounding (10 / 3 = 3.3333) never
+ * creates a difference.
+ */
+export function countedBaseQuantity(quantity: number, multiplier: number, systemBaseQuantity: number): number {
+  if (quantity === quantityInUnit(systemBaseQuantity, multiplier)) return systemBaseQuantity;
+  return Math.round(quantity * multiplierOf(multiplier) * QUANTITY_SCALE) / QUANTITY_SCALE;
 }

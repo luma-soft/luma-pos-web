@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Building2, Check, ChevronRight, ListChecks, Plus, Trash2 } from "lucide-react";
 import { DocumentTimeField } from "@/components/document-time-field";
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
+import { ProductRecordLink } from "@/components/product-record-link";
 import { QuantityInput } from "@/components/ui/quantity-input";
+import { isDeletedProductName } from "@/lib/products/deleted-product";
+import { quantityInUnit, type LineUnit } from "@/lib/products/document-line-unit";
 import { productDisplayName } from "@/lib/products/variant-presentation";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
-import type { StocktakeFormLine } from "./stocktake-form";
+import type { ProductOption, StocktakeFormLine } from "./stocktake-form";
 
 type Totals = { matched: number; diffCount: number; diffValue: number };
 
@@ -31,6 +34,8 @@ export function StocktakeMobileForm({
   savedHref,
   onCancel,
   onSelectProducts,
+  countUnit,
+  unitPicker,
   onQuantityChange,
   onRemove,
   onWarehouseChange,
@@ -50,7 +55,10 @@ export function StocktakeMobileForm({
   savedHref: string | null;
   onCancel: () => void;
   onSelectProducts: () => void;
-  onQuantityChange: (productId: string, quantity: number) => void;
+  /** Unit the product is counted in; quantities below are shown and typed in it. */
+  countUnit: (product: ProductOption) => LineUnit;
+  unitPicker: (product: ProductOption) => ReactNode;
+  onQuantityChange: (product: ProductOption, quantity: number) => void;
   onRemove: (productId: string) => void;
   onWarehouseChange: (warehouseId: string) => void;
   onNoteChange: (note: string) => void;
@@ -106,14 +114,25 @@ export function StocktakeMobileForm({
             </div>
           ) : (
             <>
-              {lines.map((line) => (
+              {lines.map((line) => {
+                const unit = countUnit(line.product);
+                return (
                 <article key={line.product.id} className={cn(card, "space-y-3.5 p-4")}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="line-clamp-2 text-[17px] font-semibold leading-[22px]">{productDisplayName(line.product)}</p>
+                      <ProductRecordLink
+                        productId={line.product.id}
+                        unitName={unit.unitName}
+                        deleted={isDeletedProductName(line.product.name)}
+                        newTab
+                        className="line-clamp-2 text-[17px] font-semibold leading-[22px]"
+                        linkClassName="text-ios-accent"
+                      >
+                        {productDisplayName(line.product)}
+                      </ProductRecordLink>
                       <p className="text-[12px] text-ios-label-secondary">{tm("systemQty")}</p>
                       <p className="text-[15px] font-medium tabular-nums text-ios-label-secondary">
-                        {formatNumber(line.product.stock)} {line.product.baseUnit}
+                        {formatNumber(quantityInUnit(line.product.stock, unit.unitMultiplier))} {unit.unitName}
                       </p>
                     </div>
                     <button
@@ -127,18 +146,23 @@ export function StocktakeMobileForm({
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
+                    <span className="flex-1 text-[15px] font-medium text-ios-label-secondary">{t("orders.cols.unit")}</span>
+                    <div className="flex w-[132px] justify-end text-[15px] font-medium">{unitPicker(line.product)}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <span className="flex-1 text-[15px] font-medium text-ios-label-secondary">{tm("actualQty")}</span>
                     <QuantityInput
                       size="sm"
                       className="w-[132px]"
                       min={0}
-                      value={line.actualQty}
-                      onChange={(quantity) => onQuantityChange(line.product.id, quantity)}
+                      value={quantityInUnit(line.actualQty, unit.unitMultiplier)}
+                      onChange={(quantity) => onQuantityChange(line.product, quantity)}
                       inputLabel={t("common.productQuantity", { product: line.product.name })}
                     />
                   </div>
                 </article>
-              ))}
+                );
+              })}
               {selectButton}
             </>
           )}

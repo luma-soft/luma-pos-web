@@ -45,7 +45,8 @@ import { setSelectedProductQuantity } from "@/components/product-search/product-
 import { expandProductSearchUnitResults, rankProductSearchUnitResults } from "@/lib/pos/search-unit-results";
 import { isCatalogProductSellable } from "@/lib/pos/product-catalog-adapter";
 import { unitResultScanFields } from "@/lib/scan-match";
-import { quantityWithinBase, returnLineUnits, withReturnLineUnit } from "./return-line-unit";
+import { DocumentLineUnitPicker } from "@/components/document-line-unit-picker";
+import { documentLineUnits, quantityWithinBase, withLineUnit } from "@/lib/products/document-line-unit";
 
 type Line = {
   key: string;
@@ -183,7 +184,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
       const existing = current.find((item) => item.productId === product.id);
       if (existing) {
         return current.map((item) => item.productId === product.id
-          ? withReturnLineUnit(item, { unitName, unitMultiplier: multiplier }, remainingBaseQuantity(item))
+          ? withLineUnit(item, { unitName, unitMultiplier: multiplier }, remainingBaseQuantity(item))
           : item);
       }
       return [{ ...line, unitName, unitMultiplier: multiplier, unitCost: Math.round(line.unitCost * multiplier), returnUnitCost: Math.round(line.returnUnitCost * multiplier) }, ...current];
@@ -245,31 +246,17 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
     setLines((current) => current.map((line) => {
       if (line.key !== key || line.unitName === unitName) return line;
       const unit = lineUnits(line).find((item) => item.unitName === unitName);
-      return unit ? withReturnLineUnit(line, unit, remainingBaseQuantity(line)) : line;
+      return unit ? withLineUnit(line, unit, remainingBaseQuantity(line)) : line;
     }));
   }
 
   function lineUnits(line: Line) {
-    return returnLineUnits(catalogProductsById.get(line.productId), line);
+    return documentLineUnits(catalogProductsById.get(line.productId), line);
   }
 
   function unitPicker(line: Line, size?: "sm") {
-    const units = lineUnits(line);
-    if (units.length < 2) return line.unitName;
     return (
-      <Select
-        aria-label={`${t("purchaseReturns.cols.unit")} · ${lineName(line)}`}
-        size={size}
-        value={line.unitName}
-        onChange={(event) => changeUnit(line.key, event.target.value)}
-        className={size ? undefined : "h-11"}
-        rootClassName="w-full"
-        menuMinWidth={140}
-        options={units.map((unit) => ({
-          value: unit.unitName,
-          label: unit.unitMultiplier === 1 ? unit.unitName : `${unit.unitName} (×${formatNumber(unit.unitMultiplier)})`,
-        }))}
-      />
+      <DocumentLineUnitPicker units={lineUnits(line)} value={line.unitName} productName={lineName(line)} size={size} onChange={(unitName) => changeUnit(line.key, unitName)} />
     );
   }
 

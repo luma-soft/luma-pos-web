@@ -3,12 +3,15 @@
 import { useId, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ProductRecordLink } from "@/components/product-record-link";
+import { isDeletedProductName } from "@/lib/products/deleted-product";
 import { MoneyInput } from "@/components/ui/money-input";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { cn, formatCurrency } from "@/lib/utils";
 import { posLineTotal } from "@/lib/pos/line-price-editor";
 
 interface OrderEditLine {
+  productId: string;
   productName: string;
   unitName: string;
   quantity: number;
@@ -26,14 +29,17 @@ interface OrderEditLineLabels {
 export function OrderEditMobileLineLayout({
   productName,
   unitName,
+  unitControl,
   labels,
   quantityControl,
   unitPriceControl,
   lineTotal,
   onDelete,
 }: {
-  productName: string;
+  productName: ReactNode;
   unitName: string;
+  /** Replaces the plain unit text when the unit can be changed. */
+  unitControl?: ReactNode;
   labels: OrderEditLineLabels;
   quantityControl: ReactNode;
   unitPriceControl: ReactNode;
@@ -53,9 +59,10 @@ export function OrderEditMobileLineLayout({
           <h3 id={headingId} className="break-words text-sm font-medium">
             {productName}
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {labels.unit}: {unitName}
-          </p>
+          <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
+            <span className="shrink-0">{labels.unit}:</span>
+            <span className="min-w-20">{unitControl ?? unitName}</span>
+          </div>
         </div>
         <button
           type="button"
@@ -90,6 +97,7 @@ export function OrderEditMobileLineLayout({
 
 export function OrderEditMobileLine({
   line,
+  unitControl,
   labels,
   inputClassName,
   onQuantityChange,
@@ -97,6 +105,7 @@ export function OrderEditMobileLine({
   onDelete,
 }: {
   line: OrderEditLine;
+  unitControl?: ReactNode;
   labels: OrderEditLineLabels;
   inputClassName: string;
   onQuantityChange: (quantity: number) => void;
@@ -107,8 +116,19 @@ export function OrderEditMobileLine({
 
   return (
     <OrderEditMobileLineLayout
-      productName={line.productName}
+      productName={(
+        <ProductRecordLink
+          productId={line.productId}
+          unitName={line.unitName}
+          deleted={isDeletedProductName(line.productName)}
+          newTab
+          linkClassName="block text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        >
+          {line.productName}
+        </ProductRecordLink>
+      )}
       unitName={line.unitName}
+      unitControl={unitControl}
       labels={labels}
       quantityControl={
         <QuantityInput

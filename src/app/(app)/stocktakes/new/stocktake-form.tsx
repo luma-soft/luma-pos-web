@@ -12,6 +12,10 @@ import { AiQuickActionButton } from "@/components/ai-quick-actions/ai-quick-acti
 import { AiQuickActionModal } from "@/components/ai-quick-actions/ai-quick-action-modal";
 import { MobileDetailHeader } from "@/components/mobile-detail-header";
 import { MobileFormLineCard } from "@/components/mobile-ui";
+import { DocumentLineUnitPicker } from "@/components/document-line-unit-picker";
+import { ProductRecordLink } from "@/components/product-record-link";
+import { isDeletedProductName } from "@/lib/products/deleted-product";
+import { countedBaseQuantity, documentLineUnits, quantityInUnit, type LineUnit } from "@/lib/products/document-line-unit";
 import type { AiQuickActionApplyMode } from "@/components/ai-quick-actions/types";
 import { useConfirmDialog } from "@/components/confirm-dialog-provider";
 import { Button } from "@/components/ui/button";
@@ -86,6 +90,9 @@ export function StocktakeForm({
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(initialLines);
+  // Unit each product is counted in. Lines always hold base quantities, which
+  // is what the stocktake stores.
+  const [countUnits, setCountUnits] = useState<Record<string, string>>({});
   const [note, setNote] = useState(initialNote);
   const [occurredAt, setOccurredAt] = useState("");
   const [busy, setBusy] = useState<"draft" | "balance" | null>(null);
@@ -166,6 +173,36 @@ export function StocktakeForm({
     ));
   }
 
+  const catalogProductsById = useMemo(
+    () => new Map(catalog.products.map((product) => [product.id, product] as const)),
+    [catalog.products],
+  );
+
+  function lineUnits(product: ProductOption): LineUnit[] {
+    return documentLineUnits(catalogProductsById.get(product.id), { unitName: product.baseUnit, unitMultiplier: 1 });
+  }
+
+  function countUnit(product: ProductOption): LineUnit {
+    return lineUnits(product).find((unit) => unit.unitName === countUnits[product.id])
+      ?? { unitName: product.baseUnit, unitMultiplier: 1 };
+  }
+
+  function setCountedQty(product: ProductOption, quantity: number) {
+    setQty(product.id, countedBaseQuantity(quantity, countUnit(product).unitMultiplier, product.stock));
+  }
+
+  function unitPicker(product: ProductOption, size?: "sm") {
+    return (
+      <DocumentLineUnitPicker
+        units={lineUnits(product)}
+        value={countUnit(product).unitName}
+        productName={productDisplayName(product)}
+        size={size}
+        onChange={(unitName) => setCountUnits((current) => ({ ...current, [product.id]: unitName }))}
+      />
+    );
+  }
+
   const totals = useMemo(() => {
     let matched = 0, diffCount = 0, diffQty = 0, diffValue = 0;
     for (const l of lines) {
@@ -210,7 +247,9 @@ export function StocktakeForm({
         void catalog.refresh();
         const destination = Routes.stocktakeDetail(res.data.id);
         setSavedResult({ href: destination, balanced: balanceNow });
-        router.push(destination);
+        // A client-side push right after the save can be dropped, leaving the
+        // saved form on screen; load the document directly, as the receipt form does.
+        window.location.assign(destination);
       } else {
         setError(t(res.error as never));
       }
@@ -295,7 +334,9 @@ export function StocktakeForm({
       savedHref={savedResult?.href ?? null}
       onCancel={() => router.back()}
       onSelectProducts={() => setSearchOpen(true)}
-      onQuantityChange={setQty}
+      countUnit={countUnit}
+      unitPicker={unitPicker}
+      onQuantityChange={setCountedQty}
       onRemove={(id) => setLines((ls) => ls.filter((line) => line.product.id !== id))}
       onWarehouseChange={(id) => router.push(`${Routes.StocktakeNew}?wh=${id}`)}
       onNoteChange={setNote}
@@ -444,24 +485,31 @@ export function StocktakeForm({
                 <tbody className="divide-y divide-border-soft">
                   {lines.map((l) => {
                     const diff = l.actualQty - l.product.stock;
+                    const unit = countUnit(l.product);
                     return (
                       <tr key={l.product.id} className="transition hover:bg-surface-2/70">
                         <td className="px-4 py-3 [overflow-wrap:anywhere]">
-                          <div className="font-semibold">{productDisplayName(l.product)}</div>
-                          <div className={cn(productSearchMetaClass, "font-mono")}>{l.product.sku} · {l.product.baseUnit}</div>
+                          {/* New tab: opening the product must not lose the unsaved count. */}
+                          <ProductRecordLink productId={l.product.id} unitName={unit.unitName} deleted={isDeletedProductName(l.product.name)} newTab className="font-semibold" linkClassName="text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                            {productDisplayName(l.product)}
+                          </ProductRecordLink>
+                          <div className={cn(productSearchMetaClass, "mt-0.5 flex items-center gap-2 font-mono")}>
+                            <span className="min-w-0">{l.product.sku}</span>
+                            <span className="w-28 shrink-0 font-sans">{unitPicker(l.product, "sm")}</span>
+                          </div>
                         </td>
-                        <td className="px-2 py-3 text-right tabular-nums text-slate-500 [overflow-wrap:anywhere]">{formatNumber(l.product.stock)}</td>
+                        <td className="px-2 py-3 text-right tabular-nums text-slate-500 [overflow-wrap:anywhere]">{formatNumber(quantityInUnit(l.product.stock, unit.unitMultiplier))}</td>
                         <td className="px-2 py-3 text-right">
                           <QuantityInput
                             min={0}
-                            value={l.actualQty}
-                            onChange={(quantity) => setQty(l.product.id, quantity)}
+                            value={quantityInUnit(l.actualQty, unit.unitMultiplier)}
+                            onChange={(quantity) => setCountedQty(l.product, quantity)}
                             size="sm"
                             className="ml-auto w-28"
                           />
                         </td>
                         <td className={cn("px-2 py-3 text-right tabular-nums font-semibold [overflow-wrap:anywhere]", diff > 0 ? "text-ok" : diff < 0 ? "text-er" : "text-slate-400")}>
-                          {Math.abs(diff) < 1e-9 ? <Check className="inline h-4 w-4 text-ok" /> : `${diff > 0 ? "+" : ""}${formatNumber(diff)}`}
+                          {Math.abs(diff) < 1e-9 ? <Check className="inline h-4 w-4 text-ok" /> : `${diff > 0 ? "+" : ""}${formatNumber(quantityInUnit(diff, unit.unitMultiplier))}`}
                         </td>
                         <td className={cn("px-2 py-3 text-right tabular-nums [overflow-wrap:anywhere]", diff !== 0 ? (diff > 0 ? "text-ok" : "text-er") : "text-slate-400")}>
                           {diff !== 0 ? formatCurrency(diff * l.product.costPrice) : "—"}
