@@ -8,12 +8,13 @@ import {
   Bell,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Ellipsis,
   FileText,
   ListFilter,
   Package,
   Settings,
-  TrendingUp,
+  ReceiptText,
   UserRoundSearch,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { HistoryBackLink } from "@/components/history-back-link";
 import { cn } from "@/lib/utils";
 import { notificationHref } from "./notification-actions";
 import {
+  notificationActionLabel,
   notificationCategory,
   type NotificationAction,
   type NotificationRow,
@@ -33,7 +35,7 @@ import {
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   inventory: Package,
   einvoice: FileText,
-  sales: TrendingUp,
+  sales: ReceiptText,
   debt: UserRoundSearch,
   system: Bell,
 };
@@ -151,11 +153,6 @@ export function NotificationsMobile({
     setDetail(row);
     if (row.unread) onRead(row);
   };
-  const act = (row: NotificationRow) => {
-    const action = mobileNotificationAction(row);
-    if (!notificationHref(action)) return open(row);
-    onAction({ ...row, action });
-  };
 
   const section = (rows: NotificationRow[], title: string) => (
     <section key={title}>
@@ -165,7 +162,7 @@ export function NotificationsMobile({
       </div>
       <div className="border-y border-border bg-surface">
         {rows.map((row) => (
-          <NotificationMobileRow key={row.id} row={row} locale={locale} pending={pending} onOpen={() => open(row)} onAction={() => act(row)} />
+          <NotificationMobileRow key={row.id} row={row} locale={locale} onOpen={() => open(row)} />
         ))}
       </div>
     </section>
@@ -280,15 +277,10 @@ export function NotificationsMobile({
               </div>
               <p className="mt-2 text-[15px] text-ios-label-secondary">{detail.body}</p>
             </div>
-            <div className="overflow-hidden rounded-[14px] bg-surface">
-              <LabeledRow label={t("detailCategory")} value={t(`category.${detailCategory}` as never)} />
-              <LabeledRow label={t("detailPriority")} value={t(`priority.${detail.priority === "high" || detail.priority === "medium" ? detail.priority : "low"}` as never)} />
-              <LabeledRow label={t("detailTime")} value={timeLabel(detail.createdAt, locale)} />
-            </div>
             {detailAction && notificationHref(detailAction) && (
               <MenuAction
                 icon={ArrowUpRight}
-                label={detail.action?.viLabel ?? detail.action?.label ?? t(`action.${actionKey(detailAction.target)}` as never)}
+                label={notificationActionLabel(detail.action, locale) ?? t(`action.${actionKey(detailAction.target)}` as never)}
                 disabled={pending}
                 onSelect={() => {
                   const row = detail;
@@ -297,6 +289,33 @@ export function NotificationsMobile({
                 }}
               />
             )}
+            <div className="overflow-hidden rounded-[14px] bg-surface">
+              {detail.details?.fields.map((field, index) => (
+                <LabeledRow key={`${field.key}-${index}`} label={field.label} value={field.value} />
+              ))}
+              <LabeledRow label={t("detailCategory")} value={t(`category.${detailCategory}` as never)} />
+              <LabeledRow label={t("detailPriority")} value={t(`priority.${detail.priority === "high" || detail.priority === "medium" ? detail.priority : "low"}` as never)} />
+              <LabeledRow label={t("detailTime")} value={timeLabel(detail.createdAt, locale)} />
+            </div>
+            {detail.details && detail.details.items.length > 0 && (
+              <section>
+                <h3 className="px-4 pb-1.5 text-[13px] text-ios-label-secondary">{t("detailItems")}</h3>
+                <ul className="divide-y divide-border overflow-hidden rounded-[14px] bg-surface">
+                  {detail.details.items.map((item, index) => (
+                    <li key={index} className="flex items-start gap-3 px-4 py-[11px] text-[15px]">
+                      <span className="min-w-0 flex-1">
+                        <span className="block [overflow-wrap:anywhere]">{item.name}</span>
+                        <span className="block text-[13px] tabular-nums text-ios-label-secondary">{item.quantity}</span>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">{item.total}</span>
+                    </li>
+                  ))}
+                  {detail.details.moreItems > 0 && (
+                    <li className="px-4 py-[11px] text-[15px] text-ios-label-secondary">{t("detailMoreItems", { count: detail.details.moreItems })}</li>
+                  )}
+                </ul>
+              </section>
+            )}
           </div>
         )}
       </MobileActionSheet>
@@ -304,52 +323,36 @@ export function NotificationsMobile({
   );
 }
 
-/** NativeNotificationRowView: unread dot, tinted category tile, title/body, category chip + time, action pill. */
+/** NativeNotificationRowView: unread dot, tinted category tile, title/body, category chip, time and who did it. */
 function NotificationMobileRow({
   row,
   locale,
-  pending,
   onOpen,
-  onAction,
 }: {
   row: NotificationRow;
   locale: string;
-  pending: boolean;
   onOpen: () => void;
-  onAction: () => void;
 }) {
   const t = useTranslations("mobile.notifications");
   const tone = priorityTone(row.priority);
   const category = notificationCategory(row.category);
   const Icon = CATEGORY_ICON[category] ?? Bell;
-  const action = mobileNotificationAction(row);
-  const label = row.action?.viLabel ?? row.action?.label ?? t(`action.${actionKey(action.target)}` as never);
   return (
-    <div className="flex items-center gap-2.5 border-b border-border py-3.5 pl-ios-inset pr-ios-inset last:border-b-0">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
-        <span className={cn("mt-[15px] size-2 shrink-0 rounded-full", row.unread ? tone.dot : "border border-ios-stroke/60")} aria-hidden="true" />
-        <span className={cn("grid size-[38px] shrink-0 place-items-center rounded-[11px]", tone.bg, tone.text)}>
-          <Icon className="size-[19px]" strokeWidth={2.3} aria-hidden="true" />
+    <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 border-b border-border px-ios-inset py-3.5 text-left last:border-b-0 active:bg-black/[0.04] dark:active:bg-white/[0.06]">
+      <span className={cn("mt-[15px] size-2 shrink-0 rounded-full", row.unread ? tone.dot : "border border-ios-stroke/60")} aria-hidden="true" />
+      <span className={cn("grid size-[38px] shrink-0 place-items-center rounded-[11px]", tone.bg, tone.text)}>
+        <Icon className="size-[19px]" strokeWidth={2.3} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 space-y-[5px]">
+        <span className={cn("line-clamp-2 text-[15px] leading-5", row.unread ? "font-semibold" : "font-normal")}>{row.title}</span>
+        <span className="line-clamp-2 text-[13px] leading-[18px] text-ios-label-secondary">{row.body}</span>
+        <span className="flex items-center gap-[7px] text-[11px] text-ios-label-tertiary">
+          <span className={cn("shrink-0 rounded-[5px] px-[7px] py-[3px] font-semibold leading-none", tone.text, tone.bg)}>{t(`category.${category}` as never)}</span>
+          <span className="shrink-0">{timeLabel(row.createdAt, locale)}</span>
+          {row.actorName && <span className="min-w-0 truncate">· {row.actorName}</span>}
         </span>
-        <span className="min-w-0 flex-1 space-y-[5px]">
-          <span className={cn("line-clamp-2 text-[15px] leading-5", row.unread ? "font-semibold" : "font-normal")}>{row.title}</span>
-          <span className="line-clamp-2 text-[13px] leading-[18px] text-ios-label-secondary">{row.body}</span>
-          <span className="flex items-center gap-[7px]">
-            <span className={cn("rounded-[5px] px-[7px] py-[3px] text-[11px] font-semibold leading-none", tone.text, tone.bg)}>{t(`category.${category}` as never)}</span>
-            <span className="text-[11px] text-ios-label-tertiary">{timeLabel(row.createdAt, locale)}</span>
-          </span>
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={onAction}
-        disabled={pending}
-        data-button-radius="pill"
-        className="shrink-0 whitespace-nowrap rounded-full bg-ios-accent/15 px-3 py-[7px] text-[12px] font-semibold text-ios-accent disabled:opacity-50"
-      >
-        {label}
-      </button>
-    </div>
+      </span>
+      <ChevronRight className="size-[18px] shrink-0 self-center text-ios-label-tertiary" strokeWidth={2.4} aria-hidden="true" />
+    </button>
   );
 }
-

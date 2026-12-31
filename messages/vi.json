@@ -1190,6 +1190,12 @@
       "customerActor": "Khách hàng"
     },
     "inbox": {
+      "detail": {
+        "title": "Chi tiết thông báo",
+        "items": "Hàng hóa",
+        "moreItems": "Và {count, number} mặt hàng khác",
+        "close": "Đóng"
+      },
       "title": "Thông báo",
       "needsActionCount": "{count} việc cần xử lý",
       "filter": "Bộ lọc",
@@ -1220,9 +1226,9 @@
       "recent": "Cập nhật gần đây",
       "unitLabel": "thông báo",
       "columns": {
+        "actor": "Người thực hiện",
         "notification": "Thông báo",
         "category": "Danh mục",
-        "source": "Nguồn",
         "status": "Trạng thái",
         "time": "Thời gian",
         "actions": "Thao tác"
@@ -1230,11 +1236,11 @@
       "tableStatuses": {
         "action": "Cần xử lý",
         "unread": "Chưa đọc",
-        "processed": "Đã xử lý"
+        "processed": "Đã đọc"
       },
       "actions": {
+        "invoice": "Xem hóa đơn",
         "restock": "Tạo phiếu nhập",
-        "retry": "Thử lại",
         "customer": "Xem khách hàng",
         "purchase": "Xem phiếu nhập",
         "report": "Xem báo cáo",
@@ -1244,7 +1250,7 @@
         "inventory": "Kho hàng",
         "einvoice": "HĐ điện tử",
         "debt": "Công nợ",
-        "sales": "Báo cáo",
+        "sales": "Bán hàng",
         "system": "Hệ thống"
       }
     },
@@ -1267,7 +1273,7 @@
         "all": "Tất cả",
         "action": "Cần xử lý",
         "unread": "Chưa đọc",
-        "processed": "Đã xử lý"
+        "processed": "Đã đọc"
       },
       "level": {
         "title": "Mức độ",
@@ -1282,7 +1288,7 @@
         "inventory": "Kho hàng",
         "einvoice": "Hóa đơn điện tử",
         "debt": "Công nợ",
-        "sales": "Báo cáo",
+        "sales": "Bán hàng",
         "system": "Hệ thống"
       },
       "source": {
@@ -1551,6 +1557,8 @@
       }
     },
     "notifications": {
+      "detailItems": "Hàng hóa",
+      "detailMoreItems": "Và {count, number} mặt hàng khác",
       "title": "Thông báo",
       "modeAll": "Tất cả · {count}",
       "modeAction": "Cần xử lý · {count}",

@@ -3,7 +3,7 @@
 import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load-more";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { BarChart3, Bot, Box, CheckCircle2, ChevronRight, CircleAlert, Clock, ExternalLink, FileWarning, History, PackageCheck, RefreshCw, ShieldAlert, Smartphone, Sparkles, UserRound, Waypoints, XCircle } from "lucide-react";
+import { Bot, Box, CheckCircle2, ChevronRight, CircleAlert, Clock, ExternalLink, FileWarning, History, PackageCheck, ReceiptText, RefreshCw, ShieldAlert, Smartphone, Sparkles, UserRound, Waypoints, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTableShell, stopRowToggle, type DataTableColumn } from "@/components/data-table";
 import { cn, formatDate } from "@/lib/utils";
@@ -22,7 +22,7 @@ import {
   notificationCategory,
   notificationCreatedAt,
   notificationLevel,
-  notificationSource,
+  notificationActionLabel,
   type NotificationRow,
   type NotificationTab,
 } from "./notification-view-model";
@@ -236,12 +236,12 @@ export function NotificationsTable({ rows: serverRows, loadMore }: {
   );
 }
 
-function InboxCategoryIcon({ row }: { row: NotificationRow }) {
+export function InboxCategoryIcon({ row }: { row: NotificationRow }) {
   switch (notificationCategory(row.category)) {
     case "inventory": return <PackageCheck className="size-5" />;
     case "einvoice": return <FileWarning className="size-5" />;
     case "debt": return <UserRound className="size-5" />;
-    case "sales": return <BarChart3 className="size-5" />;
+    case "sales": return <ReceiptText className="size-5" />;
     default: return <RefreshCw className="size-5" />;
   }
 }
@@ -259,7 +259,13 @@ function inboxStatusTone(row: NotificationRow) {
   return "bg-in-soft text-in";
 }
 
-function inboxTime(row: NotificationRow, locale: string, recent: string) {
+export function inboxIconTone(row: NotificationRow) {
+  const level = notificationLevel(row.priority);
+  if (level === "high") return "bg-red-50 text-red-600";
+  return level === "warning" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700";
+}
+
+export function inboxTime(row: NotificationRow, locale: string, recent: string) {
   const value = notificationCreatedAt(row);
   if (!value) return recent;
   return new Intl.DateTimeFormat(locale, {
@@ -272,18 +278,14 @@ function inboxTime(row: NotificationRow, locale: string, recent: string) {
 }
 
 function InboxNotificationCell({ row }: { row: NotificationRow }) {
-  const level = notificationLevel(row.priority);
   return (
     <div className="flex min-w-0 items-start gap-3 py-1">
-      <div className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-xl",
-        level === "high" ? "bg-red-50 text-red-600" : level === "warning" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700",
-      )}>
+      <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl", inboxIconTone(row))}>
         <InboxCategoryIcon row={row} />
       </div>
       <div className="min-w-0">
-        <p className={cn("truncate", row.unread ? "font-bold text-slate-950" : "font-semibold")}>{row.title}</p>
-        <p className="mt-1 line-clamp-2 text-xs text-slate-500">{row.body}</p>
+        <p title={row.title} className={cn("line-clamp-2 whitespace-normal break-words", row.unread ? "font-bold text-slate-950" : "font-semibold")}>{row.title}</p>
+        <p className="mt-1 line-clamp-2 whitespace-normal break-words text-xs leading-5 text-slate-500">{row.body}</p>
       </div>
     </div>
   );
@@ -293,22 +295,25 @@ export function InboxNotificationsTable({
   rows,
   tab,
   pendingId,
+  onOpen,
   onAction,
   onProcessed,
 }: {
   rows: NotificationRow[];
   tab: Exclude<NotificationTab, "activity">;
   pendingId: string | null;
+  onOpen: (row: NotificationRow) => void;
   onAction: (row: NotificationRow) => void;
   onProcessed: (row: NotificationRow) => void;
 }) {
   const t = useTranslations();
   const locale = useLocale();
   const actionText = (row: NotificationRow) => {
-    if (row.action?.viLabel || row.action?.label) return row.action.viLabel ?? row.action.label!;
+    const label = notificationActionLabel(row.action, locale);
+    if (label) return label;
     switch (row.action?.target) {
       case "aiRestocking": case "restocking": return t("notifications.inbox.actions.restock");
-      case "invoices": case "einvoice": return t("notifications.inbox.actions.retry");
+      case "invoices": case "einvoice": return t("notifications.inbox.actions.invoice");
       case "customers": case "crm": case "debt": return t("notifications.inbox.actions.customer");
       case "purchases": return t("notifications.inbox.actions.purchase");
       case "reports": case "sales": return t("notifications.inbox.actions.report");
@@ -332,10 +337,10 @@ export function InboxNotificationsTable({
   const columns: DataTableColumn<NotificationRow>[] = [
     { key: "notification", label: t("notifications.inbox.columns.notification"), required: true, render: (row) => <InboxNotificationCell row={row} /> },
     { key: "category", label: t("notifications.inbox.columns.category"), width: "120px", render: (row) => <span className="inline-flex rounded-md bg-surface-2 px-2 py-1 text-[11px] font-bold">{t(`notifications.inbox.categories.${notificationCategory(row.category)}`)}</span> },
-    { key: "source", label: t("notifications.inbox.columns.source"), width: "100px", render: (row) => <span className="text-slate-600">{t(`notifications.filter.source.${notificationSource(row.category)}`)}</span> },
+    { key: "actor", label: t("notifications.inbox.columns.actor"), width: "150px", sortValue: (row) => row.actorName ?? "", render: (row) => <span title={row.actorName ?? undefined} className="line-clamp-2 whitespace-normal break-words text-slate-600">{row.actorName ?? "—"}</span> },
     { key: "status", label: t("notifications.inbox.columns.status"), width: "130px", render: (row) => <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold", inboxStatusTone(row))}>{inboxStatus(row, t)}</span> },
     { key: "time", label: t("notifications.inbox.columns.time"), width: "160px", render: (row) => <span className="text-slate-500">{inboxTime(row, locale, t("notifications.inbox.recent"))}</span> },
-    { key: "actions", label: t("notifications.inbox.columns.actions"), width: tab === "action" ? "260px" : "150px", sortable: false, render: (row) => actionButtons(row) },
+    { key: "actions", label: t("notifications.inbox.columns.actions"), width: tab === "action" ? "310px" : "180px", sortable: false, render: (row) => actionButtons(row) },
   ];
 
   return (
@@ -345,6 +350,8 @@ export function InboxNotificationsTable({
       columns={columns}
       getRowId={(row) => row.id}
       minWidth="1080px"
+      onRowClick={onOpen}
+      rowClickMode="row"
       renderMobileRow={({ row }) => (
         <div className="p-3">
           <InboxNotificationCell row={row} />

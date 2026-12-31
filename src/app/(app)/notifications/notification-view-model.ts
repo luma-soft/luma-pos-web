@@ -6,11 +6,20 @@ export type NotificationLevelFilter = "all" | "high" | "warning" | "info";
 export type NotificationAction = {
   type?: string;
   target?: string;
+  /** Kind of record `id` points to: a debt can be a customer's or a supplier's. */
+  entityType?: string;
   id?: string;
   href?: string;
   label?: string;
   viLabel?: string;
   primary?: boolean;
+};
+
+/** Ready to show: the server words and formats these in the reader's language. */
+export type NotificationDetails = {
+  fields: Array<{ key: string; label: string; value: string }>;
+  items: Array<{ name: string; quantity: string; total: string }>;
+  moreItems: number;
 };
 
 export type NotificationRow = {
@@ -21,6 +30,8 @@ export type NotificationRow = {
   unread: boolean;
   priority: string;
   createdAt: string;
+  actorName?: string | null;
+  details?: NotificationDetails | null;
   action?: NotificationAction;
 };
 
@@ -55,6 +66,11 @@ export function notificationCategory(category: string) {
   if (category === "debtChanged") return "debt";
   if (salesCategories.has(category)) return "sales";
   return "system";
+}
+
+/** The server names the record it opens in both languages; undefined when it does not. */
+export function notificationActionLabel(action: NotificationAction | undefined, locale: string) {
+  return (locale === "vi" ? action?.viLabel ?? action?.label : action?.label ?? action?.viLabel) || undefined;
 }
 
 export function notificationSource(category: string) {

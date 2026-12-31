@@ -13,7 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Bell, CheckCheck, Filter, RefreshCw, Settings } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Routes } from "@/lib/routes";
 import { notificationHref } from "./notification-actions";
@@ -25,6 +25,7 @@ import {
   type AuditRow,
 } from "./notifications-table";
 import { NotificationsFilterDrawer } from "./notifications-filter-drawer";
+import { NotificationDetailModal } from "./notification-detail";
 import { NotificationsMobile } from "./notifications-mobile";
 import { Pagination } from "@/components/pagination";
 import {
@@ -68,6 +69,7 @@ export function NotificationsClient({
 }) {
   const t = useTranslations("notifications.inbox");
   const activityT = useTranslations("notifications.activity");
+  const locale = useLocale();
   const router = useRouter();
   const [tab, setTab] = useUrlTab<NotificationTab>("tab", NOTIFICATION_TABS, "all");
   const [rows, setRows] = useState<NotificationRow[]>([]);
@@ -77,6 +79,7 @@ export function NotificationsClient({
   const [updateError, setUpdateError] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [markingAllRead, setMarkingAllRead] = useState(false);
+  const [detail, setDetail] = useState<NotificationRow | null>(null);
   const updating = useRef(false);
   const feedLoadVersion = useRef(0);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -105,7 +108,7 @@ export function NotificationsClient({
       setError(false);
     }
     try {
-      const response = await fetch("/api/mobile/notifications?locale=vi", {
+      const response = await fetch(`/api/mobile/notifications?locale=${locale}`, {
         cache: "no-store",
       });
       const payload = (await response.json()) as {
@@ -125,7 +128,7 @@ export function NotificationsClient({
     } finally {
       if (version === feedLoadVersion.current) setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     let active = true;
@@ -133,7 +136,7 @@ export function NotificationsClient({
     const refresh = () => {
       if (active && document.visibilityState === "visible") void load(true);
     };
-    fetch("/api/mobile/notifications?locale=vi", { cache: "no-store" })
+    fetch(`/api/mobile/notifications?locale=${locale}`, { cache: "no-store" })
       .then(async (response) => {
         const payload = (await response.json()) as {
           ok?: boolean;
@@ -165,7 +168,7 @@ export function NotificationsClient({
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [load]);
+  }, [load, locale]);
 
   const visibleRows = useMemo(
     () => applyNotificationFilters(rows, filters, tab),
@@ -276,11 +279,17 @@ export function NotificationsClient({
     }
   }
 
+  function openDetail(row: NotificationRow) {
+    setDetail(row);
+    if (row.unread) void updateNotification(row);
+  }
+
   function runAction(row: NotificationRow) {
     if (updating.current) return;
+    setDetail(null);
     const href = notificationHref(row.action);
     startTransition(async () => {
-      await updateNotification(row);
+      if (row.unread) await updateNotification(row);
       if (!href) return;
       if (/^https?:\/\//i.test(href))
         window.open(href, "_blank", "noopener,noreferrer");
@@ -464,6 +473,7 @@ export function NotificationsClient({
               rows={inboxPageData.rows}
               tab={tab}
               pendingId={pendingId}
+              onOpen={openDetail}
               onAction={runAction}
               onProcessed={(row) => void updateNotification(row)}
             />
@@ -484,7 +494,12 @@ export function NotificationsClient({
           </>
         )}
       </main>
-
+      <NotificationDetailModal
+        row={detail}
+        pending={pendingId !== null}
+        onClose={() => setDetail(null)}
+        onAction={runAction}
+      />
     </div>
       <NotificationsFilterDrawer
         open={filterOpen}

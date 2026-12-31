@@ -7,6 +7,9 @@ export function notificationHref(action?: NotificationAction) {
     return action.href;
   }
   const id = action?.id;
+  if (action?.entityType === "supplier") {
+    return id ? Routes.supplierDetail(id) : `${Routes.Partners}?tab=suppliers`;
+  }
   return switchTarget(action?.target, id);
 }
 

@@ -1190,6 +1190,12 @@
       "customerActor": "Customer"
     },
     "inbox": {
+      "detail": {
+        "title": "Notification details",
+        "items": "Items",
+        "moreItems": "And {count, number} more",
+        "close": "Close"
+      },
       "title": "Notifications",
       "needsActionCount": "{count} items need attention",
       "filter": "Filters",
@@ -1220,9 +1226,9 @@
       "recent": "Recently updated",
       "unitLabel": "notifications",
       "columns": {
+        "actor": "Done by",
         "notification": "Notification",
         "category": "Category",
-        "source": "Source",
         "status": "Status",
         "time": "Time",
         "actions": "Actions"
@@ -1230,11 +1236,11 @@
       "tableStatuses": {
         "action": "Needs attention",
         "unread": "Unread",
-        "processed": "Resolved"
+        "processed": "Read"
       },
       "actions": {
+        "invoice": "View invoice",
         "restock": "Create purchase",
-        "retry": "Try again",
         "customer": "View customer",
         "purchase": "View purchase",
         "report": "View report",
@@ -1244,7 +1250,7 @@
         "inventory": "Inventory",
         "einvoice": "E-invoice",
         "debt": "Receivables",
-        "sales": "Reports",
+        "sales": "Sales",
         "system": "System"
       }
     },
@@ -1267,7 +1273,7 @@
         "all": "All",
         "action": "Needs attention",
         "unread": "Unread",
-        "processed": "Resolved"
+        "processed": "Read"
       },
       "level": {
         "title": "Level",
@@ -1282,7 +1288,7 @@
         "inventory": "Inventory",
         "einvoice": "E-invoice",
         "debt": "Receivables",
-        "sales": "Reports",
+        "sales": "Sales",
         "system": "System"
       },
       "source": {
@@ -1551,6 +1557,8 @@
       }
     },
     "notifications": {
+      "detailItems": "Items",
+      "detailMoreItems": "And {count, number} more",
       "title": "Notifications",
       "modeAll": "All · {count}",
       "modeAction": "Action · {count}",
