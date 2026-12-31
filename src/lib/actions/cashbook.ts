@@ -19,8 +19,16 @@ export async function createCashTransfer(...args: Parameters<typeof backend.crea
   return callBackend("lib/actions/cashbook.ts#createCashTransfer", args);
 }
 
+export async function createCashTransferForUser(...args: Parameters<typeof backend.createCashTransferForUser>): Promise<Awaited<ReturnType<typeof backend.createCashTransferForUser>>> {
+  return callBackend("lib/actions/cashbook.ts#createCashTransferForUser", args);
+}
+
 export async function recordCashCount(...args: Parameters<typeof backend.recordCashCount>): Promise<Awaited<ReturnType<typeof backend.recordCashCount>>> {
   return callBackend("lib/actions/cashbook.ts#recordCashCount", args);
+}
+
+export async function recordCashCountForUser(...args: Parameters<typeof backend.recordCashCountForUser>): Promise<Awaited<ReturnType<typeof backend.recordCashCountForUser>>> {
+  return callBackend("lib/actions/cashbook.ts#recordCashCountForUser", args);
 }
 
 export async function cancelCashTx(...args: Parameters<typeof backend.cancelCashTx>): Promise<Awaited<ReturnType<typeof backend.cancelCashTx>>> {
