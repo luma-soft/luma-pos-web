@@ -1873,6 +1873,7 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
   const isEditing = Boolean(form.id);
+  const hasSepayKey = Boolean(accounts.find((account) => account.id === form.id)?.webhookSecretSet);
   const bankFormRef = useRef<HTMLDivElement>(null);
   useModalLayer({
     open: canManage && formOpen,
@@ -1988,6 +1989,9 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
                 </div>
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                   <span className="rounded-full border border-border px-2 py-0.5 text-[9px] font-semibold text-slate-500">{account.webhookEnabled ? t("webhookOn") : t("webhookOff")}</span>
+                  {account.webhookEnabled && !account.webhookSecretSet && !account.apiKeySet && (
+                    <span className="rounded-full bg-er-soft px-2 py-0.5 text-[9px] font-semibold text-er">{t("secretMissing")}</span>
+                  )}
                   <span className="rounded-full border border-border px-2 py-0.5 text-[9px] font-semibold text-slate-500">{t("qrReady")}</span>
                 </div>
               </div>
@@ -2057,6 +2061,20 @@ function SePayAccountsSection({ L, accounts, canManage }: { L: boolean; accounts
                 <div className="flex flex-col gap-1"><span className={FL}>{t("subAccount")}</span><input className={cn(FI, "font-mono")} value={form.subAccount ?? ""} onChange={(e) => set("subAccount", e.target.value)} placeholder={t("optional")} /></div>
                 <div className="flex flex-col gap-1"><span className={FL}>{t("accountName")}</span><input className={FI} value={form.accountName} onChange={(e) => set("accountName", e.target.value)} /></div>
                 <div className="flex flex-col gap-1"><span className={FL}>{t("note")}</span><input className={FI} value={form.note ?? ""} onChange={(e) => set("note", e.target.value)} placeholder={t("optional")} /></div>
+                <div className="flex flex-col gap-1 sm:col-span-2">
+                  <label htmlFor="sepay-webhook-key" className={FL}>{t("webhookSecret")}</label>
+                  <input
+                    id="sepay-webhook-key"
+                    type="password"
+                    autoComplete="new-password"
+                    className={cn(FI, "font-mono")}
+                    value={form.webhookSecret ?? ""}
+                    onChange={(e) => set("webhookSecret", e.target.value)}
+                    placeholder={hasSepayKey ? t("secretPlaceholder") : t("secretMissing")}
+                    aria-describedby="sepay-webhook-key-hint"
+                  />
+                  <span id="sepay-webhook-key-hint" className="text-[11px] text-slate-500">{t("webhookSecretHint")}</span>
+                </div>
               </div>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <CtrlRow title={t("enabled")} desc={t("enabledHint")} checked={Boolean(form.enabled)} onChange={(v) => set("enabled", v)} />

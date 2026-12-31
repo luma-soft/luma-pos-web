@@ -25,3 +25,10 @@ test("the default account star has a selected visual state", () => {
 test("a reload keeps the shown accounts, with their message and open form", () => {
   assert.match(source, /accountsLoading=\{Boolean\(lazyLoading\.payments\) && !bankAccounts\}/);
 });
+
+test("the SePay key can be entered, is never shown, and its absence is visible", () => {
+  const field = source.slice(source.indexOf('id="sepay-webhook-key"'), source.indexOf('id="sepay-webhook-key-hint"'));
+  assert.match(field, /type="password"/);
+  assert.match(field, /set\("webhookSecret", e\.target\.value\)/);
+  assert.match(source, /webhookEnabled && !account\.webhookSecretSet && !account\.apiKeySet && \(/);
+});
