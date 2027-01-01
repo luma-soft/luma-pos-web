@@ -503,6 +503,7 @@ function normalizeInvoice(raw: Record<string, unknown>): PosDraft {
 }
 
 function ensureInvoiceFirst(list: PosDraft[]) {
+  if (list.length === 0) return [makeInvoice(FIRST_INV_ID)];
   if ((list[0]?.kind ?? "invoice") === "invoice") return list;
   return [makeInvoice(FIRST_INV_ID), ...list.filter((draft) => draft.id !== FIRST_INV_ID)];
 }
@@ -518,6 +519,12 @@ function isPristineNonSaleDraft(draft: PosDraft) {
     && !draft.projectId
     && !draft.note?.trim()
     && !draft.cameraPackages?.length;
+}
+
+/** The tab a plain "Bán hàng" entry opens: the last one when it is a sale, else a sale. */
+function saleEntryTabId(drafts: PosDraft[], activeId: string | null | undefined) {
+  const isSale = (draft: PosDraft) => (draft.kind ?? "invoice") === "invoice";
+  return (drafts.find((draft) => draft.id === activeId && isSale(draft)) ?? drafts.find(isSale) ?? drafts[0]).id;
 }
 
 function isReturnKind(kind: PosDraftKind) {
@@ -888,6 +895,40 @@ export function PosClient({
     latestDraftStateRef.current = { invoices, activeId };
   }, [activeId, invoices]);
 
+  /** Orders as restored from this device, with their real last change: restoring refreshes product data, which is not an edit. */
+  const restoredDraftsRef = useRef(new Map<string, { draft: PosDraft; updatedAt: number }>());
+
+  // The order in progress is on this device: show it before the first paint.
+  // Changes made on other devices are merged right after (refresh below), so
+  // entering "Bán hàng" never shows an empty order while the server answers.
+  useLayoutEffect(() => {
+    if (initialSourceInvoice || initialContext || carryLiveDraftsRef.current) return;
+    if (hydratedScopeRef.current === storageScope) return;
+    if (new URLSearchParams(window.location.search).get("aiDraft") === "1") return;
+    const snapshot = loadPosDraftSnapshot(localStorage, storageScope);
+    if (!snapshot) return;
+    const currentProducts = flattenProducts(data.products);
+    const restored = ensureInvoiceFirst(reconcilePosDraftTaxDefaults(
+      snapshot.drafts.map(normalizeInvoice)
+        .filter((draft) => !isPristineNonSaleDraft(draft))
+        .map((draft) => ({ ...draft, cart: rehydrateCartProducts(draft.cart, currentProducts) })),
+      { previousDefaultRate: snapshot.taxDefaultRate, currentDefaultRate: defaultDraftTaxRate },
+    ));
+    const restoredActiveId = saleEntryTabId(restored, snapshot.activeId);
+    restoredDraftsRef.current = new Map(restored.map((draft) => [draft.id, {
+      draft,
+      updatedAt: Date.parse(draft.syncUpdatedAt ?? snapshot.updatedAt ?? "") || 0,
+    }]));
+    // Edits saved here while offline still have to reach the server.
+    draftApiRetryPendingRef.current = true;
+    latestDraftStateRef.current = { invoices: restored, activeId: restoredActiveId };
+    hydratedScopeRef.current = storageScope;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- before paint on purpose; storage cannot be read while rendering (SSR)
+    setInvoices(restored);
+    setActiveId(restoredActiveId);
+    setDraftHydrated(true);
+  }, [data.products, defaultDraftTaxRate, initialContext, initialSourceInvoice, storageScope]);
+
   // load đơn đang soạn sau khi mount (tránh lệch SSR; defer cho react-compiler)
   useEffect(() => {
     if (initialSourceInvoice) return;
@@ -967,7 +1008,7 @@ export function PosClient({
             },
           )
         : saved.map((draft) => ({ ...draft, cart: rehydrateCartProducts(draft.cart, currentProducts) }));
-      let nextInvoices = snapshot || saved.length ? refreshed : invoices;
+      let nextInvoices = refreshed.length ? refreshed : invoices;
       let nextActiveId = snapshot?.activeId && nextInvoices.some((draft) => draft.id === snapshot.activeId)
         ? snapshot.activeId
         : nextInvoices[0].id;
@@ -977,12 +1018,7 @@ export function PosClient({
       // tabs, and open the sale tab unless a context asks for another kind.
       nextInvoices = ensureInvoiceFirst(nextInvoices.filter((draft) =>
         !isPristineNonSaleDraft(draft) || serverDraftIdsRef.current.has(draft.id)));
-      if (!initialContext) {
-        const activeDraft = nextInvoices.find((draft) => draft.id === nextActiveId);
-        if (!activeDraft || (activeDraft.kind ?? "invoice") !== "invoice") {
-          nextActiveId = nextInvoices.find((draft) => (draft.kind ?? "invoice") === "invoice")?.id ?? nextInvoices[0].id;
-        }
-      }
+      if (!initialContext) nextActiveId = saleEntryTabId(nextInvoices, nextActiveId);
 
       if (carryLiveDraftsRef.current) {
         carryLiveDraftsRef.current = false;
@@ -1121,6 +1157,8 @@ export function PosClient({
             ? [[draft.id, draft.syncUpdatedAt] as const]
             : [],
         ) ?? []);
+        // The only open order may have been finished or deleted on another device.
+        const blank = makeInvoice(undefined, defaultDraftTaxRate);
         setInvoices((current) => {
           let changed = false;
           const next = current.flatMap((draft) => {
@@ -1128,7 +1166,10 @@ export function PosClient({
             if (!record) return [draft];
             if (pendingDraftDeleteIdsRef.current.has(draft.id)) return [draft];
             if (draft.cart.some((line) => line.isQuickLine)) return [draft];
-            const localTime = Date.parse(localUpdatedAtByID.get(draft.id) ?? draft.syncUpdatedAt ?? "") || 0;
+            const restored = restoredDraftsRef.current.get(draft.id);
+            const localTime = restored?.draft === draft
+              ? restored.updatedAt
+              : Date.parse(localUpdatedAtByID.get(draft.id) ?? draft.syncUpdatedAt ?? "") || 0;
             const remoteTime = Date.parse(record.updatedAt) || 0;
             if (record.deleted) {
               changed = true;
@@ -1153,7 +1194,7 @@ export function PosClient({
             }
           }
           if (!changed) return current;
-          const normalized = ensureInvoiceFirst(next);
+          const normalized = ensureInvoiceFirst(next.length ? next : [blank]);
           if (!normalized.some((draft) => draft.id === activeId)) {
             setActiveId(normalized[0].id);
           }
@@ -1165,6 +1206,8 @@ export function PosClient({
         inFlight = false;
       }
     };
+    // Orders restored from this device have not been compared with the server yet.
+    if (draftApiRetryPendingRef.current) void refresh();
     const interval = window.setInterval(() => { void refresh(); }, 10_000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
@@ -1173,7 +1216,7 @@ export function PosClient({
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [activeId, draftHydrated, initialSourceInvoice, storageScope]);
+  }, [activeId, defaultDraftTaxRate, draftHydrated, initialSourceInvoice, storageScope]);
 
   // Flush snapshot mới nhất khi rời POS hoặc browser đưa trang xuống nền.
   useEffect(() => {
@@ -3275,7 +3318,9 @@ export function PosClient({
     </>
   );
 
-  const recentlySold = cart.length === 0 && !isCameraQuoteDraft && !isReturnDraft && canAddCatalogProducts
+  // Until the saved order is known, show neither it nor what an empty one offers.
+  const orderEmpty = cart.length === 0 && (draftHydrated || initialContext != null);
+  const recentlySold = orderEmpty && !isCameraQuoteDraft && !isReturnDraft && canAddCatalogProducts
     ? recentlySoldResults(browseSearchResults, 8)
     : [];
 
@@ -3304,7 +3349,7 @@ export function PosClient({
             }))}
           />
         )}
-        {cart.length === 0 && recentlySold.length === 0 && (
+        {orderEmpty && recentlySold.length === 0 && (
           /* iOS empty order: accent magnifier, heavy title; tapping focuses search. */
           <button
             type="button"
@@ -3316,7 +3361,7 @@ export function PosClient({
             <span className="text-[15px] text-ios-label-secondary">{t("mobile.pos.emptyMessage")}</span>
           </button>
         )}
-        {cart.length === 0 && recentlySold.length === 0 && (
+        {orderEmpty && recentlySold.length === 0 && (
           <div className="grid min-h-52 place-items-center px-6 py-12 text-center max-lg:hidden">
             <div>
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-300">
