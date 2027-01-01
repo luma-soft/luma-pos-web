@@ -1349,6 +1349,7 @@
         "booked": "Order",
         "delivering": "Delivering",
         "paid": "Paid",
+        "awaitingTransfer": "Waiting for the money",
         "due": "Payment due",
         "returned": "Returned",
         "cancelled": "Cancelled",
@@ -2854,8 +2855,11 @@
       "noAmount": "Enter a transfer amount above 0.",
       "noAccount": "No receiving account is enabled, so there is no QR code. Add one in Settings so the cashbook knows where the money went.",
       "bankWithoutQr": "This bank has no VietQR code.",
-      "onlineRequired": "Transfer payments need a network connection.",
-      "connectionLost": "Connection lost, so it is unclear whether the invoice was saved. Press pay again; it will not be saved twice."
+      "offlineHint": "No connection. The sale will be kept on this device and marked as waiting for the money. Check your bank app before handing over the goods.",
+      "awaiting": "Waiting for the money",
+      "confirm": "Money received",
+      "confirmTitle": "Did {amount} arrive?",
+      "confirmBody": "Confirm only when the money is in the account. The invoice then loses its waiting mark."
     },
     "saveQuote": "Save quote",
     "placeBooking": "Place booking",

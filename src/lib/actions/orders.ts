@@ -14,6 +14,10 @@ export async function addPayment(...args: Parameters<typeof backend.addPayment>)
   return callBackend("lib/actions/orders.ts#addPayment", args);
 }
 
+export async function confirmOrderTransfer(...args: Parameters<typeof backend.confirmOrderTransfer>): Promise<Awaited<ReturnType<typeof backend.confirmOrderTransfer>>> {
+  return callBackend("lib/actions/orders.ts#confirmOrderTransfer", args);
+}
+
 export async function convertQuoteToOrder(...args: Parameters<typeof backend.convertQuoteToOrder>): Promise<Awaited<ReturnType<typeof backend.convertQuoteToOrder>>> {
   return callBackend("lib/actions/orders.ts#convertQuoteToOrder", args);
 }

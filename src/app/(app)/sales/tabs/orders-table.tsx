@@ -193,13 +193,13 @@ export function OrderBatchToolbar({
 }
 
 /** Status line copy from NativeInvoiceHistoryRow.statusLabel. */
-export function orderMobileStatusKey(status: string, paymentStatus: string) {
+export function orderMobileStatusKey(status: string, paymentStatus: string, awaitingTransfer = false) {
   switch (status) {
     case "draft": return "draft";
     case "quote": return "quote";
     case "confirmed": return "booked";
     case "delivering": return "delivering";
-    case "completed": return paymentStatus === "paid" ? "paid" : "due";
+    case "completed": return awaitingTransfer ? "awaitingTransfer" : paymentStatus === "paid" ? "paid" : "due";
     case "returned": return "returned";
     case "cancelled": return "cancelled";
     case "merged": return "merged";
@@ -249,7 +249,9 @@ export function OrderMobileRow({
       )}
       dayGroup={dayGroup}
       amount={formatCurrency(Number(order.total))}
-      status={labels.status}
+      status={order.awaitingTransfer && order.status === "completed"
+        ? <span className="text-ios-orange">{labels.status}</span>
+        : labels.status}
       details={labels.itemSummary}
       code={order.code}
       createdAt={timestamp}
@@ -474,10 +476,10 @@ export function OrdersTable({
       key: "payment",
       label: t("orders.cols.payment"),
       defaultVisible: true,
-      width: "130px",
+      width: "150px",
       render: (order) => order.status === "cancelled" || order.status === "merged"
         ? <span className="text-slate-400">—</span>
-        : <PaymentStatusBadge status={order.paymentStatus} />,
+        : <PaymentStatusBadge status={order.paymentStatus} awaitingTransfer={order.awaitingTransfer} />,
     },
     {
       key: "status",
@@ -549,7 +551,7 @@ export function OrdersTable({
             }}
             labels={{
               walkIn: t("orders.walkIn"),
-              status: t(`mobile.invoices.status.${orderMobileStatusKey(order.status, order.paymentStatus)}`),
+              status: t(`mobile.invoices.status.${orderMobileStatusKey(order.status, order.paymentStatus, order.awaitingTransfer)}`),
               itemSummary: orderItemSummary(order, t),
               select: t("mobile.invoices.select"),
             }}

@@ -124,7 +124,7 @@ function useTransferArrived(reference: string, amount: number, enabled: boolean)
  * nothing: customers may also scan the shop's printed QR. Once the bank reports
  * exactly this transfer, `onReceived` saves the invoice without a click.
  */
-export function TransferQr({ accounts: openedAccounts, accountId, onAccountChange, amount, reference, canSave, onReceived, variant = "desktop" }: {
+export function TransferQr({ accounts: openedAccounts, accountId, onAccountChange, amount, reference, canSave, onReceived, offline = false, variant = "desktop" }: {
   accounts: TransferAccount[];
   accountId: string;
   onAccountChange: (accountId: string) => void;
@@ -133,6 +133,8 @@ export function TransferQr({ accounts: openedAccounts, accountId, onAccountChang
   /** The invoice could be saved right now; money that came in earlier waits for it. */
   canSave: boolean;
   onReceived: (reference: string, amount: number) => void;
+  /** The server cannot be reached: the sale is kept on the device and marked until the money is seen. */
+  offline?: boolean;
   variant?: "desktop" | "mobile";
 }) {
   const t = useTranslations("pos.transfer");
@@ -178,6 +180,8 @@ export function TransferQr({ accounts: openedAccounts, accountId, onAccountChang
     <p role="status" className={cn("flex items-center gap-1.5 font-semibold", mobile ? "text-[15px] text-ios-green" : "text-xs text-ok")}>
       <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />{t("received")}
     </p>
+  ) : offline ? (
+    <p role="status" className={mobile ? "text-[13px] text-ios-orange" : "text-[11px] text-warn"}>{t("offlineHint")}</p>
   ) : account.sepayQuotaReached ? (
     <p className={mobile ? "text-[13px] text-ios-orange" : "text-[11px] text-warn"}>{t("sepayQuotaReached")}</p>
   ) : null;

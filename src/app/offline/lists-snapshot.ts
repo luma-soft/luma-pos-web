@@ -25,7 +25,9 @@ const LINE_FETCH_CONCURRENCY = 6;
 
 export type OfflineOrderRow = Pick<OrderListRow,
   "id" | "code" | "documentType" | "status" | "paymentStatus" | "projectName" | "total" | "amountPaid" | "amountDue"
-  | "createdAt" | "customerId" | "customerName" | "itemCount" | "productNames" | "paymentMethod">;
+  | "createdAt" | "customerId" | "customerName" | "itemCount" | "productNames" | "paymentMethod">
+  // Missing on copies saved by older versions.
+  & { awaitingTransfer?: boolean };
 
 export type OfflineOrderLine = {
   productName: string;
@@ -163,6 +165,7 @@ export async function loadOfflineListsSnapshot(knownLineTotals: Record<string, s
         itemCount: row.itemCount,
         productNames: row.productNames,
         paymentMethod: row.paymentMethod,
+        ...(row.awaitingTransfer ? { awaitingTransfer: true } : {}),
       });
     }
     if (page >= result.pageCount) break;

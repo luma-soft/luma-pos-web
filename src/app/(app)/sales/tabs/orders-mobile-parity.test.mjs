@@ -21,11 +21,12 @@ test("native-style order row enters selection by long press and keeps a full-row
 test("mobile order rows show customer/amount, native status line, item summary and timestamp", () => {
   expect(row).toContain("name={customerTitle}");
   expect(row).toContain("formatCurrency(Number(order.total))");
-  expect(row).toContain("status={labels.status}");
+  expect(row).toContain(": labels.status}");
+  expect(row).toContain("text-ios-orange\">{labels.status}");
   expect(row).toContain("details={labels.itemSummary}");
   expect(row).toContain("createdAt={timestamp}");
   expect(row).toContain("code={order.code}");
-  expect(orders).toContain("orderMobileStatusKey(order.status, order.paymentStatus)");
+  expect(orders).toContain("orderMobileStatusKey(order.status, order.paymentStatus, order.awaitingTransfer)");
 });
 
 test("native section tabs only opted in on invoice screens", () => {

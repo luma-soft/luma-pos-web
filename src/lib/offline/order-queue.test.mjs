@@ -65,6 +65,36 @@ test("a late sale the server already received is not refused for its added time"
   expect(sent[0].eventId).toBe(sent[1].eventId);
 });
 
+const TRANSFER = { method: "bank_transfer", amount: 50_000, bankAccountId: "bank", reference: "LUMA270101080000ABCD" };
+const queueTransfer = (localId, savedAt = Date.now()) => enqueueOrder(SCOPE, { localId, savedAt, payload: { clientId: localId, items: [], payment: TRANSFER } });
+
+test("a transfer sold offline is sent with the mark that nobody has seen the money", async () => {
+  const soldAt = Date.now() - 5 * HOUR;
+  await queueTransfer("now");
+  await queueTransfer("late", soldAt);
+  await enqueueOrder(SCOPE, { localId: "cash", savedAt: Date.now(), payload: { clientId: "cash", items: [], payment: { method: "cash", amount: 1 } } });
+  const sent = relay();
+  expect(await flushQueuedOrders(SCOPE, STORE)).toBe(3);
+  const byId = Object.fromEntries(sent.map(({ payload }) => [payload.clientId, payload]));
+  expect(byId.now.payment).toEqual({ ...TRANSFER, awaitingTransfer: true });
+  expect(byId.now.saleTime).toBeUndefined();
+  expect(byId.late).toMatchObject({ payment: { awaitingTransfer: true }, saleTime: new Date(soldAt).toISOString() });
+  expect(byId.cash.payment).toEqual({ method: "cash", amount: 1 });
+});
+
+test("a transfer the server already received in an earlier form is found again, not refused", async () => {
+  // Every form an earlier attempt may have had: sent at the counter, or marked before it was late.
+  for (const received of [(payload) => !payload.payment.awaitingTransfer, (payload) => payload.payment.awaitingTransfer && !payload.saleTime]) {
+    await queueTransfer("t", Date.now() - 5 * HOUR);
+    relay({ submit: (body) => received(body.payload) ? null : refusal(409, "SYNC_EVENT_ID_REUSED") });
+    expect(await flushQueuedOrders(SCOPE, STORE)).toBe(1);
+  }
+  await queueTransfer("t");
+  relay({ submit: () => refusal(400, "INVALID_SYNC_EVENT") });
+  expect(await flushQueuedOrders(SCOPE, STORE)).toBe(0);
+  expect(await getOutbox(SCOPE)).toMatchObject([{ failed: true, failReason: "INVALID_SYNC_EVENT" }]);
+});
+
 test("a refused sale stays on the device with its reason; the others are recorded", async () => {
   await queueSale("priced");
   await queueSale("fine");

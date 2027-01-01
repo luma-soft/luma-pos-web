@@ -19,6 +19,7 @@ import {
   storeRelaySubmission,
   type OutboxOrder,
 } from "./pos-store";
+import { queuedSaleAwaitsTransfer, type QueuedSalePayload } from "./queued-sale";
 import { notifyQueueRecorded, withQueueLock } from "./queue-database";
 
 type OrderPayload = Extract<SyncRelaySubmitInput, { payload: { items: unknown } }>["payload"];
@@ -51,21 +52,36 @@ async function openOrders(scopeId: string) {
 }
 
 /**
- * The stored payload never changes: the server compares it with an earlier
- * attempt whose answer was lost. A late sale is offered with its real time
- * first; when that is refused (already received without it, or this device's
- * clock runs ahead) the stored payload decides.
+ * What to offer the server, best first. The stored payload never changes: the
+ * server compares a sale with an earlier attempt whose answer was lost, so
+ * every form such an attempt may have had is offered again. A late sale gets
+ * its real time, a transfer the mark that nobody has seen the money yet.
  */
+function offers(item: OutboxOrder): OrderPayload[] {
+  const stored = item.payload as OrderPayload;
+  const marked: OrderPayload = queuedSaleAwaitsTransfer(stored as QueuedSalePayload)
+    ? { ...stored, payment: { ...stored.payment, awaitingTransfer: true } }
+    : stored;
+  const late = !stored.saleTime && Date.now() - item.savedAt >= LATE_AFTER_MS;
+  return [
+    ...(late ? [{ ...marked, saleTime: new Date(item.savedAt).toISOString() }] : []),
+    ...(marked === stored ? [] : [marked]),
+    stored,
+  ];
+}
+
+/** Refused forms (already received differently, or this device's clock runs ahead) give way to the next. */
 async function submit(item: OutboxOrder, eventId: string, storeId: string) {
-  const payload = item.payload as OrderPayload;
-  const send = (body: OrderPayload) => submitSyncRelayEvent({ eventId, storeId, deviceId: getOrCreateSyncDeviceId(), payload: body });
-  if (payload.saleTime || Date.now() - item.savedAt < LATE_AFTER_MS) return send(payload);
-  try {
-    return await send({ ...payload, saleTime: new Date(item.savedAt).toISOString() });
-  } catch (error) {
-    if (!isRelayRejection(error)) throw error;
-    return send(payload);
+  let refusal: unknown;
+  for (const payload of offers(item)) {
+    try {
+      return await submitSyncRelayEvent({ eventId, storeId, deviceId: getOrCreateSyncDeviceId(), payload });
+    } catch (error) {
+      if (!isRelayRejection(error)) throw error;
+      refusal = error;
+    }
   }
+  throw refusal;
 }
 
 async function sendQueuedOrders(scopeId: string, storeId: string): Promise<number> {

@@ -17,7 +17,7 @@ export type QueuedSalePayload = {
   taxRate?: number;
   items?: Array<{ productId: string; productName?: string; unitName?: string; quantity: number; unitPrice?: number; invoiceUnitPrice?: number; manualUnitPrice?: number; lineDiscount?: number }>;
   expectedPricing?: { lines?: Array<{ unitPrice: number }> };
-  payment?: { method?: string; amount?: number; excess?: "change" | "credit" };
+  payment?: { method?: string; amount?: number; excess?: "change" | "credit"; awaitingTransfer?: boolean };
 };
 
 /** A queued sale as stored: older entries have no total. */
@@ -48,7 +48,7 @@ function netGoodsTotal(payload: QueuedSalePayload) {
  */
 export function isQueueableSale(payload: QueuedSalePayload, rights: SalePriceRights): boolean {
   if (payload.source || payload.posDraftId || payload.paymentPending || payload.paymentSessionId) return false;
-  if (!["cash", "credit"].includes(payload.payment?.method ?? "")) return false;
+  if (!["cash", "bank_transfer", "credit"].includes(payload.payment?.method ?? "")) return false;
   if (rights.canOverridePrices) return true;
   const items = payload.items ?? [];
   if (items.some((item) => item.manualUnitPrice != null)) return false;
@@ -74,6 +74,11 @@ export function queuedSaleDebt(sale: StoredSale) {
   if (mode === "quote" || mode === "booking") return 0;
   const owed = queuedSaleTotal(sale) - (payment?.method === "credit" ? 0 : payment?.amount ?? 0);
   return owed < 0 && payment?.excess !== "credit" ? 0 : owed;
+}
+
+/** Paid by transfer with no answer from the server: nobody has seen the money yet. */
+export function queuedSaleAwaitsTransfer(payload: QueuedSalePayload) {
+  return payload.payment?.method === "bank_transfer" && (payload.payment.amount ?? 0) > 0;
 }
 
 /** When the sale was made. */

@@ -28,11 +28,11 @@ export function OrderStatusBadge({ status }: { status: string }) {
   );
 }
 
-export function PaymentStatusBadge({ status }: { status: string }) {
+export function PaymentStatusBadge({ status, awaitingTransfer = false }: { status: string; awaitingTransfer?: boolean }) {
   const t = useTranslations();
   return (
-    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", PAYMENT_STYLES[status] ?? PAYMENT_STYLES.unpaid)}>
-      {t(`orders.paymentStatus.${status}`)}
+    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", awaitingTransfer ? "bg-warn-soft text-warn" : PAYMENT_STYLES[status] ?? PAYMENT_STYLES.unpaid)}>
+      {t(awaitingTransfer ? "pos.transfer.awaiting" : `orders.paymentStatus.${status}`)}
     </span>
   );
 }

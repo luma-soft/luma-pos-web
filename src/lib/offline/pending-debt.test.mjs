@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { pendingDebtOf, pendingDebtTotal, pendingDebts, withPendingDebts } from "./pending-debt";
-import { isQueueableSale, queuedSaleDebt, queuedSaleTotal } from "./queued-sale";
+import { isQueueableSale, queuedSaleAwaitsTransfer, queuedSaleDebt, queuedSaleTotal } from "./queued-sale";
 
 const item = (quantity, unitPrice, extra = {}) => ({ line: { productId: "p", unitName: "cái", quantity, invoiceUnitPrice: unitPrice, ...extra }, net: extra.net ?? unitPrice });
 const sale = (items, payment, extra = {}) => ({
@@ -40,6 +40,16 @@ test("change handed back is no credit, an overpayment kept is; quotes owe nothin
   expect(queuedSaleDebt(queued(sale(goods, { method: "credit", amount: 0 }, { mode: "quote" })))).toBe(0);
 });
 
+test("a transfer pays like cash, and only it waits for the money to be seen", () => {
+  const goods = [item(1, 100_000)];
+  const transfer = sale(goods, { method: "bank_transfer", amount: 60_000 });
+  expect(queuedSaleDebt(queued(transfer))).toBe(40_000);
+  expect(queuedSaleAwaitsTransfer(transfer)).toBe(true);
+  for (const payment of [{ method: "cash", amount: 60_000 }, { method: "credit", amount: 0 }]) {
+    expect(queuedSaleAwaitsTransfer(sale(goods, payment))).toBe(false);
+  }
+});
+
 test("the total is the one the cashier saw, else worked out with discount, tax and shipping", () => {
   const payload = sale([item(2, 100_000, { net: 90_000 })], { method: "cash", amount: 0 }, { discount: 30_000, taxRate: 10, shippingFee: 5_000 });
   expect(queuedSaleTotal(queued(payload))).toBe(170_000);
@@ -55,11 +65,12 @@ test("a sale is queued only when the server will take it from this cashier", () 
   const cashier = { canOverridePrices: false, maxDiscountPercent: 10 };
   for (const payload of [plain, discounted, repriced]) expect(isQueueableSale(payload, manager)).toBe(true);
   expect(isQueueableSale(plain, {})).toBe(true);
+  expect(isQueueableSale({ ...plain, payment: { method: "bank_transfer", amount: 100_000 } }, {})).toBe(true);
   expect(isQueueableSale(discounted, cashier)).toBe(true);
   expect(isQueueableSale({ ...discounted, discount: 1_000 }, cashier)).toBe(false);
   expect(isQueueableSale(discounted, {})).toBe(false);
   expect(isQueueableSale(repriced, cashier)).toBe(false);
-  for (const extra of [{ posDraftId: "d" }, { source: {} }, { paymentPending: true }, { payment: { method: "bank_transfer", amount: 1 } }]) {
+  for (const extra of [{ posDraftId: "d" }, { source: {} }, { paymentPending: true }, { payment: { method: "card", amount: 1 } }]) {
     expect(isQueueableSale({ ...plain, ...extra }, manager)).toBe(false);
   }
 });

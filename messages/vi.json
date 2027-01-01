@@ -1349,6 +1349,7 @@
         "booked": "Đặt hàng",
         "delivering": "Đang giao",
         "paid": "Đã thanh toán",
+        "awaitingTransfer": "Chờ xác nhận tiền",
         "due": "Còn phải thu",
         "returned": "Đã trả hàng",
         "cancelled": "Đã hủy",
@@ -2854,8 +2855,11 @@
       "noAmount": "Nhập số tiền chuyển khoản lớn hơn 0.",
       "noAccount": "Chưa có tài khoản nhận tiền đang bật, nên không có mã QR. Thêm tài khoản trong Cài đặt để sổ quỹ biết tiền vào đâu.",
       "bankWithoutQr": "Ngân hàng này chưa có mã VietQR.",
-      "onlineRequired": "Thanh toán chuyển khoản cần có kết nối mạng.",
-      "connectionLost": "Mất kết nối nên chưa rõ hóa đơn đã lưu chưa. Bấm thanh toán lại, hóa đơn không bị lưu hai lần."
+      "offlineHint": "Đang mất kết nối. Đơn sẽ được lưu trên máy và đánh dấu chờ xác nhận tiền. Xem app ngân hàng trước khi giao hàng.",
+      "awaiting": "Chờ xác nhận tiền",
+      "confirm": "Đã nhận tiền",
+      "confirmTitle": "Đã nhận được {amount}?",
+      "confirmBody": "Chỉ xác nhận khi tiền đã vào tài khoản. Hóa đơn sẽ không còn dấu chờ xác nhận tiền."
     },
     "saveQuote": "Lưu báo giá",
     "placeBooking": "Đặt hàng",

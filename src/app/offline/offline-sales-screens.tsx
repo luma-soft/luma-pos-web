@@ -7,7 +7,7 @@ import { useProductCatalog } from "@/components/product-catalog-provider";
 import type { OutboxOrder } from "@/lib/offline/pos-store";
 import { pendingDebtOf, pendingDebtTotal, withPendingDebts } from "@/lib/offline/pending-debt";
 import { useOfflineQueue } from "@/lib/offline/use-offline-queue";
-import { queuedSaleTime, queuedSaleTotal, type QueuedSalePayload } from "@/lib/offline/queued-sale";
+import { queuedSaleAwaitsTransfer, queuedSaleTime, queuedSaleTotal, type QueuedSalePayload } from "@/lib/offline/queued-sale";
 import { useQueueErrorText } from "@/lib/offline/use-queue-error-text";
 import {
   enqueuePayment,
@@ -83,7 +83,7 @@ function OrderRows({ orders, onOpen }: { orders: OfflineOrderRow[]; onOpen: Open
           onLongPress={() => {}}
           labels={{
             walkIn: t("orders.walkIn"),
-            status: t(`mobile.invoices.status.${orderMobileStatusKey(order.status, order.paymentStatus)}`),
+            status: t(`mobile.invoices.status.${orderMobileStatusKey(order.status, order.paymentStatus, order.awaitingTransfer)}`),
             itemSummary: orderItemSummary(order, t),
             select: t("mobile.invoices.select"),
           }}
@@ -118,6 +118,7 @@ function PendingOutboxSection({ queue, customers, inset = true }: { queue: Outbo
                   <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ios-label-secondary">
                     {mobileDocumentTimestamp(time, locale)}{products ? ` · ${products}` : ""}
                   </span>
+                  {queuedSaleAwaitsTransfer(payload) && <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-orange">{t("pos.payMethods.bank_transfer")} · {t("pos.transfer.awaiting")}</span>}
                   {item.failed && <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-red">{errorText(item.failReason)}</span>}
                 </span>
                 <span className="shrink-0 text-right">
@@ -397,6 +398,7 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, o
           time={mobileDocumentTimestamp(order.createdAt, locale)}
           status={order.status}
           paymentStatus={!isQuote && !cancelled ? order.paymentStatus : undefined}
+          awaitingTransfer={order.awaitingTransfer}
           total={total}
         >
           {order.projectName && <p className="mt-2 text-[13px] text-ios-label-secondary">{t("orders.cols.project")}: {order.projectName}</p>}

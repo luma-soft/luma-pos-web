@@ -14,13 +14,15 @@ import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 const CARD = "rounded-[22px] bg-surface p-ios-inset";
 const STATUS_LABELS = ["completed", "cancelled", "returned", "draft", "quote", "confirmed", "delivering", "merged"];
 
-export function OrderMobileSummaryCard({ code, customer, time, status, paymentStatus, total, children }: {
+export function OrderMobileSummaryCard({ code, customer, time, status, paymentStatus, awaitingTransfer = false, total, children }: {
   code: string;
   customer: ReactNode;
   time: ReactNode;
   status: string;
   /** Omit for documents that take no payment (quotes, cancelled orders). */
   paymentStatus?: string;
+  /** Sold offline by transfer; nobody has confirmed the money yet. */
+  awaitingTransfer?: boolean;
   total: number;
   children?: ReactNode;
 }) {
@@ -36,8 +38,8 @@ export function OrderMobileSummaryCard({ code, customer, time, status, paymentSt
           {t(`mobile.orderDetail.status.${STATUS_LABELS.includes(status) ? status : "draft"}` as never)}
         </span>
         {paymentStatus !== undefined && (
-          <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", paymentStatus === "paid" ? "bg-ios-green/12 text-ios-green" : "bg-ios-orange/12 text-ios-orange")}>
-            {t(`mobile.orderDetail.payment.${paymentStatus === "paid" ? "paid" : paymentStatus === "partial" || paymentStatus === "deposit" ? "partial" : "unpaid"}`)}
+          <span className={cn("inline-flex h-[25px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold", paymentStatus === "paid" && !awaitingTransfer ? "bg-ios-green/12 text-ios-green" : "bg-ios-orange/12 text-ios-orange")}>
+            {awaitingTransfer ? t("pos.transfer.awaiting") : t(`mobile.orderDetail.payment.${paymentStatus === "paid" ? "paid" : paymentStatus === "partial" || paymentStatus === "deposit" ? "partial" : "unpaid"}`)}
           </span>
         )}
         <FitText className="block min-w-0 grow basis-[100px] truncate text-right text-[20px] font-bold tabular-nums text-ios-accent" minScale={0.7}>{formatCurrency(total)}</FitText>

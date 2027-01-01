@@ -15,6 +15,7 @@ import { getPrintTemplate, getPrintTemplatesForDoc } from "@/lib/print/template"
 import type { ShareablePrintDocType } from "@/lib/print/share-document";
 import { OrderStatusBadge, PaymentStatusBadge } from "../status-badges";
 import {
+  AwaitingTransfer,
   BookingCreateOrderButton,
   InvoicePaymentWatch,
   OrderActions,
@@ -39,6 +40,7 @@ import { productDisplayName } from "@/lib/products/variant-presentation";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { MobileDetailNav } from "@/components/mobile-detail-nav";
 import { mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
+import { isAwaitingTransfer } from "@/lib/payments/awaiting-transfer";
 import { MANAGER_ROLES, SALES_ACCESS_ROLES } from "@/lib/auth/roles";
 
 export async function OrderDetailPanel({
@@ -83,6 +85,7 @@ export async function OrderDetailPanel({
   // Quick edits from the detail modal: date (managers) and user note (sales staff).
   const canQuickEditDate = !cancelled && (MANAGER_ROLES as readonly string[]).includes(context.role);
   const canQuickEditNote = !cancelled && (SALES_ACCESS_ROLES as readonly string[]).includes(context.role);
+  const canConfirmTransfer = (SALES_ACCESS_ROLES as readonly string[]).includes(context.role);
   const sourceKind = isQuote ? "quote" : isBooking ? "booking" : "invoice";
   const shareDocType: ShareablePrintDocType | null = cancelled
     ? null
@@ -203,6 +206,8 @@ export async function OrderDetailPanel({
   const actionGroups = <>{secondaryActions}{primaryActions}</>;
   // The native "…" menu lists everyday actions first and destructive ones (cancel) last.
   const mobileActions = <>{primaryActions}{secondaryActions}</>;
+  // Sold offline by transfer, until the bank or a person says the money is there.
+  const awaits = (payment: (typeof order.payments)[number]) => !cancelled && isAwaitingTransfer(payment);
   const lastPaymentMethod = order.payments.length > 0 ? order.payments[order.payments.length - 1]?.method : null;
 
   return (
@@ -223,6 +228,7 @@ export async function OrderDetailPanel({
           )}
           status={order.status}
           paymentStatus={!isQuote && !cancelled ? order.paymentStatus : undefined}
+          awaitingTransfer={order.payments.some(awaits)}
           total={total}
         >
           {(mergedSource && order.replacedByOrderId) || completedReturns > 0 ? (
@@ -299,6 +305,7 @@ export async function OrderDetailPanel({
                     <div className="mt-0.5 text-[13px] text-ios-label-secondary">
                       {[mobileDocumentTimestamp(payment.createdAt, locale), payment.reference, payment.note].filter(Boolean).join(" · ")}
                     </div>
+                    {awaits(payment) && <AwaitingTransfer paymentId={payment.id} amount={Number(payment.amount)} canConfirm={canConfirmTransfer} />}
                   </div>
                   <FitText className="block max-w-[50%] shrink-0 truncate text-[15px] font-semibold tabular-nums text-ios-green" minScale={0.75}>+ {formatCurrency(Number(payment.amount))}</FitText>
                 </div>
@@ -326,7 +333,7 @@ export async function OrderDetailPanel({
             </h2>
             <span className="text-sm font-semibold text-slate-500">{order.code}</span>
             <OrderStatusBadge status={order.status} />
-            {!isQuote && !cancelled && <PaymentStatusBadge status={order.paymentStatus} />}
+            {!isQuote && !cancelled && <PaymentStatusBadge status={order.paymentStatus} awaitingTransfer={order.payments.some(awaits)} />}
             {mergedSource && order.replacedByOrderId && (
               <Link href={Routes.order(order.replacedByOrderId)} className="text-xs font-semibold text-primary-600 hover:underline">
                 Xem đơn gộp
@@ -458,6 +465,7 @@ export async function OrderDetailPanel({
                         {[payment.reference, payment.note].filter(Boolean).join(" · ")}
                       </p>
                     )}
+                    {awaits(payment) && <AwaitingTransfer paymentId={payment.id} amount={Number(payment.amount)} canConfirm={canConfirmTransfer} />}
                   </div>
                 ))}
               </div>
@@ -470,6 +478,7 @@ export async function OrderDetailPanel({
                         <td className="px-3 py-3">{t(`pos.payMethods.${payment.method}` as never)}</td>
                         <td className="px-3 py-3 text-slate-500">
                           {[payment.reference, payment.note].filter(Boolean).join(" · ")}
+                          {awaits(payment) && <AwaitingTransfer paymentId={payment.id} amount={Number(payment.amount)} canConfirm={canConfirmTransfer} />}
                         </td>
                         <td className="px-3 py-3 text-right tabular-nums font-semibold text-ok">+ {formatCurrency(Number(payment.amount))}</td>
                       </tr>

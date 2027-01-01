@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 // importing these directly shipped them with every screen. The server still
 // renders them into the HTML; they become interactive once their chunk loads.
 export const OrderActions = dynamic(() => import("./order-actions").then((m) => m.OrderActions));
+export const AwaitingTransfer = dynamic(() => import("./awaiting-transfer").then((m) => m.AwaitingTransfer));
 export const PaymentForm = dynamic(() => import("./order-actions").then((m) => m.PaymentForm));
 export const InvoicePaymentWatch = dynamic(() => import("./invoice-payment-watch").then((m) => m.InvoicePaymentWatch));
 export const UnmergeOrderButton = dynamic(() => import("./order-actions").then((m) => m.UnmergeOrderButton));

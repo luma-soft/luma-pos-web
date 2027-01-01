@@ -2862,11 +2862,6 @@ export function PosClient({
     const connectionJustLost = offlineQueueable && currentTimestamp() - connectionLostAtRef.current < CONNECTION_RETRY_MS;
     // Offline: chỉ xếp những đơn có thể gửi an toàn qua hàng đợi POS.
     if (isOffline() || connectionJustLost) {
-      if (payMethod === "bank_transfer") {
-        setSubmittingMode(null);
-        setError(t("pos.transfer.onlineRequired"));
-        return;
-      }
       if (!offlineQueueable) {
         setSubmittingMode(null);
         setError(t(offlineSyncEnabled ? "pos.errors.onlineRequired" : "pos.errors.offlineSyncDisabled"));
@@ -2958,11 +2953,6 @@ export function PosClient({
       // This QR already paid a saved invoice; whatever is collected next needs its own.
       if (res.error === "payments.errors.transferAlreadySaved") patchActive({ transferReference: createTransferReference() });
     } else {
-      if (payMethod === "bank_transfer") {
-        setSubmittingMode(null);
-        setError(t("pos.transfer.connectionLost"));
-        return;
-      }
       // mất mạng giữa chừng → xếp hàng offline
       await queueOffline(submittedPayload);
     }
@@ -3066,6 +3056,7 @@ export function PosClient({
   // to the cashier with its message instead of being retried in a loop.
   const canAutoSaveTransfer = transferQrVisible && !submitting && !refreshingPricing && !pricingRoutePending
     && cart.length > 0 && Boolean(data.warehouse) && !partialNeedsCustomer;
+  const savesTransferOffline = offlineSyncEnabled && (!serverReachable || !online);
   const saveReceivedTransfer = (reference: string, amount: number) => {
     const key = `${reference}:${amount}`;
     if (savedTransferRef.current === key) return;
@@ -4293,6 +4284,7 @@ export function PosClient({
                   reference={transferReference}
                   canSave={canAutoSaveTransfer}
                   onReceived={saveReceivedTransfer}
+                  offline={savesTransferOffline}
                 />
               )}
 
@@ -4502,6 +4494,7 @@ export function PosClient({
                 reference={transferReference}
                 canSave={canAutoSaveTransfer}
                 onReceived={saveReceivedTransfer}
+                offline={savesTransferOffline}
               />
             ) : refundAccountPicker("mobile"),
           }}
