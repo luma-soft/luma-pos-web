@@ -399,7 +399,7 @@ export function OrdersTable({
         />
       ),
       required: true,
-      width: "44px",
+      width: "40px",
       align: "center",
       render: (order) => (
         <OrderSelectionCheckbox
@@ -423,7 +423,7 @@ export function OrdersTable({
       key: "date",
       label: t("orders.cols.date"),
       defaultVisible: true,
-      width: "160px",
+      width: "138px",
       render: (order) => (
         <span className="text-slate-500">{formatDate(order.createdAt)}</span>
       ),
@@ -449,8 +449,9 @@ export function OrdersTable({
       label: t("orders.cols.total"),
       defaultVisible: true,
       align: "right",
-      width: "150px",
-      cellClassName: "font-semibold",
+      width: "130px",
+      // No left padding: amounts of a billion and more still fit.
+      cellClassName: "pl-0 font-semibold",
       render: (order) => formatCurrency(Number(order.total)),
     },
     {
@@ -458,11 +459,11 @@ export function OrdersTable({
       label: t("orders.cols.remaining"),
       defaultVisible: true,
       align: "right",
-      width: "150px",
+      width: "130px",
       cellClassName: (order) => {
         const remaining = order.amountDue;
         return remaining > 0 && order.status !== "cancelled" && order.status !== "merged"
-          ? "font-semibold text-er"
+          ? "pl-0 font-semibold text-er"
           : "text-slate-400";
       },
       render: (order) => {
@@ -485,7 +486,7 @@ export function OrdersTable({
       key: "status",
       label: t("orders.cols.status"),
       defaultVisible: true,
-      width: "130px",
+      width: "152px",
       render: (order) => <OrderStatusBadge status={order.status} />,
     },
   ];
@@ -500,7 +501,7 @@ export function OrdersTable({
         rows={rows}
         columns={columns}
         getRowId={(order) => order.id}
-        minWidth="1010px"
+        minWidth="990px"
         onRowClick={openOrder}
         rowClickMode="row"
         rowClassName={(order) =>

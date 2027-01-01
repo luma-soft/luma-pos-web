@@ -361,7 +361,8 @@ export function OrdersFilterDrawer({ values }: { values: OrdersFilterValues }) {
   return (
     <>
       <ListSearchFilterBar
-        className="mb-4"
+        // From xl the order table's batch buttons sit on this line: keep their width free.
+        className="mb-4 xl:pr-[656px]"
         search={<form action={Routes.Sales}>
           <input type="hidden" name="tab" value="orders" />
           {values.customerId && (

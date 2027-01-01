@@ -262,7 +262,10 @@ export function DataTableShell<T>({
   /** Makes the full desktop row clickable while preserving links and controls inside it. */
   rowClickMode?: "column" | "row";
   toolbar?: ReactNode;
-  /** Đặt toolbar ở góc trên bảng mà không chiếm chiều cao dòng (desktop). */
+  /**
+   * Đặt toolbar ngang hàng thanh tìm kiếm phía trên bảng (từ 1280px); hẹp hơn thì nằm dòng riêng.
+   * Thanh tìm kiếm phải chừa chỗ bên phải (ví dụ orders-filter-drawer.tsx).
+   */
   toolbarFloating?: boolean;
   /** Tắt menu mặc định khi màn hình đã có bộ chọn cột riêng trên toolbar. */
   showColumnMenu?: boolean;
@@ -437,7 +440,7 @@ export function DataTableShell<T>({
 
   return (
     <div className={cn("relative flex min-h-0 w-full min-w-0 flex-col", embedded && "rounded-b-[inherit]")}>
-      {toolbar && <div className={cn("mb-2 flex flex-wrap items-center justify-end gap-2", toolbarFloating && "lg:absolute lg:-top-[56px] lg:right-0 lg:mb-0")}>{toolbar}</div>}
+      {toolbar && <div className={cn("mb-2 flex flex-wrap items-center justify-end gap-2", toolbarFloating && "xl:absolute xl:-top-[56px] xl:right-0 xl:mb-0")}>{toolbar}</div>}
 
       {rows.length === 0 && empty ? (
         <div
