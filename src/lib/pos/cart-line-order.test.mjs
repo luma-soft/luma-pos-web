@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dragTargetIndex, movePosCartLine, upsertPosCartLine } from "./cart-line-order";
+import { dragTargetIndex, movePosCartLine, restorePosCartLine, upsertPosCartLine } from "./cart-line-order";
 
 describe("POS cart line ordering", () => {
   test("places a newly added product at the top", () => {
@@ -51,5 +51,23 @@ describe("POS cart line dragging", () => {
     expect(dragTargetIndex(rows, 2, -50)).toBe(2);
     expect(dragTargetIndex(rows, 2, -51)).toBe(1);
     expect(dragTargetIndex(rows, 2, -160)).toBe(0);
+  });
+});
+
+describe("undoing a removed POS cart line", () => {
+  const lines = [{ key: "a" }, { key: "b" }, { key: "c" }];
+
+  test("puts the line back where it was", () => {
+    for (const [index, removed] of lines.entries()) {
+      expect(restorePosCartLine(lines.filter((line) => line !== removed), removed, index)).toEqual(lines);
+    }
+  });
+
+  test("keeps the line when the cart became shorter", () => {
+    expect(restorePosCartLine([{ key: "a" }], { key: "c" }, 2)).toEqual([{ key: "a" }, { key: "c" }]);
+  });
+
+  test("does not add a line that is already there", () => {
+    expect(restorePosCartLine(lines, lines[1], 1)).toBe(lines);
   });
 });

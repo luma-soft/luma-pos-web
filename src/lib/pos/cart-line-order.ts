@@ -38,3 +38,9 @@ export function dragTargetIndex(rows: readonly { top: number; height: number }[]
   }
   return target;
 }
+
+/** Puts a removed line back where it was. Returns the same array when it is already there. */
+export function restorePosCartLine<T extends { key: string }>(lines: T[], removed: T, index: number): T[] {
+  if (lines.some((line) => line.key === removed.key)) return lines;
+  return [...lines.slice(0, index), removed, ...lines.slice(index)];
+}

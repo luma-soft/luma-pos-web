@@ -2939,6 +2939,8 @@
       "return_quick": "Trả nhanh {n}",
       "return_invoice": "Trả HĐ {n}"
     },
+    "lineRemoved": "Đã xóa {name}",
+    "undo": "Hoàn tác",
     "draftActions": {
       "menu": "Thao tác hóa đơn",
       "menuFor": "Thao tác {name}",

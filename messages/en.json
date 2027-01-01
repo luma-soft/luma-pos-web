@@ -2939,6 +2939,8 @@
       "return_quick": "Quick return {n}",
       "return_invoice": "Invoice return {n}"
     },
+    "lineRemoved": "Removed {name}",
+    "undo": "Undo",
     "draftActions": {
       "menu": "Invoice actions",
       "menuFor": "Actions for {name}",

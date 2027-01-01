@@ -176,6 +176,9 @@ export function ProductSearchPicker<T>({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const requestGateRef = useRef(new ProductSearchRequestGate());
+  // Only a row reached with the arrow keys is chosen by Enter ahead of the typed
+  // code: the list can also open under a resting mouse pointer.
+  const arrowActiveRef = useRef(false);
   const listboxId = useId();
 
   const availableItems = useMemo(
@@ -289,6 +292,43 @@ export function ProductSearchPicker<T>({
     return true;
   }
 
+  // Enter with a typed code, which is also how a USB or Bluetooth barcode reader
+  // ends a scan: an exact code adds its product at once, without waiting for the
+  // list. Otherwise a single result is added, and several highlight the first.
+  async function submitQuery(input: HTMLInputElement) {
+    const code = input.value.trim();
+    if (!code || !scan) return;
+    // The next scan types over this one.
+    input.select();
+    let found: readonly T[];
+    try {
+      found = await loadItems(code);
+    } catch {
+      return; // The list shows the failed search itself.
+    }
+    const phone = isPhoneFullScreen();
+    const exact = pickScannedItem(code, found, scan);
+    const only = !phone && found.length === 1 && !isItemDisabled?.(found[0]) ? found[0] : null;
+    const item = exact ?? only;
+    const unchanged = input.value.trim() === code;
+    if (item) {
+      onSelect(item);
+      if (!unchanged) return;
+      // Keep the cursor in the field: the next scan arrives as typing.
+      onQueryChange("");
+      if (!phone) {
+        setOpen(false);
+        setActiveIndex(-1);
+      }
+      return;
+    }
+    if (phone || !unchanged || found.length === 0) return;
+    setItems(found);
+    setSearching(false);
+    arrowActiveRef.current = true;
+    setActiveIndex(Math.max(0, found.findIndex((result) => !isItemDisabled?.(result))));
+  }
+
   function select(item: T) {
     if (!shouldSelectProductSearchItem({
       selected: isItemSelected?.(item) ?? false,
@@ -315,11 +355,17 @@ export function ProductSearchPicker<T>({
       event.preventDefault();
       if (!open) setOpen(true);
       if (visibleItems.length === 0) return;
+      arrowActiveRef.current = true;
       setActiveIndex((current) => nextProductSearchActiveIndex(
         current,
         visibleItems.length,
         event.key === "ArrowDown" ? "next" : "previous",
       ));
+      return;
+    }
+    if (event.key === "Enter" && scan && !event.nativeEvent.isComposing && query.trim() && !(activeIndex >= 0 && arrowActiveRef.current)) {
+      event.preventDefault();
+      void submitQuery(event.currentTarget);
       return;
     }
     if (event.key === "Enter" && open && activeIndex >= 0) {
@@ -383,6 +429,7 @@ export function ProductSearchPicker<T>({
         aria-activedescendant={activeOptionId}
         value={query}
         onChange={(event) => {
+          arrowActiveRef.current = false;
           setActiveIndex(-1);
           setFailed(false);
           if (!event.target.value.trim()) setSearching(false);
@@ -497,7 +544,10 @@ export function ProductSearchPicker<T>({
                     role="option"
                     aria-selected={selected}
                     aria-disabled={isItemDisabled?.(item) || undefined}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    onMouseEnter={() => {
+                      arrowActiveRef.current = false;
+                      setActiveIndex(index);
+                    }}
                     onMouseDown={(event) => {
                       // Nested quantity/price controls must be focusable; the
                       // default-prevention is only for row clicks so selecting

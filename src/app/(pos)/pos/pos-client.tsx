@@ -128,7 +128,7 @@ import { PosPrintPreviewScreen } from "@/components/pos/pos-print-preview-screen
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { buildExpectedPosPricing, requestPosOrder } from "@/lib/pos/checkout-pricing";
 import { defaultPosSellableUnitName, isPosUnitSellable, resolvePosCartUnit } from "@/lib/pos/cart-unit";
-import { movePosCartLine, upsertPosCartLine } from "@/lib/pos/cart-line-order";
+import { movePosCartLine, restorePosCartLine, upsertPosCartLine } from "@/lib/pos/cart-line-order";
 import { useLineReorder } from "@/components/pos/use-line-reorder";
 import { canAddCatalogProductsToPosDraft, canEditPriceBookForPosDraft } from "@/lib/pos/catalog-add-policy";
 import {
@@ -1573,6 +1573,12 @@ export function PosClient({
     const timer = window.setTimeout(() => setPriceBookNotice(""), 6000);
     return () => window.clearTimeout(timer);
   }, [priceBookNotice]);
+  const [removedLine, setRemovedLine] = useState<{ draftId: string; line: CartLine; index: number } | null>(null);
+  useEffect(() => {
+    if (!removedLine) return;
+    const timer = window.setTimeout(() => setRemovedLine(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [removedLine]);
   const searchableProducts = useMemo(() => flattenProducts(data.products), [data.products]);
   const productById = useMemo(() => new Map(searchableProducts.map((product) => [product.id, product])), [searchableProducts]);
   const cameraQuoteProductGroups = useMemo(() => ({
@@ -2598,7 +2604,27 @@ export function PosClient({
   }
 
   function setQty(key: string, qty: number) {
-    setCart((c) => c.map((l) => (l.key === key ? { ...l, quantity: clampLineQuantity(l, qty) } : l)).filter((l) => isReturnDraft || l.quantity > 0));
+    const line = cart.find((l) => l.key === key);
+    if (!isReturnDraft && line && clampLineQuantity(line, qty) <= 0) {
+      removeLine(key);
+      return;
+    }
+    setCart((c) => c.map((l) => (l.key === key ? { ...l, quantity: clampLineQuantity(l, qty) } : l)));
+  }
+
+  /** Removes the line at once and offers to put it back for a few seconds. */
+  function removeLine(key: string) {
+    const index = cart.findIndex((l) => l.key === key);
+    if (index < 0) return;
+    setRemovedLine({ draftId: activeId, line: cart[index], index });
+    setCart((c) => c.filter((l) => l.key !== key));
+  }
+
+  function undoRemoveLine() {
+    if (!removedLine) return;
+    const { draftId, line, index } = removedLine;
+    setInvoices((list) => list.map((inv) => inv.id === draftId ? { ...inv, cart: restorePosCartLine(inv.cart, line, index) } : inv));
+    setRemovedLine(null);
   }
 
   function clampLineQuantity(line: CartLine, qty: number) {
@@ -3046,6 +3072,7 @@ export function PosClient({
   }
 
   const submitActiveDraft = () => {
+    setRemovedLine(null);
     return isReturnDraft
       ? submitReturn()
       : submitOrder(isQuoteDraft ? "quote" : isBookingDraft ? "booking" : "sale");
@@ -3366,7 +3393,7 @@ export function PosClient({
                   <button
                     type="button"
                     disabled={isCameraQuoteDraft}
-                    onClick={() => setCart((current) => current.filter((item) => item.key !== l.key))}
+                    onClick={() => removeLine(l.key)}
                     className="-mr-3 -mt-2.5 grid size-11 shrink-0 place-items-center text-ios-label/70 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label={t("mobile.pos.removeLine")}
                   >
@@ -3374,21 +3401,16 @@ export function PosClient({
                   </button>
                 </div>
                 <div className="mt-3 flex items-center gap-2">
+                  {/* The unit sits under the price so that both amounts get the width
+                      they need for tens of millions. */}
                   <button
                     type="button"
                     disabled={isCameraQuoteDraft}
                     onClick={() => openLineEditorScreen(l.key)}
-                    className={cn("min-w-0 flex-1 text-left text-[15px] font-bold tabular-nums", belowPurchasePrice && "text-ios-red")}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    <FitText className="block truncate" minScale={0.85}>{formatCurrency(eff.price)}</FitText>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isCameraQuoteDraft}
-                    onClick={() => openLineEditorScreen(l.key)}
-                    className="w-[74px] shrink-0 truncate text-center text-[13px] text-ios-label-secondary"
-                  >
-                    {l.unitName}
+                    <FitText className={cn("block truncate text-[15px] font-bold tabular-nums", belowPurchasePrice && "text-ios-red")} minScale={0.7}>{formatCurrency(eff.price)}</FitText>
+                    <span className="block truncate text-[13px] text-ios-label-secondary">{l.unitName}</span>
                   </button>
                   <PosLineStepper
                     value={l.quantity}
@@ -3400,13 +3422,13 @@ export function PosClient({
                     increaseLabel={t("mobile.pos.increase")}
                     quantityLabel={t("mobile.pos.quantity")}
                   />
-                  <FitText className="block min-w-0 flex-1 truncate text-right text-[15px] font-bold tabular-nums" minScale={0.85}>{formatCurrency(posLineTotal(l.quantity, eff.price))}</FitText>
+                  <FitText className="block min-w-0 flex-1 truncate text-right text-[15px] font-bold tabular-nums" minScale={0.7}>{formatCurrency(posLineTotal(l.quantity, eff.price))}</FitText>
                 </div>
               </div>
               {/* Below 1440px the name keeps its own line; the controls wrap under it. */}
               <div className="hidden items-center gap-2 px-3 py-2 lg:flex max-[1439px]:flex-wrap max-[1439px]:justify-end max-[1439px]:gap-y-1">
                 <span className="w-5 text-center text-xs text-slate-400 shrink-0 tabular-nums">{idx + 1}</span>
-                <button disabled={isCameraQuoteDraft} onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))} className="text-slate-400 hover:text-er shrink-0 disabled:cursor-not-allowed disabled:opacity-40">
+                <button disabled={isCameraQuoteDraft} onClick={() => removeLine(l.key)} aria-label={t("mobile.pos.removeLine")} className="text-slate-400 hover:text-er shrink-0 disabled:cursor-not-allowed disabled:opacity-40">
                   <Trash2 className="w-4 h-4" />
                 </button>
                 <span className="w-24 text-sm text-slate-400 shrink-0 truncate">{l.product.sku ?? ""}</span>
@@ -3567,7 +3589,7 @@ export function PosClient({
                     note: l.note ?? "",
                     onNoteChange: (note) => setLineNote(l.key, note),
                     onRemove: () => {
-                      setCart((current) => current.filter((item) => item.key !== l.key));
+                      removeLine(l.key);
                       setEditKey(null);
                     },
                   } : undefined}
@@ -3699,6 +3721,16 @@ export function PosClient({
           </button>
         </div>
       )}
+      {removedLine?.draftId === activeId && (
+        <div className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[95] flex justify-center lg:bottom-20 lg:right-[clamp(420px,42vw,560px)] lg:top-auto" role="status">
+          <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-xl bg-slate-800 pl-4 pr-1 text-sm font-medium text-white shadow-e2 dark:border dark:border-slate-600 lg:w-auto">
+            <span className="min-w-0 flex-1 truncate">{t("pos.lineRemoved", { name: productDisplayName(removedLine.line.product) })}</span>
+            <button type="button" onClick={undoRemoveLine} className="min-h-11 shrink-0 rounded-lg px-3 font-bold text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+              {t("pos.undo")}
+            </button>
+          </div>
+        </div>
+      )}
       {/* The offline shell shows the connection and what waits itself. */}
       {serverReachable && (!online || pending > 0 || syncing || offlineSaved) && (
         <div className="absolute top-2 left-1/2 w-max -translate-x-1/2 z-50 text-xs font-medium" style={{ maxWidth: "calc(100% - 1rem)" }} role="status">
@@ -3721,7 +3753,7 @@ export function PosClient({
         <div className={cn("fixed inset-x-0 bottom-(--mobile-tabbar-space) z-50 flex items-center gap-2 border-t border-border bg-surface px-ios-inset py-3 lg:hidden", keyboardInset > 0 && "hidden")}>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold text-ios-label-secondary">{t("mobile.pos.itemCount", { count: cart.length })}</div>
-            <div className="truncate text-[20px] font-bold leading-7 tabular-nums">{formatCurrency(total)}</div>
+            <FitText className="block truncate text-[20px] font-bold leading-7 tabular-nums" minScale={0.7}>{formatCurrency(total)}</FitText>
           </div>
           <span className="h-[52px] w-px shrink-0 bg-border" aria-hidden="true" />
           <div className="relative shrink-0">
