@@ -1129,6 +1129,8 @@
  "pos.quickLine",
  "pos.quoteAmount",
  "pos.quotePricingDetails",
+ "pos.recentlySold",
+ "pos.recentlySoldHint",
  "pos.reorder.handle",
  "pos.reorder.hint",
  "pos.reorder.moved",

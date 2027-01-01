@@ -102,6 +102,8 @@ export type ProductSearchPickerProps<T> = {
   inputClassName?: string;
   surfaceClassName?: string;
   inputAriaLabel?: string;
+  /** Put the cursor in the field when the page opens on a computer. */
+  focusOnDesktop?: boolean;
   testId?: string;
   /**
    * Phones: open as a full-screen product search (iOS POSProductSearch) with a
@@ -121,6 +123,8 @@ export type ProductSearchPickerProps<T> = {
     backLabel: string;
     doneLabel: string;
     selectedCount: number;
+    /** Order total at the end of a lower "done" button. */
+    total?: string;
     /** LumaSearchFilterBar trailing actions (iOS POS search: the "+" create button). */
     trailingActions?: ReactNode;
   };
@@ -156,6 +160,7 @@ export function ProductSearchPicker<T>({
   inputClassName,
   surfaceClassName,
   inputAriaLabel,
+  focusOnDesktop = false,
   testId,
   mobileFullScreen,
   scan,
@@ -180,6 +185,18 @@ export function ProductSearchPicker<T>({
   // code: the list can also open under a resting mouse pointer.
   const arrowActiveRef = useRef(false);
   const listboxId = useId();
+  const quietFocusRef = useRef(false);
+
+  // At a counter the page opens ready for a code; the list waits for typing.
+  useEffect(() => {
+    if (!focusOnDesktop || !window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    quietFocusRef.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+    quietFocusRef.current = false;
+    // Only when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const availableItems = useMemo(
     () => (query.trim() ? items : browseItems).slice(0, resultLimit),
@@ -437,6 +454,7 @@ export function ProductSearchPicker<T>({
           onQueryChange(event.target.value);
         }}
         onFocus={() => {
+          if (quietFocusRef.current) return;
           setActiveIndex(-1);
           setFailed(false);
           setSearching(false);
@@ -567,14 +585,18 @@ export function ProductSearchPicker<T>({
         </div>
       )}
       {fullScreen && mobileFullScreen && mobileFullScreen.selectedCount > 0 && (
-        <div className={cn("border-t border-border bg-surface px-ios-inset pt-3 lg:hidden", viewportFrame?.keyboardOpen ? "pb-3" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
+        <div className={cn("border-t border-border bg-surface px-ios-inset lg:hidden", mobileFullScreen.total ? "pt-2" : "pt-3", viewportFrame?.keyboardOpen ? (mobileFullScreen.total ? "pb-2" : "pb-3") : "pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
           <button
             type="button"
             onClick={() => close()}
-            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ios-accent text-[17px] font-bold text-white"
+            className={cn(
+              "flex w-full items-center gap-2 rounded-[14px] bg-ios-accent text-[17px] font-bold text-white",
+              mobileFullScreen.total ? "h-11 px-4" : "h-[52px] justify-center",
+            )}
           >
             {mobileFullScreen.doneLabel}
             <span className="rounded-full bg-white/25 px-2 text-[15px] tabular-nums">{mobileFullScreen.selectedCount}</span>
+            {mobileFullScreen.total && <span className="ml-auto truncate tabular-nums">{mobileFullScreen.total}</span>}
           </button>
         </div>
       )}

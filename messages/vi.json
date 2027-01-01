@@ -2508,6 +2508,7 @@
       "bank_transfer": "Chuyển khoản",
       "credit": "Công nợ",
       "received": "Khách thanh toán",
+      "exactAmount": "Đủ tiền",
       "change": "Tiền thừa",
       "remaining": "Còn phải thu",
       "fullDebtNotice": "Toàn bộ đơn sẽ ghi công nợ cho khách.",
@@ -2882,6 +2883,8 @@
     },
     "dragToReorder": "Kéo để sắp xếp",
     "unit": "ĐVT",
+    "recentlySold": "Bán gần đây",
+    "recentlySoldHint": "Chạm để thêm, hoặc tìm và quét mã ở trên.",
     "lineNotePlaceholder": "Ghi chú sản phẩm…",
     "orderNotePlaceholder": "Ghi chú đơn hàng…",
     "cameraQuote": {

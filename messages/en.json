@@ -2508,6 +2508,7 @@
       "bank_transfer": "Transfer",
       "credit": "On credit",
       "received": "Customer pays",
+      "exactAmount": "Exact",
       "change": "Change",
       "remaining": "Remaining",
       "fullDebtNotice": "The full order will be recorded as customer debt.",
@@ -2882,6 +2883,8 @@
     },
     "dragToReorder": "Drag to reorder",
     "unit": "Unit",
+    "recentlySold": "Recently sold",
+    "recentlySoldHint": "Tap to add, or search and scan above.",
     "lineNotePlaceholder": "Product note…",
     "orderNotePlaceholder": "Order note…",
     "cameraQuote": {

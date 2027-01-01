@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useRef, type ReactNode } from "react";
+import { useId, useState, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Banknote, Check, ChevronLeft, ChevronRight, FileSearch, Loader2, QrCode, UserRound, type LucideIcon } from "lucide-react";
+import { Banknote, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, Loader2, QrCode, UserRound, type LucideIcon } from "lucide-react";
 import { MobileActionSheet } from "@/components/mobile-detail-nav";
+import { CashSuggestionButtons } from "@/components/pos/cash-suggestion-buttons";
 import { useHideMobileTabBar } from "@/components/mobile-tabbar-visibility";
 import { MoneyInput } from "@/components/ui/money-input";
 import { NumberInput } from "@/components/ui/number-input";
+import { checkoutDetailsSummary } from "@/lib/pos/checkout-details-summary";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 
@@ -42,6 +44,8 @@ type Payment = {
     onChange: (value: number) => void;
     isCredit: boolean;
     owedNotice: string | null;
+    /** Cash: the exact amount, offered with rounder ones. */
+    exactCash?: number | null;
     /** Amount still to collect; differs from the total when editing a paid invoice. */
     due?: number;
     /** Paid-invoice edit summary (already paid / excess handling). */
@@ -70,6 +74,8 @@ export function PosMobileCheckout({
   payment,
   notice,
   timeField,
+  timeSummary,
+  detailsInitiallyOpen = false,
   extras,
   printTemplates,
   printTemplateId,
@@ -88,8 +94,12 @@ export function PosMobileCheckout({
   pricing: Pricing;
   payment: Payment | null;
   notice?: ReactNode;
-  /** Sale/return time card, shown under the total like CheckoutSheet.swift. */
+  /** Sale/return time, inside the details box like CheckoutSheet.swift. */
   timeField?: ReactNode;
+  /** Names the time, or shows the chosen one, while the details box is closed. */
+  timeSummary: { label: string; value: string };
+  /** Quotations take no payment here, so their details open at once. */
+  detailsInitiallyOpen?: boolean;
   /** Web-only fields (project, delivery time, hold…) kept below the native sections. */
   extras?: ReactNode;
   printTemplates: { id: string; name: string }[];
@@ -110,6 +120,22 @@ export function PosMobileCheckout({
   const checkoutRef = useRef<HTMLDivElement>(null);
   useModalLayer({ onEscape: onBack, elementRef: checkoutRef });
   const { adjustments, total } = pricing;
+  const detailsId = useId();
+  const [detailsOpen, setDetailsOpen] = useState(detailsInitiallyOpen);
+  const detailsSummary = checkoutDetailsSummary([
+    timeSummary,
+    ...(adjustments
+      ? [
+          { label: t("discount"), amount: adjustments.discountAmount },
+          ...(adjustments.tax ? [{ label: t("vatRate"), amount: adjustments.tax.amount }] : []),
+          { label: t("shipping"), amount: adjustments.shippingFee },
+        ]
+      : [
+          { label: t("subtotal") },
+          { label: t("discount"), amount: pricing.refund?.discount },
+          { label: t("vatRate"), amount: pricing.refund?.tax },
+        ].filter((field) => field.amount !== 0)),
+  ], formatCurrency);
   const template = printTemplates.find((item) => item.id === printTemplateId);
 
   return (
@@ -136,58 +162,76 @@ export function PosMobileCheckout({
           <div className="text-[15px] font-extrabold">{t(adjustments ? "total" : "refundTotal")}</div>
           <div className="mt-1 text-[30px] font-black leading-9 tabular-nums">{formatCurrency(total)}</div>
         </section>
-        {timeField && <section className={card}>{timeField}</section>}
-
-        <fieldset className={cn("min-w-0", card)}>
-          <h2 className="text-[13px] font-extrabold uppercase text-ios-label-tertiary">{pricing.heading}</h2>
-          <SummaryRow className="mt-2.5" label={t("subtotal")} value={formatCurrency(pricing.subtotal)} />
-          {pricing.refund && pricing.refund.discount > 0 && (
-            <SummaryRow className="mt-1.5 text-ios-green" label={t("discount")} value={`-${formatCurrency(pricing.refund.discount)}`} />
-          )}
-          {pricing.refund && pricing.refund.tax > 0 && (
-            <SummaryRow className="mt-1.5" label={tc("pos.tax")} value={formatCurrency(pricing.refund.tax)} />
-          )}
-          {adjustments && (
-            <>
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                <div className="grid h-[50px] grid-cols-2 rounded-full bg-ios-accent/10 p-1" role="radiogroup" aria-label={t("discountType")}>
-                  {(["pct", "vnd"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="radio"
-                      aria-checked={adjustments.discountMode === mode}
-                      onClick={() => adjustments.discountMode !== mode && adjustments.onDiscountMode(mode)}
-                      data-button-radius="pill"
-                      className={cn("rounded-full text-[15px] font-medium", adjustments.discountMode === mode ? "bg-ios-accent text-white" : "text-ios-label")}
-                    >
-                      {mode === "pct" ? "%" : "₫"}
-                    </button>
-                  ))}
-                </div>
-                <AmountBox
-                  label={t("discountValue")}
-                  mode={adjustments.discountMode}
-                  value={adjustments.discountInput}
-                  onChange={adjustments.onDiscountInput}
-                />
+        {/* POSCheckoutDetailsBox: everything that is rarely changed, closed until needed. */}
+        <section className={card}>
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls={detailsId}
+            onClick={() => setDetailsOpen((open) => !open)}
+            className="-m-3.5 flex w-[calc(100%+1.75rem)] items-center gap-3 p-3.5 text-left"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-semibold leading-[22px]">{pricing.heading}</span>
+              {!detailsOpen && <span className="mt-0.5 line-clamp-2 text-[13px] leading-[18px] text-ios-label-secondary">{detailsSummary}</span>}
+            </span>
+            <ChevronDown className={cn("size-5 shrink-0 text-ios-label-secondary transition-transform", detailsOpen && "rotate-180")} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+          {detailsOpen && (
+            <div id={detailsId} className="mt-3.5 space-y-3">
+              {timeField && <div className="border-b border-border pb-3">{timeField}</div>}
+              <fieldset className="min-w-0">
+              <SummaryRow label={t("subtotal")} value={formatCurrency(pricing.subtotal)} />
+              {pricing.refund && pricing.refund.discount > 0 && (
+                <SummaryRow className="mt-1.5 text-ios-green" label={t("discount")} value={`-${formatCurrency(pricing.refund.discount)}`} />
+              )}
+              {pricing.refund && pricing.refund.tax > 0 && (
+                <SummaryRow className="mt-1.5" label={tc("pos.tax")} value={formatCurrency(pricing.refund.tax)} />
+              )}
+              {adjustments && (
+                <>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <div className="grid h-[50px] grid-cols-2 rounded-full bg-ios-accent/10 p-1" role="radiogroup" aria-label={t("discountType")}>
+                      {(["pct", "vnd"] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="radio"
+                          aria-checked={adjustments.discountMode === mode}
+                          onClick={() => adjustments.discountMode !== mode && adjustments.onDiscountMode(mode)}
+                          data-button-radius="pill"
+                          className={cn("rounded-full text-[15px] font-medium", adjustments.discountMode === mode ? "bg-ios-accent text-white" : "text-ios-label")}
+                        >
+                          {mode === "pct" ? "%" : "₫"}
+                        </button>
+                      ))}
+                    </div>
+                    <AmountBox
+                      label={t("discountValue")}
+                      mode={adjustments.discountMode}
+                      value={adjustments.discountInput}
+                      onChange={adjustments.onDiscountInput}
+                    />
+                  </div>
+                  <div className={cn("mt-2.5 grid gap-2.5", adjustments.tax && "grid-cols-2")}>
+                    {adjustments.tax && <AmountBox label={t("vatRate")} mode="pct" value={adjustments.tax.rate} onChange={adjustments.tax.onRate} />}
+                    <AmountBox label={t("shippingFee")} mode="vnd" value={adjustments.shippingFee} onChange={adjustments.onShippingFee} />
+                  </div>
+                  <div className="mt-3 space-y-1.5 border-t border-border pt-3">
+                    <SummaryRow label={t("discount")} value={`-${formatCurrency(adjustments.discountAmount)}`} className="text-ios-green" />
+                    {adjustments.tax && <SummaryRow label={adjustments.tax.label} value={formatCurrency(adjustments.tax.amount)} />}
+                    <SummaryRow label={t("shipping")} value={formatCurrency(adjustments.shippingFee)} />
+                  </div>
+                </>
+              )}
+              <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3 text-[17px] font-bold text-ios-accent">
+                <span>{t(adjustments ? "total" : "refundTotal")}</span>
+                <span className="tabular-nums">{formatCurrency(total)}</span>
               </div>
-              <div className={cn("mt-2.5 grid gap-2.5", adjustments.tax && "grid-cols-2")}>
-                {adjustments.tax && <AmountBox label={t("vatRate")} mode="pct" value={adjustments.tax.rate} onChange={adjustments.tax.onRate} />}
-                <AmountBox label={t("shippingFee")} mode="vnd" value={adjustments.shippingFee} onChange={adjustments.onShippingFee} />
-              </div>
-              <div className="mt-3 space-y-1.5 border-t border-border pt-3">
-                <SummaryRow label={t("discount")} value={`-${formatCurrency(adjustments.discountAmount)}`} className="text-ios-green" />
-                {adjustments.tax && <SummaryRow label={adjustments.tax.label} value={formatCurrency(adjustments.tax.amount)} />}
-                <SummaryRow label={t("shipping")} value={formatCurrency(adjustments.shippingFee)} />
-              </div>
-            </>
+              </fieldset>
+            </div>
           )}
-          <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3 text-[17px] font-bold text-ios-accent">
-            <span>{t(adjustments ? "total" : "refundTotal")}</span>
-            <span className="tabular-nums">{formatCurrency(total)}</span>
-          </div>
-        </fieldset>
+        </section>
 
         {notice && <div className={cn(card, "text-[15px] text-ios-label-secondary")}>{notice}</div>}
 
@@ -277,6 +321,7 @@ export function PosMobileCheckout({
 function PaidSection({ total, paid }: { total: number; paid: NonNullable<Payment["paid"]> }) {
   const t = useTranslations("mobile.checkout");
   const amount = paid.isCredit ? 0 : paid.value;
+  const progressRef = useRef<HTMLDivElement>(null);
   const settled = !paid.isCredit && amount >= total && amount > 0;
   return (
     <section className={cn(card, "space-y-2.5")}>
@@ -286,11 +331,30 @@ function PaidSection({ total, paid }: { total: number; paid: NonNullable<Payment
         <p className="rounded-[14px] border border-ios-orange/25 bg-ios-orange/10 p-3 text-[15px] font-semibold text-ios-orange">{t("fullDebtNotice")}</p>
       ) : (
         <div className={inputBox}>
-          <MoneyInput value={paid.value} onChange={(value) => paid.onChange(value ?? 0)} placeholder="0" aria-label={t("received")} className={inputText} />
+          <MoneyInput
+            value={paid.value}
+            onChange={(value) => paid.onChange(value ?? 0)}
+            // Keep the change to give back above the keyboard while typing.
+            onFocus={() => window.setTimeout(() => progressRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 400)}
+            placeholder="0"
+            aria-label={t("received")}
+            className={inputText}
+          />
           <span className="text-[15px] text-ios-label-secondary" aria-hidden="true">đ</span>
         </div>
       )}
-      <div className={cn(
+      {!paid.isCredit && paid.exactCash != null && (
+        <CashSuggestionButtons
+          exact={paid.exactCash}
+          value={paid.value}
+          onPick={paid.onChange}
+          buttonClassName={(selected) => cn(
+            "min-h-11 !rounded-[12px] px-1 text-[14px] font-semibold tracking-tight",
+            selected ? "bg-ios-accent text-white" : "bg-ios-accent/12 text-ios-accent",
+          )}
+        />
+      )}
+      <div ref={progressRef} className={cn(
         "flex items-center justify-between gap-3 rounded-[14px] border p-3 text-[15px] font-bold",
         settled ? "border-ios-green/25 bg-ios-green/10 text-ios-green" : "border-border bg-canvas text-ios-label-secondary",
       )}>

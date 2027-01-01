@@ -124,6 +124,11 @@ import {
 import { nextRequest, type UnansweredRequest } from "@/lib/pos/unanswered-request";
 import { buildPosOrderItemPayload } from "@/lib/pos/order-item-payload";
 import { PosMobileCheckout } from "@/components/pos/pos-mobile-checkout";
+import { CashSuggestionButtons } from "@/components/pos/cash-suggestion-buttons";
+import { PosRecentlySold } from "@/components/pos/pos-recently-sold";
+import { usePosShortcuts } from "@/components/pos/use-pos-shortcuts";
+import { formatCheckoutTime } from "@/lib/pos/checkout-details-summary";
+import { recentlySoldResults } from "@/lib/pos/recently-sold";
 import { PosPrintPreviewScreen } from "@/components/pos/pos-print-preview-screen";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { buildExpectedPosPricing, requestPosOrder } from "@/lib/pos/checkout-pricing";
@@ -783,6 +788,7 @@ export function PosClient({
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   // Phones edit a cart line on a full-screen editor (iOS POSLineEditor); desktop keeps the popover.
   const [editScreen, setEditScreen] = useState(false);
+  const editOriginalRef = useRef<CartLine | null>(null);
   const addMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [addMenuPosition, setAddMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [printSize, setPrintSize] = useState<PaperSize | null>(null); // đang in phiếu tạm
@@ -2035,6 +2041,8 @@ export function PosClient({
   const paidOffset = isPaidInvoiceEdit ? settlement.alreadyPaid : 0;
   const paidFieldDefault = paidOffset + amountDue;
   const paidFieldValue = paidInput ?? paidFieldDefault;
+  // The full amount makes the field follow the total again.
+  const pickPaid = (value: number) => setPaidInput(value === paidFieldDefault ? null : value);
   const paidBelowCollected = isPaidInvoiceEdit && payMethod !== "credit" && paidFieldValue < paidOffset - 0.5;
   const paid = payMethod === "credit" ? 0 : Math.max(0, paidFieldValue - paidOffset);
   const payableAmount = Math.min(Math.max(0, paid), amountDue);
@@ -2541,8 +2549,16 @@ export function PosClient({
   }
 
   function openLineEditorScreen(key: string) {
+    editOriginalRef.current = cart.find((line) => line.key === key) ?? null;
     setEditScreen(true);
     setEditKey(key);
+  }
+
+  /** Closing the phone editor without "Done" puts the line back as it was. */
+  function cancelLineEditorScreen() {
+    const original = editOriginalRef.current;
+    if (original) setCart((lines) => lines.map((line) => (line.key === original.key ? original : line)));
+    setEditKey(null);
   }
 
   function setLineNote(key: string, note: string) {
@@ -3071,6 +3087,8 @@ export function PosClient({
     }
   }
 
+  usePosShortcuts(!phone);
+
   const submitActiveDraft = () => {
     setRemovedLine(null);
     return isReturnDraft
@@ -3285,6 +3303,10 @@ export function PosClient({
     </>
   );
 
+  const recentlySold = cart.length === 0 && !isCameraQuoteDraft && !isReturnDraft && canAddCatalogProducts
+    ? recentlySoldResults(browseSearchResults, 8)
+    : [];
+
   // Danh sách dòng hàng đã chọn — hiển thị ở khu chính (giống KiotViet).
   const orderLinesPanel = (
     <div className="mb-16 flex flex-1 flex-col min-h-0 overflow-hidden rounded-xl border border-border bg-surface lg:mb-0 max-lg:mb-20 max-lg:overflow-visible max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent">
@@ -3297,7 +3319,20 @@ export function PosClient({
       </div>
       <span className="sr-only" role="status">{reorderMessage}</span>
       <div ref={lineListRef} className="flex-1 overflow-auto">
-        {cart.length === 0 && (
+        {recentlySold.length > 0 && (
+          <PosRecentlySold
+            items={recentlySold.map((result) => ({
+              key: `${result.product.id}:${result.unitName ?? "variants"}`,
+              name: productDisplayName(result.product),
+              price: result.product.isVariantParent || result.unitName == null
+                ? priceLabelFor(result.product, priceBook)
+                : `${formatCurrency(unitPriceFor(result.product, result.alternateUnit, priceBook, data.priceBooks))}${posUnitSuffix(result.unitName)}`,
+              thumbnail: <PosProductThumbnail product={result.product} />,
+              onAdd: () => selectProduct(result.product, result.unitName),
+            }))}
+          />
+        )}
+        {cart.length === 0 && recentlySold.length === 0 && (
           /* iOS empty order: accent magnifier, heavy title; tapping focuses search. */
           <button
             type="button"
@@ -3309,7 +3344,7 @@ export function PosClient({
             <span className="text-[15px] text-ios-label-secondary">{t("mobile.pos.emptyMessage")}</span>
           </button>
         )}
-        {cart.length === 0 && (
+        {cart.length === 0 && recentlySold.length === 0 && (
           <div className="grid min-h-52 place-items-center px-6 py-12 text-center max-lg:hidden">
             <div>
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-300">
@@ -3351,6 +3386,23 @@ export function PosClient({
           const linePriceBookName = l.isQuickLine || l.priceBook === undefined
             ? null
             : data.priceBooks.find((book) => (book.isDefault ? "" : book.id) === l.priceBook)?.name ?? "Giá Chung";
+          const noteField = (
+            <textarea
+              rows={1}
+              value={l.note ?? ""}
+              onChange={(e) => setLineNote(l.key, e.target.value)}
+              onInput={(e) => {
+                const el = e.currentTarget;
+                el.style.height = "auto";
+                // scrollHeight excludes the border; border-box height must include it
+                // or the field shrinks by 2px on the first keystroke.
+                const border = el.offsetHeight - el.clientHeight;
+                el.style.height = `${Math.min(el.scrollHeight + border, 64)}px`;
+              }}
+              placeholder={t("pos.lineNotePlaceholder")}
+              className="block min-h-4 max-h-16 min-w-0 max-w-xl flex-1 resize-none overflow-y-auto rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-left text-xs leading-4 text-slate-600 outline-none [scrollbar-width:none] focus:border-primary-600 focus:bg-primary-50/30 dark:text-slate-300 [&::-webkit-scrollbar]:hidden dark:focus:bg-primary-950/20 placeholder:text-slate-500 dark:placeholder:text-slate-400"
+            />
+          );
           return (
             <div
               key={l.key}
@@ -3374,12 +3426,12 @@ export function PosClient({
                   >
                     <PosLineThumbnail product={l.product} />
                     <span className="min-w-0 flex-1">
-                      <FitText className={cn("line-clamp-2 text-[15px] font-semibold leading-5", stockInsufficient && "text-ios-red")}>
+                      <span className={cn("block break-words text-[15px] font-semibold leading-5", stockInsufficient && "text-ios-red")}>
                         {productDisplayName(l.product)}
                         {l.isQuickLine && (
                           <span className="ml-1.5 inline-flex rounded-full bg-ios-orange/12 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-ios-orange">{t("pos.quickLine.badge")}</span>
                         )}
-                      </FitText>
+                      </span>
                       <span className={cn("mt-1 block text-[13px]", stockManaged && (stockInsufficient || lineStock <= 0) ? "text-ios-red" : "text-ios-label-secondary")}>
                         {stockManaged
                           ? t("mobile.pos.stock", { stock: formatNumber(lineOnHand / (l.unitMultiplier || 1)), unit: l.unitName })
@@ -3425,10 +3477,10 @@ export function PosClient({
                   <FitText className="block min-w-0 flex-1 truncate text-right text-[15px] font-bold tabular-nums" minScale={0.7}>{formatCurrency(posLineTotal(l.quantity, eff.price))}</FitText>
                 </div>
               </div>
-              {/* Below 1440px the name keeps its own line; the controls wrap under it. */}
-              <div className="hidden items-center gap-2 px-3 py-2 lg:flex max-[1439px]:flex-wrap max-[1439px]:justify-end max-[1439px]:gap-y-1">
+              {/* Below 1440px the name keeps its own line; the note and the controls share the next. */}
+              <div className="hidden items-center gap-2 px-3 py-2 lg:flex max-[1439px]:flex-wrap max-[1439px]:gap-y-0.5 max-[1439px]:py-1.5">
                 <span className="w-5 text-center text-xs text-slate-400 shrink-0 tabular-nums">{idx + 1}</span>
-                <button disabled={isCameraQuoteDraft} onClick={() => removeLine(l.key)} aria-label={t("mobile.pos.removeLine")} className="text-slate-400 hover:text-er shrink-0 disabled:cursor-not-allowed disabled:opacity-40">
+                <button disabled={isCameraQuoteDraft} onClick={() => removeLine(l.key)} aria-label={t("mobile.pos.removeLine")} className="-mx-2 grid size-8 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-surface-2 hover:text-er disabled:cursor-not-allowed disabled:opacity-40">
                   <Trash2 className="w-4 h-4" />
                 </button>
                 <span className="w-24 text-sm text-slate-400 shrink-0 truncate">{l.product.sku ?? ""}</span>
@@ -3440,12 +3492,12 @@ export function PosClient({
                     disabled={isCameraQuoteDraft || cart.length < 2}
                     title={t("pos.reorder.hint")}
                     aria-label={t("pos.reorder.handle", { name: productDisplayName(l.product), position: idx + 1, total: cart.length })}
-                    className="-ml-2 -mr-1.5 grid h-11 shrink-0 cursor-grab touch-none select-none place-items-center rounded pl-2 pr-1.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:cursor-grabbing disabled:cursor-default disabled:opacity-40 disabled:hover:text-slate-400 dark:hover:text-slate-200"
+                    className="-ml-2 -mr-1.5 grid h-11 max-[1439px]:pointer-fine:h-7 shrink-0 cursor-grab touch-none select-none place-items-center rounded pl-2 pr-1.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:cursor-grabbing disabled:cursor-default disabled:opacity-40 disabled:hover:text-slate-400 dark:hover:text-slate-200"
                   >
                     <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                   {l.isQuickLine ? (
-                    <span className={cn("inline-flex min-h-11 min-w-11 items-center gap-2 text-left text-sm font-medium whitespace-normal break-words", stockInsufficient && "text-er")}>
+                    <span className={cn("inline-flex min-h-11 max-[1439px]:pointer-fine:min-h-7 min-w-11 items-center gap-2 text-left text-sm font-medium whitespace-normal break-words", stockInsufficient && "text-er")}>
                       {productDisplayName(l.product)}
                       <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">{t("pos.quickLine.badge")}</span>
                     </span>
@@ -3455,7 +3507,7 @@ export function PosClient({
                       target="_blank"
                       rel="noopener noreferrer"
                       className={cn(
-                        "inline-flex min-h-11 min-w-11 items-center text-left text-sm font-medium whitespace-normal break-words hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
+                        "inline-flex min-h-11 max-[1439px]:pointer-fine:min-h-7 min-w-11 items-center text-left text-sm font-medium whitespace-normal break-words hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
                         stockInsufficient && "text-er",
                       )}
                     >
@@ -3464,6 +3516,7 @@ export function PosClient({
                   )}
                   {m2 > 0 && <span className="shrink-0 text-xs text-primary-600">≈{m2.toFixed(1)}m²</span>}
                 </div>
+                <div className="hidden min-w-24 flex-1 pl-14 max-[1439px]:flex">{noteField}</div>
                 {unitOptions.length > 0 && (
                   <Select
                     value={l.unitName}
@@ -3525,36 +3578,22 @@ export function PosClient({
                 <span className="w-28 shrink-0 text-right text-base font-bold leading-6 tabular-nums">{formatCurrency(posLineTotal(l.quantity, eff.price))}</span>
               </div>
               <div className={cn(
-                "hidden items-start gap-2 px-3 pb-0 lg:flex",
+                "hidden items-start gap-2 px-3 pb-0 min-[1440px]:flex",
                 // A return line shows the sold quantity below its stepper.
                 // Reserve that vertical space here instead of making the stepper
                 // wrapper taller, which would misalign it with the unit picker.
-                isReturnDraft ? "mt-2" : "-mt-2 max-[1439px]:mt-0",
+                isReturnDraft ? "mt-2" : "-mt-2",
               )}>
                 <span className="w-5 shrink-0" />
                 <span className="w-4 shrink-0" />
-                <span className="w-24 shrink-0 max-[1439px]:hidden" />
+                <span className="w-24 shrink-0" />
                 <div className={cn(
                   "min-w-0 flex flex-1 items-start gap-1.5",
                   // Keep a line note clear of the returned-quantity suffix.
                   isReturnDraft ? "min-[1440px]:pr-[21.5rem]" : "min-[1440px]:pr-[17rem]",
                 )}>
                   <span className="w-3.5 shrink-0" />
-                  <textarea
-                    rows={1}
-                    value={l.note ?? ""}
-                    onChange={(e) => setLineNote(l.key, e.target.value)}
-                    onInput={(e) => {
-                      const el = e.currentTarget;
-                      el.style.height = "auto";
-                      // scrollHeight excludes the border; border-box height must include it
-                      // or the field shrinks by 2px on the first keystroke.
-                      const border = el.offsetHeight - el.clientHeight;
-                      el.style.height = `${Math.min(el.scrollHeight + border, 64)}px`;
-                    }}
-                    placeholder={t("pos.lineNotePlaceholder")}
-                    className="block min-h-4 max-h-16 min-w-0 max-w-xl flex-1 resize-none overflow-y-auto rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-left text-xs leading-4 text-slate-400 outline-none [scrollbar-width:none] focus:border-primary-600 focus:bg-primary-50/30 [&::-webkit-scrollbar]:hidden dark:focus:bg-primary-950/20 placeholder:text-slate-300 dark:placeholder:text-slate-600"
-                  />
+                  {noteField}
                 </div>
               </div>
               {editKey === l.key && (
@@ -3588,6 +3627,7 @@ export function PosClient({
                     onUnitChange: (unitName) => changeUnit(l.key, unitName),
                     note: l.note ?? "",
                     onNoteChange: (note) => setLineNote(l.key, note),
+                    onCancel: cancelLineEditorScreen,
                     onRemove: () => {
                       removeLine(l.key);
                       setEditKey(null);
@@ -3926,13 +3966,16 @@ export function PosClient({
               keepOpenOnSelect
               open={browsing}
               onOpenChange={setBrowsing}
-              placeholder={t("mobile.pos.searchPrompt")}
+              placeholder={phone ? t("mobile.pos.searchPrompt") : `${t("mobile.pos.searchPrompt")} (F3)`}
+              inputAriaLabel={t("mobile.pos.searchPrompt")}
+              focusOnDesktop
               mobileFullScreen={{
                 title: t("mobile.pos.productSearchTitle"),
                 subtitle: t("mobile.pos.productSearchSubtitle"),
                 backLabel: t("common.back"),
                 doneLabel: t("mobile.invoices.selectDone"),
                 selectedCount: cart.length,
+                total: formatCurrency(total),
                 // iOS POSProductSearchView: "+" beside the search field opens the product kind picker.
                 trailingActions: (
                   <ProductCreateMenu
@@ -3977,10 +4020,11 @@ export function PosClient({
                 return (
                   <ProductSearchResultLayout
                     selected={Boolean(line)}
+                    compact
                     leading={<PosProductThumbnail product={p} />}
                     summary={(
                       <>
-                        <div className={cn(productSearchNameClass, "whitespace-normal break-words font-medium")}>{productDisplayName(p)}{resultUnit == null ? "" : ` · ${resultUnit}`}</div>
+                        <div className={cn(productSearchNameClass, "whitespace-normal break-words font-medium max-lg:line-clamp-none")}>{productDisplayName(p)}{resultUnit != null && <span className="max-lg:hidden"> · {resultUnit}</span>}</div>
                         {p.isVariantParent ? (
                           <div className={productSearchMetaClass}>{children.length} SKU con</div>
                         ) : null}
@@ -4174,11 +4218,12 @@ export function PosClient({
         {/* customer + bảng giá */}
         <div className="p-3 border-b border-border space-y-2">
           <div className="flex gap-2">
-            <div className="flex flex-1 min-w-0">
+            <div className="flex flex-1 min-w-0" data-pos-customer>
               <Combobox
                 value={customerId}
                 onChange={changeCustomer}
-                placeholder={t("pos.walkInCustomer")}
+                placeholder={`${t("pos.walkInCustomer")} (F4)`}
+                ariaLabel={t("orders.cols.customer")}
                 className="min-w-0 flex-1"
                 options={customerOptions.map((c) => ({ value: c.id, label: c.name, hint: c.phone ?? undefined }))}
                 actionLabel={t("customers.createNew")}
@@ -4271,7 +4316,7 @@ export function PosClient({
                     type="button"
                     onClick={() => selectPayMethod(m)}
                     className={cn(
-                      "py-1.5 rounded-lg text-xs font-medium border",
+                      "min-h-10 rounded-lg px-1 text-sm font-medium border",
                       payMethod === m
                         ? "bg-primary-600 text-white border-primary-600"
                         : "border-border text-slate-600 dark:text-slate-300"
@@ -4296,7 +4341,7 @@ export function PosClient({
                     type="button"
                     onClick={() => selectPayMethod(m)}
                     className={cn(
-                      "py-1.5 rounded-lg text-xs font-medium border",
+                      "min-h-10 rounded-lg px-1 text-sm font-medium border",
                       payMethod === m
                         ? "bg-primary-600 text-white border-primary-600"
                         : "border-border text-slate-600 dark:text-slate-300"
@@ -4337,6 +4382,18 @@ export function PosClient({
                     </span>
                   )}
                 </div>
+              {payMethod === "cash" && (
+                <CashSuggestionButtons
+                  exact={paidFieldDefault}
+                  value={paidFieldValue}
+                  onPick={pickPaid}
+                  className="gap-1.5"
+                  buttonClassName={(selected) => cn(
+                    "min-h-8 rounded-md border px-1 text-xs font-medium",
+                    selected ? "border-primary-600 text-primary-700 dark:text-primary-300" : "border-border text-slate-600 hover:bg-surface-2 dark:text-slate-300",
+                  )}
+                />
+              )}
               {owedNotice && <p className="text-xs text-warn text-right">{owedNotice}</p>}
               {paidBelowCollected && (
                 <p className="text-xs text-warn text-right">{t("pos.invoiceEdit.paidBelowCollected", { amount: formatCurrency(paidOffset) })}</p>
@@ -4414,11 +4471,14 @@ export function PosClient({
             </div>
             <button
               disabled={(isReturnDraft ? !hasReturnQuantity : cart.length === 0) || submitting || refreshingPricing || pricingRoutePending || !data.warehouse}
+              data-pos-submit
+              aria-keyshortcuts="F9"
               onClick={submitActiveDraft}
               className="col-span-2 flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-2 py-3 text-center text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50 lg:col-span-1 lg:min-h-0 lg:px-0 lg:text-base"
             >
               {submittingMode !== null && <Loader2 className="w-4 h-4 animate-spin" />}
                 {primaryActionLabel} · {formatCurrency(total)}
+                <kbd className="rounded border border-white/40 px-1 font-sans text-[11px] font-medium leading-4 max-lg:hidden">F9</kbd>
             </button>
           </div>
           {isEditMode && (
@@ -4489,8 +4549,8 @@ export function PosClient({
             onSelect: (method) => selectPayMethod(method),
             paid: isReturnDraft ? null : {
               value: paidFieldValue,
-              // Typing the full amount makes the field follow the total again.
-              onChange: (value) => setPaidInput(value === paidFieldDefault ? null : value),
+              onChange: pickPaid,
+              exactCash: payMethod === "cash" ? paidFieldDefault : null,
               // Change/remaining compare the entered total paid with the invoice total.
               due: total,
               // On "Ghi nợ" the amount row is hidden, so the excess choice sits on top.
@@ -4532,6 +4592,8 @@ export function PosClient({
           }}
           notice={isDraftEditMode ? t("pos.invoiceEdit.draftPaymentHint") : isMergeMode ? t("pos.invoiceEdit.mergeFootnote") : isEditMode ? t("pos.invoiceEdit.editFootnote") : undefined}
           timeField={saleTimeField}
+          timeSummary={{ label: isReturnDraft ? t("documentTime.return") : t("pos.saleTime"), value: formatCheckoutTime(saleTime) }}
+          detailsInitiallyOpen={isQuoteDraft}
           extras={(
             <>
               {checkoutExtras}
@@ -4834,6 +4896,8 @@ type LineEditorScreenProps = {
   onUnitChange: (unitName: string) => void;
   note: string;
   onNoteChange: (note: string) => void;
+  /** Leaves without keeping the changes. */
+  onCancel: () => void;
   onRemove: () => void;
 };
 
@@ -4855,7 +4919,7 @@ function LinePriceEditor({
   const t = useTranslations();
   const defaultBook = priceBooks.find((book) => book.isDefault) ?? priceBooks[0];
   const lineEditorRef = useRef<HTMLDivElement>(null);
-  useModalLayer({ onEscape: onClose, elementRef: lineEditorRef });
+  useModalLayer({ onEscape: screen?.onCancel ?? onClose, elementRef: lineEditorRef });
   const inheritedValue = "__invoice_price_book__";
   const [selectedBook, setSelectedBook] = useState(
     line.freeRestore
@@ -4989,8 +5053,8 @@ function LinePriceEditor({
         <div className="relative flex h-14 shrink-0 items-center justify-center px-4">
           <button
             type="button"
-            onClick={onClose}
-            aria-label={t("common.close")}
+            onClick={screen.onCancel}
+            aria-label={t("common.cancel")}
             data-button-radius="pill"
             className="absolute left-4 grid size-11 place-items-center rounded-full border border-border bg-surface text-ios-accent shadow-sm"
           >
@@ -5025,6 +5089,25 @@ function LinePriceEditor({
               <p className="mt-1 flex items-center gap-2 text-[15px] font-bold text-ios-red">
                 <AlertTriangle className="size-[18px] fill-current text-ios-red [&>path:not(:first-child)]:stroke-white" aria-hidden="true" />
                 {t("mobile.pos.stockWarning")}
+              </p>
+            )}
+          </section>
+          <section>
+            <span className={label}>{t("pos.priceEditor.unitPrice")}</span>
+            <MoneyInput
+              ref={priceInputRef}
+              value={editor.price}
+              onChange={setPrice}
+              disabled={editor.free}
+              aria-invalid={belowPurchasePrice}
+              className={cn(
+                "no-spinner h-[52px] w-full rounded-[14px] border-0 bg-surface px-3.5 text-right ![font-family:ui-monospace,SFMono-Regular,Menlo,monospace] !text-[29px] !font-extrabold",
+                belowPurchasePrice && "text-ios-red",
+              )}
+            />
+            {belowPurchasePrice && purchaseUnitPrice != null && (
+              <p role="alert" className="mt-2 text-[12px] font-semibold text-ios-orange">
+                {t("mobile.pos.priceBelowPurchase", { price: formatCurrency(resolved.sellPrice), purchase: formatCurrency(purchaseUnitPrice) })}
               </p>
             )}
           </section>
@@ -5068,25 +5151,6 @@ function LinePriceEditor({
                 ]}
               />
             </div>
-          </section>
-          <section>
-            <span className={label}>{t("pos.priceEditor.unitPrice")}</span>
-            <MoneyInput
-              ref={priceInputRef}
-              value={editor.price}
-              onChange={setPrice}
-              disabled={editor.free}
-              aria-invalid={belowPurchasePrice}
-              className={cn(
-                "no-spinner h-[52px] w-full rounded-[14px] border-0 bg-surface px-3.5 text-right ![font-family:ui-monospace,SFMono-Regular,Menlo,monospace] !text-[29px] !font-extrabold",
-                belowPurchasePrice && "text-ios-red",
-              )}
-            />
-            {belowPurchasePrice && purchaseUnitPrice != null && (
-              <p role="alert" className="mt-2 text-[12px] font-semibold text-ios-orange">
-                {t("mobile.pos.priceBelowPurchase", { price: formatCurrency(resolved.sellPrice), purchase: formatCurrency(purchaseUnitPrice) })}
-              </p>
-            )}
           </section>
           <section className={cn(card, "flex items-center gap-3 p-3.5")}>
             <div className="min-w-0 flex-1">

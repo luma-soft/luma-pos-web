@@ -42,6 +42,7 @@ export function ProductSearchResultLayout({
   showAddTile = true,
   desktopPriceWithControls = false,
   addTileIcon = "plus",
+  compact = false,
   className,
   ...props
 }: Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
@@ -58,6 +59,8 @@ export function ProductSearchResultLayout({
   desktopPriceWithControls?: boolean;
   /** "chevron" for rows that open a variant picker instead of adding. */
   addTileIcon?: "plus" | "chevron";
+  /** Phones: a 76pt row (POSProductSearchRow); a long name still makes it taller. */
+  compact?: boolean;
   className?: string;
 }) {
   const addTile = showAddTile && controls == null && !selected ? (
@@ -72,6 +75,7 @@ export function ProductSearchResultLayout({
       className={cn(
         "grid min-h-16 grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-2 text-left sm:flex sm:gap-3",
         "max-lg:flex max-lg:min-h-[104px] max-lg:gap-3 max-lg:px-3.5 max-lg:py-2",
+        compact && "max-lg:min-h-[76px] max-lg:py-1",
         selected ? "bg-primary-50 dark:bg-primary-950/40 max-lg:bg-ios-accent/[0.08] max-lg:dark:bg-ios-accent/[0.16]" : "cursor-pointer hover:bg-surface-2 max-lg:hover:bg-transparent max-lg:active:bg-black/[0.04] max-lg:dark:active:bg-white/[0.06]",
         className,
       )}
@@ -83,6 +87,7 @@ export function ProductSearchResultLayout({
         <div className={cn(
           "col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-auto sm:ml-auto sm:w-auto sm:shrink-0",
           "max-lg:w-[124px] max-lg:shrink-0 max-lg:flex-col max-lg:items-end max-lg:justify-center",
+          compact && "max-lg:gap-1",
         )}>
           {/* Desktop order: control, then price. Phones: price on top. */}
           {price != null && (
