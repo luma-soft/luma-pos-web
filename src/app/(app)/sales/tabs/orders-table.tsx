@@ -414,7 +414,9 @@ export function OrdersTable({
       key: "code",
       label: t("orders.cols.code"),
       required: true,
-      width: "132px",
+      // Full codes: the last characters are what tells orders apart.
+      width: "174px",
+      cellClassName: "pr-0",
       render: (order) => (
         <span className="font-semibold text-primary-600">{order.code}</span>
       ),
@@ -423,7 +425,8 @@ export function OrdersTable({
       key: "date",
       label: t("orders.cols.date"),
       defaultVisible: true,
-      width: "138px",
+      width: "132px",
+      cellClassName: "pr-0",
       render: (order) => (
         <span className="text-slate-500">{formatDate(order.createdAt)}</span>
       ),
@@ -477,7 +480,8 @@ export function OrdersTable({
       key: "payment",
       label: t("orders.cols.payment"),
       defaultVisible: true,
-      width: "150px",
+      width: "136px",
+      cellClassName: "pr-0",
       render: (order) => order.status === "cancelled" || order.status === "merged"
         ? <span className="text-slate-400">—</span>
         : <PaymentStatusBadge status={order.paymentStatus} awaitingTransfer={order.awaitingTransfer} />,
@@ -501,7 +505,7 @@ export function OrdersTable({
         rows={rows}
         columns={columns}
         getRowId={(order) => order.id}
-        minWidth="990px"
+        minWidth="1012px"
         onRowClick={openOrder}
         rowClickMode="row"
         rowClassName={(order) =>
