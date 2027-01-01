@@ -84,7 +84,12 @@ import {
 } from "@/lib/offline/pos-store";
 import { claimQueuedOrder, flushQueuedOrders } from "@/lib/offline/order-queue";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
+import { withPendingDebts } from "@/lib/offline/pending-debt";
+import { isQueueableSale, queuedSaleDebt, type SalePriceRights } from "@/lib/offline/queued-sale";
+import { noteServerChange } from "@/lib/offline/snapshot-refresh";
+import { useOfflineQueue } from "@/lib/offline/use-offline-queue";
 import {
+  CHECKOUT_TIMEOUT_MS,
   fetchSyncRelayReceipts,
   isRelayRejection,
   stableSyncEventId,
@@ -567,12 +572,19 @@ function makeClientId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function printTypeForMode(mode: Parameters<typeof createOrder>[0]["mode"]): "order" | "quote" | "booking" {
+  return mode === "quote" || mode === "booking" ? mode : "order";
+}
+
 /** Mã phiếu tạm theo thời gian (ngoài render scope — tránh lint react-compiler). */
 function makeTempSlipCode(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
   return `TT${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
+
+/** After a checkout without an answer, sales go straight to the device's queue this long. */
+const CONNECTION_RETRY_MS = 30_000;
 
 function currentTimestamp(): number {
   return Date.now();
@@ -656,6 +668,8 @@ export function PosClient({
   storeId,
   syncRelayEnabled,
   canRecoverLegacyOutbox,
+  priceRights = {},
+  serverReachable = true,
   data,
   transferAccounts = [],
   orderPrintTemplates,
@@ -673,6 +687,10 @@ export function PosClient({
   storeId: string;
   syncRelayEnabled: boolean;
   canRecoverLegacyOutbox: boolean;
+  /** Missing in copies saved for offline use by older versions. */
+  priceRights?: SalePriceRights;
+  /** False in the offline shell while the store's server does not answer, even on working Wi-Fi. */
+  serverReachable?: boolean;
   data: PosData;
   /** Enabled bank accounts a customer can transfer to, default first. */
   transferAccounts?: TransferAccount[];
@@ -722,6 +740,7 @@ export function PosClient({
   // The QR must be there the moment a transfer is chosen.
   useEffect(() => { void preloadQrEncoder(); }, []);
   const unansweredRequestRef = useRef<UnansweredRequest | null>(null);
+  const connectionLostAtRef = useRef(0);
   // Read out by screen readers after a line is moved.
   const [reorderMessage, setReorderMessage] = useState("");
   const phone = usePhoneLayout();
@@ -730,7 +749,24 @@ export function PosClient({
   const mobileInvoicePickerRef = useRef<HTMLDivElement>(null);
   useModalLayer({ open: mobileInvoicePickerOpen, onEscape: () => setMobileInvoicePickerOpen(false), elementRef: mobileInvoicePickerRef });
   const [keyboardInset, setKeyboardInset] = useState(0);
-  const [customerOptions, setCustomerOptions] = useState<PosCustomer[]>(() => data.customers);
+  /** Customers added and debts changed by sales here, until the server's list has them. */
+  const [customerChanges, setCustomerChanges] = useState<PosCustomer[]>([]);
+  const [changesBase, setChangesBase] = useState(data.customers);
+  if (changesBase !== data.customers) {
+    const listed = new Set(data.customers.map((item) => item.id));
+    setChangesBase(data.customers);
+    setCustomerChanges((changes) => changes.filter((item) => !listed.has(item.id)));
+  }
+  const customerOptions = useMemo(() => {
+    if (customerChanges.length === 0) return data.customers;
+    const changed = new Map(customerChanges.map((item) => [item.id, item]));
+    const listed = new Set(data.customers.map((item) => item.id));
+    return [
+      ...customerChanges.filter((item) => !listed.has(item.id)),
+      ...data.customers.map((item) => changed.get(item.id) ?? item),
+    ];
+  }, [customerChanges, data.customers]);
+  const changeCustomerRow = (next: PosCustomer) => setCustomerChanges((list) => [next, ...list.filter((item) => item.id !== next.id)]);
   const [customerCreateOpen, setCustomerCreateOpen] = useState(false);
   const [variantParent, setVariantParent] = useState<PosProduct | null>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -860,6 +896,8 @@ export function PosClient({
   const draftApiRetryPendingRef = useRef(false);
   const [draftApiRetryVersion, setDraftApiRetryVersion] = useState(0);
   const [draftHydrated, setDraftHydrated] = useState(Boolean(initialSourceInvoice));
+  const serverReachableRef = useRef(serverReachable);
+  useLayoutEffect(() => { serverReachableRef.current = serverReachable; }, [serverReachable]);
   const latestDraftStateRef = useRef({ invoices, activeId });
   useLayoutEffect(() => {
     latestDraftStateRef.current = { invoices, activeId };
@@ -886,17 +924,21 @@ export function PosClient({
         ? ensureInvoiceFirst(snapshot.drafts.map(normalizeInvoice))
         : [];
       let remoteRecords: POSOrderDraftRecord[] = [];
-      try {
-        const response = await fetch("/api/pos/order-drafts", {
-          cache: "no-store",
-          signal: AbortSignal.timeout(5_000),
-        });
-        if (response.ok) {
-          const body = await response.json() as { drafts?: POSOrderDraftRecord[] };
-          remoteRecords = Array.isArray(body.drafts) ? body.drafts : [];
+      // Without a server the wait would only replace goods added meanwhile;
+      // the refresh below picks shared drafts up once it answers.
+      if (serverReachableRef.current) {
+        try {
+          const response = await fetch("/api/pos/order-drafts", {
+            cache: "no-store",
+            signal: AbortSignal.timeout(5_000),
+          });
+          if (response.ok) {
+            const body = await response.json() as { drafts?: POSOrderDraftRecord[] };
+            remoteRecords = Array.isArray(body.drafts) ? body.drafts : [];
+          }
+        } catch {
+          // The local snapshot remains available when the shared service is offline.
         }
-      } catch {
-        // The local snapshot remains available when the shared service is offline.
       }
       if (cancelled) return;
       remoteRecords = orderSharedDraftRecords(remoteRecords);
@@ -1501,10 +1543,11 @@ export function PosClient({
     else clearInvoice(inv.id);
   }
 
-  const customer = useMemo(
-    () => customerOptions.find((c) => c.id === customerId) ?? null,
-    [customerId, customerOptions]
-  );
+  const { debts: queuedDebts } = useOfflineQueue(storageScope);
+  const customer = useMemo(() => {
+    const chosen = customerOptions.find((c) => c.id === customerId);
+    return chosen ? withPendingDebts([chosen], queuedDebts)[0] : null;
+  }, [customerId, customerOptions, queuedDebts]);
   // Price books end while the POS stays open.
   const [priceBookClock, setPriceBookClock] = useState(() => Date.now());
   useEffect(() => {
@@ -1764,6 +1807,11 @@ export function PosClient({
       : sortSearchProducts(data.products);
     return expandPosSearchUnitResults(sortSearchProducts(products));
   }, [catalogPosSearchCache, data.products, productCatalog.defaultSort, productCatalog.snapshot, sellableCatalogProducts, sortSearchProducts]);
+  /** Known to have no server; a dead connection not noticed yet still ends in a timeout. */
+  const isOffline = useCallback(
+    () => !serverReachable || (typeof navigator !== "undefined" && !navigator.onLine),
+    [serverReachable],
+  );
   const loadPosSearchResults = useCallback((query: string): readonly PosSearchUnitResult<PosProduct>[] | Promise<readonly PosSearchUnitResult<PosProduct>[]> => {
     // Search ranking stays primary; the configured sort breaks equal-relevance ties.
     const formatResults = (products: readonly PosProduct[]) => rankProductSearchUnitResults(
@@ -1787,7 +1835,7 @@ export function PosClient({
       });
     };
 
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (isOffline()) {
       return hasPosPriceComparison ? [] : getCatalogResults();
     }
     if (!hasPosPriceComparison && catalogProducts.length > 0) {
@@ -1800,7 +1848,7 @@ export function PosClient({
       priceBookId: hasPosPriceComparison ? effectivePosPriceBookId : undefined,
       retainedPriceBookIds,
     }).then(formatResults).catch(() => hasPosPriceComparison ? [] : getCatalogResults());
-  }, [cachedPosSearchProducts, catalogPosSearchCache, catalogProducts, effectivePosPriceBookId, hasPosPriceComparison, posPriceAgainst, posPriceCondition, retainedPriceBookIds]);
+  }, [cachedPosSearchProducts, catalogPosSearchCache, catalogProducts, effectivePosPriceBookId, hasPosPriceComparison, isOffline, posPriceAgainst, posPriceCondition, retainedPriceBookIds]);
 
   async function refreshOutboxSummary() {
     const remain = await getOutbox(storageScope);
@@ -2520,7 +2568,7 @@ export function PosClient({
       currentDebt: "0",
       debtLimit: String(created.debtLimit ?? 0),
     };
-    setCustomerOptions((list) => [next, ...list.filter((item) => item.id !== next.id)]);
+    changeCustomerRow(next);
     changeCustomer(next.id, next.type);
     setCustomerCreateOpen(false);
   }
@@ -2558,16 +2606,6 @@ export function PosClient({
     return line.returnSoldQuantity == null ? normalized : Math.min(normalized, line.returnSoldQuantity);
   }
 
-  function isOfflineQueueableOrder(payload: Parameters<typeof createOrder>[0]) {
-    return !payload.source
-      && !payload.posDraftId
-      && !payload.paymentPending
-      && !payload.paymentSessionId
-      && Number(payload.discount ?? 0) <= 0
-      && ["cash", "credit"].includes(payload.payment.method)
-      && payload.items.every((item) => item.manualUnitPrice == null && (item.lineDiscount ?? 0) <= 0);
-  }
-
   async function persistOrderToOutbox(payload: Parameters<typeof createOrder>[0]) {
     try {
       const localId = payload.clientId ?? makeClientId();
@@ -2579,6 +2617,7 @@ export function PosClient({
         eventId,
         ...(previous?.relayPosition ? { relayPosition: previous.relayPosition } : {}),
         payload: durablePayload,
+        total,
         // The time of the sale, kept when the same checkout is saved again.
         savedAt: previous?.savedAt ?? currentTimestamp(),
       });
@@ -2595,7 +2634,7 @@ export function PosClient({
       setError(t("pos.errors.offlineSyncDisabled"));
       return false;
     }
-    if (!isOfflineQueueableOrder(payload)) {
+    if (!isQueueableSale(payload, priceRights)) {
       setSubmittingMode(null);
       setError(t("pos.errors.onlineRequired"));
       return false;
@@ -2606,9 +2645,15 @@ export function PosClient({
       setError(t("pos.errors.offlineSaveFailed"));
       return false;
     }
+    // The sale is kept: an identical one from the same tab is another sale.
+    unansweredRequestRef.current = null;
+    const printType = printTypeForMode(payload.mode);
+    // The invoice number comes with the sync; the slip carries the sale's time.
+    const printJob = buildPrintJob({ template: printTemplateForType(printType), title: t(`print.titles.${printType}`), code: makeTempSlipCode() });
     setSubmittingMode(null);
     await refreshOutboxSummary();
     closeInvoice(activeId, true);
+    startPrint(printJob);
     setOfflineSaved(true);
     setTimeout(() => setOfflineSaved(false), 3500);
     queueMicrotask(() => { void flushOutbox(); });
@@ -2641,13 +2686,13 @@ export function PosClient({
         storeId,
         deviceId: getOrCreateSyncDeviceId(),
         payload: relayPayload,
-      });
+      }, CHECKOUT_TIMEOUT_MS);
       if (submission.eventId !== eventId) throw new Error("SYNC_EVENT_ID_MISMATCH");
       await storeRelaySubmission(storageScope, localId, eventId, submission.position);
 
       for (let attempt = 0; attempt < 8; attempt += 1) {
         if (!navigator.onLine) throw new Error("SYNC_RELAY_OFFLINE");
-        const receipts = await fetchSyncRelayReceipts(storeId, [eventId]);
+        const receipts = await fetchSyncRelayReceipts(storeId, [eventId], CHECKOUT_TIMEOUT_MS);
         const receipt = receipts.find((item) => item.eventId === eventId);
         if (receipt?.status === "accepted") {
           const result = receipt.result as { id?: unknown; code?: unknown } | null;
@@ -2754,7 +2799,7 @@ export function PosClient({
       setError(t("pos.transfer.noAmount"));
       return;
     }
-    if (sourceInvoice && typeof navigator !== "undefined" && !navigator.onLine) {
+    if (sourceInvoice && isOffline()) {
       setError(t("pos.invoiceEdit.onlineRequired"));
       return;
     }
@@ -2810,11 +2855,13 @@ export function PosClient({
     setPricingConflictId(null);
 
     // With offline sync off no order touches the device outbox or the relay.
-    const offlineQueueable = offlineSyncEnabled && isOfflineQueueableOrder(payload);
+    const offlineQueueable = offlineSyncEnabled && isQueueableSale(payload, priceRights);
     const relayCompatible = syncRelayEnabled && offlineQueueable;
 
+    // The sale before this one got no answer: queue at once instead of making every customer wait.
+    const connectionJustLost = offlineQueueable && currentTimestamp() - connectionLostAtRef.current < CONNECTION_RETRY_MS;
     // Offline: chỉ xếp những đơn có thể gửi an toàn qua hàng đợi POS.
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (isOffline() || connectionJustLost) {
       if (payMethod === "bank_transfer") {
         setSubmittingMode(null);
         setError(t("pos.transfer.onlineRequired"));
@@ -2849,7 +2896,8 @@ export function PosClient({
       submittedPayload,
       relayCompatible ? createOrderThroughSyncRelay : createOrder,
     );
-    if (res.kind !== "connection-failed") unansweredRequestRef.current = null;
+    if (res.kind === "connection-failed") connectionLostAtRef.current = currentTimestamp();
+    else unansweredRequestRef.current = null;
     if (res.kind === "created") {
       if (directOutboxLocalId) {
         await removeOutbox(storageScope, directOutboxLocalId);
@@ -2863,11 +2911,13 @@ export function PosClient({
           return;
         }
         void productCatalog.refresh();
-        const submittedPrintType: PosPrintDocType = submitMode === "quote" ? "quote" : submitMode === "booking" ? "booking" : "order";
-        const submittedTemplate = printTemplateForType(submittedPrintType);
+        noteServerChange();
+        const buyer = sourceInvoice ? null : customerOptions.find((item) => item.id === customerId);
+        if (buyer) changeCustomerRow({ ...buyer, currentDebt: String(Number(buyer.currentDebt) + queuedSaleDebt({ payload, total })) });
+        const submittedPrintType = printTypeForMode(submitMode);
         const printJob = buildPrintJob({
-          template: submittedTemplate,
-          title: submitMode === "quote" ? t("print.titles.quote") : submitMode === "booking" ? t("print.titles.booking") : t("print.titles.order"),
+          template: printTemplateForType(submittedPrintType),
+          title: t(`print.titles.${submittedPrintType}`),
           code: res.data.code,
           shareHref: `${Routes.order(res.data.id)}/print`,
         });
@@ -2926,7 +2976,7 @@ export function PosClient({
 
   /** Refresh choices only. The cashier explicitly reselects a unit/book; manual prices remain untouched. */
   async function refreshCheckoutPricing() {
-    if (refreshingPricing || pricingRoutePending || submitting || !navigator.onLine) return;
+    if (refreshingPricing || pricingRoutePending || submitting || isOffline()) return;
     const draftId = activeId;
     setRefreshingPricing(true);
     try {
@@ -2957,7 +3007,7 @@ export function PosClient({
       setError(t("returns.errors.debtNeedsCustomer"));
       return;
     }
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (isOffline()) {
       setError(t("pos.returns.onlineRequired"));
       return;
     }
@@ -3658,7 +3708,8 @@ export function PosClient({
           </button>
         </div>
       )}
-      {(!online || pending > 0 || syncing || offlineSaved) && (
+      {/* The offline shell shows the connection and what waits itself. */}
+      {serverReachable && (!online || pending > 0 || syncing || offlineSaved) && (
         <div className="absolute top-2 left-1/2 w-max -translate-x-1/2 z-50 text-xs font-medium" style={{ maxWidth: "calc(100% - 1rem)" }} role="status">
           <span className={cn(
             "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full",

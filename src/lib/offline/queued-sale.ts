@@ -3,34 +3,82 @@ import { Routes } from "@/lib/routes";
 /** The part of a queued createOrder payload the queue screens show. */
 export type QueuedSalePayload = {
   mode?: "sale" | "quote" | "booking";
+  source?: unknown;
+  posDraftId?: string;
+  paymentPending?: boolean;
+  paymentSessionId?: string;
   customerId?: string | null;
   projectId?: string | null;
   projectName?: string;
-  saleTime?: string | Date | null;
+  saleTime?: unknown;
+  discount?: number;
   shippingFee?: number;
   taxEnabled?: boolean;
   taxRate?: number;
-  items?: Array<{ productId: string; productName?: string; unitName?: string; quantity: number; unitPrice?: number }>;
+  items?: Array<{ productId: string; productName?: string; unitName?: string; quantity: number; unitPrice?: number; invoiceUnitPrice?: number; manualUnitPrice?: number; lineDiscount?: number }>;
   expectedPricing?: { lines?: Array<{ unitPrice: number }> };
-  payment?: { amount?: number };
+  payment?: { method?: string; amount?: number; excess?: "change" | "credit" };
 };
+
+/** A queued sale as stored: older entries have no total. */
+type StoredSale = { payload: unknown; total?: number };
 
 /** Lines POS accepts in one link (pos/page.tsx). */
 const MAX_LINK_ITEMS = 50;
 
-/** Estimated total of a queued sale (queueable sales have no discounts). */
-export function queuedSaleTotal(payload: QueuedSalePayload) {
-  const subtotal = (payload.items ?? []).reduce((sum, item, index) => {
+/** What the signed-in cashier may change on a sale without the server's say. */
+export type SalePriceRights = {
+  /** Owners and managers: any price or discount. */
+  canOverridePrices?: boolean;
+  /** Everyone else: discounts up to this share of the goods (store setting). */
+  maxDiscountPercent?: number;
+};
+
+function netGoodsTotal(payload: QueuedSalePayload) {
+  return (payload.items ?? []).reduce((sum, item, index) => {
     const price = payload.expectedPricing?.lines?.[index]?.unitPrice ?? item.unitPrice ?? 0;
     return sum + Math.round(item.quantity * price);
   }, 0);
-  const tax = payload.taxEnabled === false ? 0 : Math.round(subtotal * (payload.taxRate ?? 0) / 100);
-  return subtotal + tax + (payload.shippingFee ?? 0);
+}
+
+/**
+ * Whether the server would take this sale later without anyone at the counter
+ * (relay.ts, sensitive-approval.ts). A price the cashier may not give is
+ * refused now, not after the customer has left.
+ */
+export function isQueueableSale(payload: QueuedSalePayload, rights: SalePriceRights): boolean {
+  if (payload.source || payload.posDraftId || payload.paymentPending || payload.paymentSessionId) return false;
+  if (!["cash", "credit"].includes(payload.payment?.method ?? "")) return false;
+  if (rights.canOverridePrices) return true;
+  const items = payload.items ?? [];
+  if (items.some((item) => item.manualUnitPrice != null)) return false;
+  const orderDiscount = Math.max(0, payload.discount ?? 0);
+  if (orderDiscount === 0 && items.every((item) => (item.lineDiscount ?? 0) <= 0)) return true;
+  const listTotal = items.reduce((sum, item) => sum + item.quantity * (item.invoiceUnitPrice ?? 0), 0);
+  const discount = listTotal - netGoodsTotal(payload) + orderDiscount;
+  return rights.maxDiscountPercent != null && listTotal > 0 && discount / listTotal * 100 <= rights.maxDiscountPercent;
+}
+
+/** Total the cashier saw; estimated for sales queued by older versions. */
+export function queuedSaleTotal(sale: StoredSale) {
+  if (sale.total != null) return sale.total;
+  const payload = (sale.payload ?? {}) as QueuedSalePayload;
+  const goods = Math.max(0, netGoodsTotal(payload) - (payload.discount ?? 0));
+  const tax = payload.taxEnabled === false ? 0 : Math.round(goods * (payload.taxRate ?? 0) / 100);
+  return goods + tax + (payload.shippingFee ?? 0);
+}
+
+/** What a queued sale adds to the customer's debt; negative when an overpayment is kept as credit. */
+export function queuedSaleDebt(sale: StoredSale) {
+  const { mode, payment } = (sale.payload ?? {}) as QueuedSalePayload;
+  if (mode === "quote" || mode === "booking") return 0;
+  const owed = queuedSaleTotal(sale) - (payment?.method === "credit" ? 0 : payment?.amount ?? 0);
+  return owed < 0 && payment?.excess !== "credit" ? 0 : owed;
 }
 
 /** When the sale was made. */
 export function queuedSaleTime(payload: QueuedSalePayload, savedAt: number) {
-  const chosen = payload.saleTime ? new Date(payload.saleTime) : null;
+  const chosen = payload.saleTime ? new Date(payload.saleTime as string | Date) : null;
   return chosen && Number.isFinite(chosen.getTime()) ? chosen : new Date(savedAt);
 }
 

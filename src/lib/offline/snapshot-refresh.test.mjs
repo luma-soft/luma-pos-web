@@ -11,7 +11,7 @@ globalThis.window.localStorage = {
 };
 
 const { clearAllPosBootSnapshots, readPosBootSnapshot, saveOfflineSession } = await import("./pos-boot-snapshot");
-const { refreshOfflineData } = await import("./snapshot-refresh");
+const { noteServerChange, refreshOfflineData } = await import("./snapshot-refresh");
 
 const SESSION = { scopeId: "store:user:owner", userId: "user", role: "owner", initialDefaultSort: "" };
 const ANSWERS = { pos: { storeId: "store" }, lists: { orderDays: 30, orders: [], customers: [], orderLines: {} }, insights: { storeName: "Shop" } };
@@ -60,6 +60,23 @@ test("coming back to the app updates what the timer would still leave alone", as
   expect(asked).toEqual(["pos", "lists"]);
   later(1);
   await refreshOfflineData(SESSION, "open");
+  expect(asked).toEqual([]);
+});
+
+test("after a change on the server the timer no longer waits for sales and debts", async () => {
+  await refreshOfflineData(SESSION, "open");
+  later(0.1);
+  noteServerChange();
+  await refreshOfflineData(SESSION, "timer");
+  expect(asked).toEqual([]);
+  later(0.2);
+  await refreshOfflineData(SESSION, "timer");
+  expect(asked).toEqual(["lists"]);
+  later(2);
+  await refreshOfflineData(SESSION, "timer");
+  expect(asked).toEqual(["pos"]);
+  later(3);
+  await refreshOfflineData(SESSION, "timer");
   expect(asked).toEqual([]);
 });
 

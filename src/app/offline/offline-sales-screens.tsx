@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Ban, Banknote, CloudOff, FileX2, Pencil, SlidersHorizontal, User } from "lucide-react";
 import { useProductCatalog } from "@/components/product-catalog-provider";
-import { getOutbox, onQueuedOrdersChange, type OutboxOrder } from "@/lib/offline/pos-store";
+import type { OutboxOrder } from "@/lib/offline/pos-store";
+import { pendingDebtOf, pendingDebtTotal, withPendingDebts } from "@/lib/offline/pending-debt";
+import { useOfflineQueue } from "@/lib/offline/use-offline-queue";
 import { queuedSaleTime, queuedSaleTotal, type QueuedSalePayload } from "@/lib/offline/queued-sale";
 import { useQueueErrorText } from "@/lib/offline/use-queue-error-text";
 import {
   enqueuePayment,
   enqueueReceivable,
-  getQueuedPayments,
-  onQueuedPaymentsChange,
-  queuedAmountForCustomer,
   queuedAmountForOrder,
   queuedPaymentTime,
   removeQueuedPayment,
@@ -95,24 +94,16 @@ function OrderRows({ orders, onOpen }: { orders: OfflineOrderRow[]; onOpen: Open
 }
 
 /** Sales made on this device while offline, not yet accepted by the server. */
-function PendingOutboxSection({ scopeId, customers }: { scopeId: string; customers: OfflineCustomerRow[] }) {
+function PendingOutboxSection({ queue, customers, inset = true }: { queue: OutboxOrder[]; customers: OfflineCustomerRow[]; inset?: boolean }) {
   const t = useTranslations();
   const locale = useLocale();
   const catalog = useProductCatalog();
   const errorText = useQueueErrorText();
-  const [queue, setQueue] = useState<OutboxOrder[]>([]);
-  useEffect(() => {
-    let alive = true;
-    const load = () => { void getOutbox(scopeId).then((rows) => { if (alive) setQueue(rows); }); };
-    load();
-    const stop = onQueuedOrdersChange(load);
-    return () => { alive = false; stop(); };
-  }, [scopeId]);
   const names = useMemo(() => new Map((catalog.snapshot?.products ?? catalog.products).map((product) => [product.id, productDisplayName(product)])), [catalog.snapshot?.products, catalog.products]);
   const customerNames = useMemo(() => new Map(customers.map((customer) => [customer.id, customer.name])), [customers]);
   if (queue.length === 0) return null;
   return (
-    <div className="px-ios-inset pb-4">
+    <div className={inset ? "px-ios-inset pb-4" : undefined}>
       <MobileListSection title={t("offline.pendingTitle", { count: queue.length })}>
         {[...queue].reverse().map((item) => {
           const payload = (item.payload ?? {}) as QueuedSalePayload;
@@ -130,7 +121,7 @@ function PendingOutboxSection({ scopeId, customers }: { scopeId: string; custome
                   {item.failed && <span className="mt-0.5 block text-[13px] leading-[18px] text-ios-red">{errorText(item.failReason)}</span>}
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(queuedSaleTotal(payload))}</span>
+                  <span className="block text-[17px] leading-[22px] text-ios-label tabular-nums">{formatCurrency(queuedSaleTotal(item))}</span>
                   <span className={item.failed ? "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-ios-red" : "mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-amber-600 dark:text-amber-400"}>
                     <CloudOff className="size-3" aria-hidden="true" />
                     {item.failed ? t("offline.pendingFailed") : t("offline.pendingSync")}
@@ -145,24 +136,10 @@ function PendingOutboxSection({ scopeId, customers }: { scopeId: string; custome
   );
 }
 
-/** Payments queued on this device for `scopeId`, kept current while it changes. */
-function useQueuedPayments(scopeId: string) {
-  const [queue, setQueue] = useState<QueuedPayment[]>([]);
-  useEffect(() => {
-    let alive = true;
-    const load = () => { void getQueuedPayments(scopeId).then((rows) => { if (alive) setQueue(rows); }); };
-    load();
-    const stop = onQueuedPaymentsChange(load);
-    return () => { alive = false; stop(); };
-  }, [scopeId]);
-  return queue;
-}
-
 /** Invoice payments collected on this device while offline, not yet recorded by the server. */
-function PendingPaymentsSection({ scopeId, onOpen }: { scopeId: string; onOpen: OpenRecord }) {
+function PendingPaymentsSection({ queue, onOpen }: { queue: QueuedPayment[]; onOpen: OpenRecord }) {
   const t = useTranslations();
   const locale = useLocale();
-  const queue = useQueuedPayments(scopeId);
   if (queue.length === 0) return null;
   return (
     <div className="px-ios-inset pb-4">
@@ -243,6 +220,7 @@ export function OfflineOrdersScreen({ lists, insights, tab, onOpen, onNeedsConne
   const t = useTranslations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<OrderFilter>("all");
+  const queue = useOfflineQueue(lists.scopeId);
   const orders = useMemo(
     () => lists.orders.filter((order) => matchesOrderFilter(order, filter) && matchesQuery(query, order.code, order.customerName, order.projectName, order.productNames)),
     [lists.orders, filter, query],
@@ -279,8 +257,8 @@ export function OfflineOrdersScreen({ lists, insights, tab, onOpen, onNeedsConne
             : tab === "bookings" ? (insights?.bookings ? <OfflineDocumentOrdersList kind="bookings" rows={insights.bookings} query={query} onOpen={onOpen} /> : missing)
               : (
                 <>
-                  {unfiltered && <PendingOutboxSection scopeId={lists.scopeId} customers={lists.customers} />}
-                  {unfiltered && <PendingPaymentsSection scopeId={lists.scopeId} onOpen={onOpen} />}
+                  {unfiltered && <PendingOutboxSection queue={queue.sales} customers={lists.customers} />}
+                  {unfiltered && <PendingPaymentsSection queue={queue.payments} onOpen={onOpen} />}
                   {orders.length > 0
                     ? <OrderRows orders={orders} onOpen={onOpen} />
                     : <OfflineEmpty icon={FileX2}>{t("offline.noOrders")}</OfflineEmpty>}
@@ -357,7 +335,7 @@ export function OfflineOrderDetail({ lists, insights, orderId, onBack, onOpen, o
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const allQueued = useQueuedPayments(lists.scopeId);
+  const { payments: allQueued } = useOfflineQueue(lists.scopeId);
   // Invoice payments and debt receipts that pay part of this invoice.
   const queued = allQueued.filter((item) => queuedAmountForOrder([{ ...item, failed: false }], orderId) > 0);
   // Sales come from the lists snapshot; quotes and bookings from insights.
@@ -469,12 +447,14 @@ export function OfflineCustomersScreen({ lists, owingOnly = false, onOpen, onNee
   const t = useTranslations();
   const [query, setQuery] = useState("");
   const [owing, setOwing] = useState<OwingFilter>(owingOnly ? "owing" : "all");
+  const { debts } = useOfflineQueue(lists.scopeId);
   const customers = useMemo(
-    () => lists.customers.filter((customer) => (owing === "all" || Number(customer.currentDebt) > 0)
+    () => withPendingDebts(lists.customers, debts).filter((customer) => (owing === "all" || Number(customer.currentDebt) > 0)
       && matchesQuery(query, customer.name, customer.phone, customer.code)),
-    [lists.customers, owing, query],
+    [lists.customers, debts, owing, query],
   );
   const totals = lists.customerTotals;
+  const totalDebt = (totals?.debt ?? 0) + pendingDebtTotal(debts);
   const walkIn = owing === "all" && !query.trim() ? totals?.walkIn : null;
   return (
     <PartnerListScreen
@@ -489,7 +469,7 @@ export function OfflineCustomersScreen({ lists, owingOnly = false, onOpen, onNee
       totals={totals && (
         <MobileListTotalsCard
           metrics={[
-            { id: "debt", title: t("mobile.customers.totalDebt"), value: nativeCurrency(totals.debt), tone: totals.debt > 0 ? "text-ios-red" : "text-ios-label-secondary" },
+            { id: "debt", title: t("mobile.customers.totalDebt"), value: nativeCurrency(totalDebt), tone: totalDebt > 0 ? "text-ios-red" : "text-ios-label-secondary" },
             { id: "gross", title: t("mobile.customers.totalGrossSales"), value: nativeCurrency(totals.grossSales), tone: "text-ios-accent" },
             { id: "net", title: t("mobile.customers.totalNetSales"), value: nativeCurrency(totals.netSales) },
           ]}
@@ -546,10 +526,10 @@ function OfflineCustomerMenu({ canCollect, onCollect, onNeedsConnection }: { can
   );
 }
 
-/** The saved overview less what this device has queued but not yet synced. */
-function pendingAdjustedOverview(overview: OfflineReceivableOverview, queued: QueuedPayment[], customerId: string): CustomerReceivableOverview {
+/** The saved invoices less what this device has queued but not yet synced; `debt` is the one on the profile. */
+function pendingAdjustedOverview(overview: OfflineReceivableOverview, queued: QueuedPayment[], debt: number): CustomerReceivableOverview {
   return {
-    currentDebt: overview.currentDebt - queuedAmountForCustomer(queued, customerId),
+    currentDebt: debt,
     bankAccounts: overview.bankAccounts,
     invoices: overview.invoices
       .map((invoice) => ({ ...invoice, remaining: invoice.remaining - queuedAmountForOrder(queued, invoice.id) }))
@@ -557,12 +537,14 @@ function pendingAdjustedOverview(overview: OfflineReceivableOverview, queued: Qu
   };
 }
 
-/** CustomerSalesHistoryView from the orders kept on the device. */
-function CustomerOrdersScreen({ title, orders, days, onBack, onOpen }: { title: string; orders: OfflineOrderRow[]; days: number; onBack: () => void; onOpen: OpenRecord }) {
+/** CustomerSalesHistoryView from the orders kept on the device, sales waiting to be sent first. */
+function CustomerOrdersScreen({ title, orders, pending, customers, days, onBack, onOpen }: { title: string; orders: OfflineOrderRow[]; pending: OutboxOrder[]; customers: OfflineCustomerRow[]; days: number; onBack: () => void; onOpen: OpenRecord }) {
   const t = useTranslations();
   return (
     <OfflineDetailScreen title={title} onBack={onBack}>
-      {orders.length > 0 ? <OrderRows orders={orders} onOpen={onOpen} /> : <OfflineEmpty icon={FileX2}>{t("offline.noOrders")}</OfflineEmpty>}
+      <PendingOutboxSection queue={pending} customers={customers} />
+      {orders.length > 0 && <OrderRows orders={orders} onOpen={onOpen} />}
+      {orders.length === 0 && pending.length === 0 && <OfflineEmpty icon={FileX2}>{t("offline.noOrders")}</OfflineEmpty>}
       <p className="px-ios-inset pt-4 text-center text-[13px] text-ios-label-secondary">{t("offline.ordersWindow", { days })}</p>
     </OfflineDetailScreen>
   );
@@ -581,7 +563,7 @@ export function OfflineCustomerDetail({ lists, customerId, showOrders, onOpenOrd
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const queuedAll = useQueuedPayments(lists.scopeId);
+  const { sales, payments: queuedAll, debts } = useOfflineQueue(lists.scopeId);
   const [collecting, setCollecting] = useState(false);
   const [collectError, setCollectError] = useState("");
   const customer = lists.customers.find((row) => row.id === customerId);
@@ -589,8 +571,9 @@ export function OfflineCustomerDetail({ lists, customerId, showOrders, onOpenOrd
     () => lists.orders.filter((order) => customerId === WALK_IN_ID ? !order.customerId : order.customerId === customerId),
     [lists.orders, customerId],
   );
+  const pendingSales = sales.filter((item) => (((item.payload ?? {}) as QueuedSalePayload).customerId || WALK_IN_ID) === customerId);
   if (customerId === WALK_IN_ID) {
-    return <CustomerOrdersScreen title={t("mobile.customers.walkInDetail")} orders={orders} days={lists.orderDays} onBack={onBack} onOpen={onOpen} />;
+    return <CustomerOrdersScreen title={t("mobile.customers.walkInDetail")} orders={orders} pending={pendingSales} customers={lists.customers} days={lists.orderDays} onBack={onBack} onOpen={onOpen} />;
   }
   if (!customer) {
     return (
@@ -600,14 +583,14 @@ export function OfflineCustomerDetail({ lists, customerId, showOrders, onOpenOrd
     );
   }
   if (showOrders) {
-    return <CustomerOrdersScreen title={t("mobile.customers.transactionHistory")} orders={orders} days={lists.orderDays} onBack={onBack} onOpen={onOpen} />;
+    return <CustomerOrdersScreen title={t("mobile.customers.transactionHistory")} orders={orders} pending={pendingSales} customers={lists.customers} days={lists.orderDays} onBack={onBack} onOpen={onOpen} />;
   }
-  const queuedForCustomer = queuedAmountForCustomer(queuedAll, customer.id);
+  const { collected, sold } = pendingDebtOf(debts, customer.id);
   const queued = queuedAll.filter((item) => item.customerId === customer.id);
-  const debt = Number(customer.currentDebt) - queuedForCustomer;
+  const debt = Number(customer.currentDebt) + sold - collected;
   const saved = lists.receivables?.[customer.id];
   // A receipt may exceed the debt (prepayment), so collecting needs only the saved invoices.
-  const overview = saved && saved.debt === customer.currentDebt ? pendingAdjustedOverview(saved, queuedAll, customer.id) : null;
+  const overview = saved && saved.debt === customer.currentDebt ? pendingAdjustedOverview(saved, queuedAll, debt) : null;
   const queueReceipt = async (input: Parameters<NonNullable<Parameters<typeof CustomerCollectDialog>[0]["submitCollect"]>>[0]) => {
     const ok = await enqueueReceivable(lists.scopeId, { customerId: customer.id, customerName: customer.name, payload: input });
     if (!ok) return { ok: false as const, error: "offline.paymentNotSaved" };
@@ -642,9 +625,12 @@ export function OfflineCustomerDetail({ lists, customerId, showOrders, onOpenOrd
             <RowChevron />
           </button>
           <MoneyRow label={t("mobile.customers.currentDebt")} value={debt} valueClassName={debt > 0 ? "text-ios-red" : "text-ios-label"} />
-          {queuedForCustomer > 0 && <MoneyRow label={t("offline.detail.paidPendingSync")} value={queuedForCustomer} valueClassName="text-ios-orange" />}
+          {collected > 0 && <MoneyRow label={t("offline.detail.paidPendingSync")} value={collected} valueClassName="text-ios-orange" />}
+          {sold > 0 && <MoneyRow label={t("offline.detail.soldPendingSync")} value={sold} valueClassName="text-ios-orange" />}
           <MoneyRow label={t("offline.detail.totalSpent")} value={Number(customer.totalSpent)} valueClassName="text-ios-accent" />
         </MobileGroupedSection>
+
+        <PendingOutboxSection queue={pendingSales} customers={lists.customers} inset={false} />
 
         {queued.length > 0 && (
           <MobileListSection title={t("offline.pendingPaymentsTitle", { count: queued.length })}>

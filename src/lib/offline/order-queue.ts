@@ -19,7 +19,7 @@ import {
   storeRelaySubmission,
   type OutboxOrder,
 } from "./pos-store";
-import { withQueueLock } from "./queue-database";
+import { notifyQueueRecorded, withQueueLock } from "./queue-database";
 
 type OrderPayload = Extract<SyncRelaySubmitInput, { payload: { items: unknown } }>["payload"];
 
@@ -101,5 +101,6 @@ async function sendQueuedOrders(scopeId: string, storeId: string): Promise<numbe
       }
     }
   }
+  if (accepted > 0) notifyQueueRecorded();
   return accepted;
 }

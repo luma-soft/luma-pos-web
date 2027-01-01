@@ -8452,6 +8452,7 @@
   },
   "offline": {
     "savedAt": "Dữ liệu lưu lúc {time}",
+    "waiting": "{count} mục chờ gửi",
     "insightsMissing": "Chưa có dữ liệu này trên thiết bị. Mở màn hình này một lần khi có mạng.",
     "insightsMissingTitle": "Chưa có dữ liệu offline",
     "insightsMissingBody": "Thiết bị chưa lưu dữ liệu cho màn hình này. Khi có mạng, mở ứng dụng vài phút để dữ liệu được lưu lại.",
@@ -8505,6 +8506,7 @@
       "total": "Tổng tiền",
       "paid": "Đã thanh toán",
       "paidPendingSync": "Đã thu, chờ đồng bộ",
+      "soldPendingSync": "Bán nợ, chờ đồng bộ",
       "totalSpent": "Tổng bán"
     },
     "listsMissingTitle": "Chưa có dữ liệu Đơn và Khách hàng offline",

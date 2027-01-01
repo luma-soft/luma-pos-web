@@ -11,6 +11,19 @@ export type QueueDatabase = {
   upgrade: (request: IDBOpenDBRequest, event: IDBVersionChangeEvent) => void;
 };
 
+const RECORDED_EVENT = "luma:offline-recorded";
+
+/** The server recorded something queued on this device: debts and lists on screen are behind now. */
+export function notifyQueueRecorded() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(RECORDED_EVENT));
+}
+
+/** Calls `listener` after this tab had queued sales or payments recorded, whichever screen sent them. */
+export function onQueueRecorded(listener: () => void): () => void {
+  window.addEventListener(RECORDED_EVENT, listener);
+  return () => window.removeEventListener(RECORDED_EVENT, listener);
+}
+
 function openDatabase({ name, version, upgrade }: QueueDatabase): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     if (typeof indexedDB === "undefined") return resolve(null);

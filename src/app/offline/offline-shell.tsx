@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Ellipsis, FileText, House, Loader2, Package, RefreshCw, ShoppingCart, WifiOff } from "lucide-react";
@@ -31,7 +31,9 @@ import {
 import type { Role } from "@/lib/auth/roles";
 import { NEW_STORE_FEATURE_DEFAULTS, type StoreFeatureSet } from "@/lib/tenancy/store-features";
 import { flushOfflineQueues } from "@/lib/offline/flush-queues";
-import { refreshOfflineData } from "@/lib/offline/snapshot-refresh";
+import { useOfflineQueue } from "@/lib/offline/use-offline-queue";
+import { onQueueRecorded } from "@/lib/offline/queue-database";
+import { refreshOfflineData, refreshOfflineLists } from "@/lib/offline/snapshot-refresh";
 import { useServerReachable } from "@/lib/offline/use-server-reachable";
 import { canViewPurchasePrices } from "@/lib/pricing/system-price-books";
 import { parseProductSort } from "@/lib/product-sort-policy";
@@ -123,6 +125,7 @@ function reconnect(screen: Screen) {
 }
 
 const AUTO_RETURN_KEY = "luma.offline.auto-return.v1";
+const FLUSH_INTERVAL_MS = 30_000;
 const AUTO_RETURN_CHECK_MS = 2_000;
 /** A live page that fails to load lands here again: do not bounce back and forth. */
 const AUTO_RETURN_PAUSE_MS = 2 * 60_000;
@@ -219,9 +222,22 @@ export function OfflineShell() {
     if (!serverReachable || !session) return;
     let current = true;
     // Scope ids start with the store id (productCatalogScopeId).
-    void flushOfflineQueues(session.scopeId, session.scopeId.split(":")[0]).then(() => { if (current) setQueuesSent(true); });
-    return () => { current = false; setQueuesSent(false); };
+    const send = () => flushOfflineQueues(session.scopeId, session.scopeId.split(":")[0]);
+    void send().then(() => { if (current) setQueuesSent(true); });
+    const timer = window.setInterval(() => { void send(); }, FLUSH_INTERVAL_MS);
+    return () => { current = false; window.clearInterval(timer); setQueuesSent(false); };
   }, [serverReachable, session]);
+  // What was queued is in the books now: show the server's debts instead.
+  useEffect(() => {
+    if (!session) return;
+    let current = true;
+    const stop = onQueueRecorded(() => {
+      void refreshOfflineLists(session, "recorded")
+        .then(() => readOfflineLists(session.scopeId))
+        .then((saved) => { if (current && saved) setLists(saved); });
+    });
+    return () => { current = false; stop(); };
+  }, [session]);
   useEffect(() => {
     if (!queuesSent || !session) return;
     if (staysOpen) {
@@ -233,6 +249,18 @@ export function OfflineShell() {
     }, AUTO_RETURN_CHECK_MS);
     return () => window.clearInterval(timer);
   }, [queuesSent, session, screen, staysOpen]);
+
+  const queue = useOfflineQueue(session?.scopeId ?? "");
+  const waiting = [...queue.sales, ...queue.payments].filter((item) => !item.failed).length;
+
+  // Customer debts come from the newer of the two copies.
+  const posProps = useMemo(() => {
+    if (!pos) return null;
+    if (!lists || lists.savedAt <= pos.savedAt) return pos.props;
+    const debts = new Map(lists.customers.map((customer) => [customer.id, customer.currentDebt]));
+    const customers = pos.props.data.customers.map((customer) => ({ ...customer, currentDebt: debts.get(customer.id) ?? customer.currentDebt }));
+    return { ...pos.props, data: { ...pos.props.data, customers } };
+  }, [pos, lists]);
 
   const goReconnect = useCallback(() => reconnect(screen), [screen]);
   const openRecord = useCallback((target: "order" | "customer" | "supplier" | "returnDoc", id: string) => openScreen(target, { id }), []);
@@ -317,7 +345,7 @@ export function OfflineShell() {
   const savedAt = (screen === "pos" ? pos?.savedAt
     : screen === "order" || screen === "customers" || screen === "customer" || (screen === "orders" && !readOrderTab(params.get("tab"))) ? lists?.savedAt
       : insights?.savedAt) ?? null;
-  const status = { reachable: serverReachable, savedAt: savedAt && formatSavedAt(savedAt), onReconnect: goReconnect };
+  const status = { reachable: serverReachable, savedAt: savedAt && formatSavedAt(savedAt), waiting, onReconnect: goReconnect };
 
   let content: React.ReactNode = null;
   if (screen === "serviceJobs") {
@@ -328,11 +356,11 @@ export function OfflineShell() {
     content = insights === undefined ? null
       : <OfflineMoreScreen role={session.role} features={insights?.features} serviceJobsSaved={Boolean(insights?.serviceJobs)} />;
   } else if (screen === "pos") {
-    content = pos === undefined ? null : (
+    content = pos === undefined || lists === undefined ? null : (
       <div className="flex h-full flex-col max-lg:pt-[env(safe-area-inset-top)]">
         <PosDesktopHeader><OfflineStatusCard {...status} inline /></PosDesktopHeader>
         <div className="min-h-0 flex-1">
-          {pos ? <PosClient {...pos.props} /> : missingNotice(t("offline.posMissingTitle"), t("offline.posMissingBody"))}
+          {posProps ? <PosClient {...posProps} serverReachable={serverReachable} /> : missingNotice(t("offline.posMissingTitle"), t("offline.posMissingBody"))}
         </div>
       </div>
     );
@@ -346,8 +374,8 @@ export function OfflineShell() {
   } else if (screen === "product") {
     content = <OfflineProductDetail productId={recordId} showCost={canViewPurchasePrices(session.role)} onBack={() => goBack("inventory")} />;
   } else if (screen === "overview") {
-    content = insights === undefined ? null
-      : insights?.dashboard ? <OfflineOverviewScreen insights={insights} range={readDashboardRange(params.get("range"))} />
+    content = insights === undefined || lists === undefined ? null
+      : insights?.dashboard ? <OfflineOverviewScreen insights={insights} lists={lists ?? null} range={readDashboardRange(params.get("range"))} />
         : insightsMissing;
   } else if (screen === "reports") {
     const tab = readReportTab(params.get("tab"));

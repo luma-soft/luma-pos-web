@@ -107,3 +107,12 @@ test("pages open in the shell when the server is down, and pass through when it 
     expect(response.headers.get("location")).toEndWith("/offline?screen=pos");
   }
 });
+
+test("the saved shell opens at once, without waiting for a server that just failed", async () => {
+  const sw = worker({ "/offline": page("main"), "/_next/static/chunks/main.js": "" });
+  await sw.warm();
+  sw.requested.length = 0;
+  sw.files["/offline"] = () => new Promise(() => {});
+  expect(await (await sw.navigate("/offline?screen=pos")).text()).toContain("main.js");
+  expect(sw.requested).toEqual([]);
+});

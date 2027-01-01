@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useAppDataRefresh } from "@/components/app-data-sync-provider";
+import { useAppDataRefresh, useAppDataRevision } from "@/components/app-data-sync-provider";
 import { OfflineSyncIssues } from "@/components/offline-sync-issues";
 import { flushOfflineQueues } from "@/lib/offline/flush-queues";
 import { useOfflineSyncEnabled } from "@/lib/offline/offline-sync-preference";
 import { saveOfflineSession, warmOfflineShell, type OfflineSession } from "@/lib/offline/pos-boot-snapshot";
-import { refreshOfflineData, refreshOfflineLists } from "@/lib/offline/snapshot-refresh";
+import { onQueueRecorded } from "@/lib/offline/queue-database";
+import { CHANGED_LISTS_MAX_AGE_MS, noteServerChange, onServerChange, refreshOfflineData, refreshOfflineLists } from "@/lib/offline/snapshot-refresh";
 
 const REFRESH_CHECK_MS = 60_000;
 const FLUSH_INTERVAL_MS = 30_000;
 /** Lets the first screen load before the background refresh. */
 const OPEN_DELAY_MS = 1_000;
+/** After a change, so a sale and what follows it are saved together. */
+const CHANGE_DELAY_MS = 3_000;
 /** Set once this launch refreshed; moving between POS and the other screens remounts the recorder. */
 let launched = false;
 
@@ -47,15 +50,30 @@ export function OfflineSessionRecorder({ scopeId, storeId, userId, role, initial
       launched = true;
     }, OPEN_DELAY_MS);
     const timer = window.setInterval(() => refresh("timer"), REFRESH_CHECK_MS);
+    // A credit sale or receipt must show in the offline debts even when the
+    // server goes away soon after it. The second try is for lists that were
+    // saved just before the change; it does nothing once they include it.
+    let changeTimers: number[] = [];
+    const stopChanges = onServerChange(() => {
+      changeTimers.forEach((id) => window.clearTimeout(id));
+      changeTimers = [CHANGE_DELAY_MS, CHANGE_DELAY_MS + CHANGED_LISTS_MAX_AGE_MS]
+        .map((delay) => window.setTimeout(() => void refreshOfflineLists(session, "timer"), delay));
+    });
     window.addEventListener("online", onOpen);
     document.addEventListener("visibilitychange", onOpen);
     return () => {
       window.clearTimeout(start);
+      changeTimers.forEach((id) => window.clearTimeout(id));
+      stopChanges();
       window.clearInterval(timer);
       window.removeEventListener("online", onOpen);
       document.removeEventListener("visibilitychange", onOpen);
     };
   }, [offlineSyncEnabled, scopeId, userId, role, initialDefaultSort]);
+
+  // A new server render follows every change saved in this tab.
+  const revision = useAppDataRevision();
+  useEffect(() => { noteServerChange(); }, [revision]);
 
   // Sales and payments taken offline. Drained even with offline sync switched
   // off, so money taken earlier is never left on the device.
@@ -64,21 +82,19 @@ export function OfflineSessionRecorder({ scopeId, storeId, userId, role, initial
   useEffect(() => { refreshScreenRef.current = refreshScreen; }, [refreshScreen]);
   useEffect(() => {
     const session = { scopeId, userId, role, initialDefaultSort };
-    let stopped = false;
-    const flush = async () => {
-      const recorded = await flushOfflineQueues(scopeId, storeId);
-      if (stopped || recorded === 0) return;
+    const stopRecorded = onQueueRecorded(() => {
       refreshScreenRef.current();
       // Saved lists still show the old debt and miss the new sales.
       void refreshOfflineLists(session, "recorded");
-    };
-    const flushVisible = () => { if (document.visibilityState === "visible") void flush(); };
-    void flush();
+    });
+    const flush = () => { void flushOfflineQueues(scopeId, storeId); };
+    const flushVisible = () => { if (document.visibilityState === "visible") flush(); };
+    flush();
     const timer = window.setInterval(flushVisible, FLUSH_INTERVAL_MS);
     window.addEventListener("online", flushVisible);
     document.addEventListener("visibilitychange", flushVisible);
     return () => {
-      stopped = true;
+      stopRecorded();
       window.clearInterval(timer);
       window.removeEventListener("online", flushVisible);
       document.removeEventListener("visibilitychange", flushVisible);

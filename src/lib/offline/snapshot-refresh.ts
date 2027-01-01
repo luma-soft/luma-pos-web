@@ -27,6 +27,8 @@ const RETRY_AFTER_MS = 3 * 60_000;
 /** Opening the app brings anything older than this up to date at once. */
 const OPEN_MAX_AGE_MS = 2 * 60_000;
 const OPEN_INSIGHTS_MAX_AGE_MS = 10 * 60_000;
+/** Debts are in the lists: after a change they wait at most this long. */
+export const CHANGED_LISTS_MAX_AGE_MS = 15_000;
 
 async function loadSnapshot<T>(part: "pos" | "lists" | "insights", known: Record<string, string>): Promise<T | null> {
   const response = await fetch("/offline/snapshot", {
@@ -118,6 +120,19 @@ async function refreshInsights(session: OfflineSession, saved: NonNullable<Offli
 /** Why a refresh runs: the app came on screen, its timer, or something was just recorded. */
 export type RefreshReason = "open" | "timer" | "recorded";
 
+let changedAt = 0;
+const changeListeners = new Set<() => void>();
+/** Something was saved on the server: what selling and debts need is then brought up to date sooner. */
+export function noteServerChange() {
+  changedAt = Date.now();
+  for (const listener of changeListeners) listener();
+}
+
+export function onServerChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => { changeListeners.delete(listener); };
+}
+
 /** Per part and scope; spares reading the saved copy every minute. */
 const savedAt = new Map<string, number>();
 const retryAt = new Map<string, number>();
@@ -153,10 +168,16 @@ function refreshPart(part: string, reason: RefreshReason, maxAge: number, load: 
   return task;
 }
 
+/** Sales and debts change through the day; an untouched copy can wait longer. */
+function salesMaxAge(key: string, reason: RefreshReason, changedMaxAge = OPEN_MAX_AGE_MS) {
+  if (changedAt > (savedAt.get(`${offlineDataEpoch}:${key}`) ?? 0)) return changedMaxAge;
+  return reason === "open" ? OPEN_MAX_AGE_MS : OFFLINE_LISTS_REFRESH_MS;
+}
+
 /** What the POS opens with, so selling offline works without opening POS first. */
 function refreshPos(session: OfflineSession, reason: RefreshReason): Promise<void> {
   const { scopeId, userId } = session;
-  return refreshPart(`pos:${scopeId}`, reason, reason === "open" ? OPEN_MAX_AGE_MS : OFFLINE_LISTS_REFRESH_MS, () => readPosBootSnapshot(scopeId), async () => {
+  return refreshPart(`pos:${scopeId}`, reason, salesMaxAge(`pos:${scopeId}`, reason), () => readPosBootSnapshot(scopeId), async () => {
     const props = await loadSnapshot<PosBootProps>("pos", {});
     if (props) await savePosBootSnapshot({ scopeId, userId, props });
   });
@@ -166,7 +187,7 @@ export function refreshOfflineLists(session: OfflineSession, reason: RefreshReas
   // Technicians only see their service jobs.
   if (session.role === "technician") return Promise.resolve();
   const read = () => readOfflineLists(session.scopeId);
-  return refreshPart(`lists:${session.scopeId}`, reason, reason === "open" ? OPEN_MAX_AGE_MS : OFFLINE_LISTS_REFRESH_MS, read, async () => refreshLists(session, await read()));
+  return refreshPart(`lists:${session.scopeId}`, reason, salesMaxAge(`lists:${session.scopeId}`, reason, CHANGED_LISTS_MAX_AGE_MS), read, async () => refreshLists(session, await read()));
 }
 
 function refreshOfflineInsights(session: OfflineSession, reason: RefreshReason): Promise<void> {

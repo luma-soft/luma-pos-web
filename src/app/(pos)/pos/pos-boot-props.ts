@@ -42,6 +42,10 @@ export async function loadPosBootProps(context: StoreContext, options: PosDataOp
     storeId,
     syncRelayEnabled: getSyncRelayConfig().enabled,
     canRecoverLegacyOutbox: role === "owner" || role === "manager",
+    priceRights: {
+      canOverridePrices: role === "owner" || role === "manager",
+      maxDiscountPercent: settings.prefs.security.maxDiscountPercent,
+    },
     data,
     transferAccounts: bankAccounts.map((account) => ({
       id: account.id,

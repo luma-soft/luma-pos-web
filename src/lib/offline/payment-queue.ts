@@ -9,7 +9,7 @@
  */
 import type { AddPaymentInput } from "@backend/lib/schemas/order";
 import type { CollectReceivableInput } from "@backend/lib/receivables/service-core";
-import { runQueueRequest, updateQueueRecord, withQueueLock, type QueueDatabase } from "./queue-database";
+import { notifyQueueRecorded, runQueueRequest, updateQueueRecord, withQueueLock, type QueueDatabase } from "./queue-database";
 
 const STORE = "payments";
 const DATABASE: QueueDatabase = {
@@ -195,5 +195,6 @@ async function sendQueuedPayments(scopeId: string, senders: QueuedPaymentSenders
       await markFailed(entry, result.error);
     }
   }
+  if (recorded > 0) notifyQueueRecorded();
   return recorded;
 }

@@ -78,6 +78,8 @@ export interface OutboxOrder {
   eventId?: string;
   relayPosition?: string;
   payload: unknown;   // input của createOrder
+  /** Total on screen when sold; the payload has only what the server needs. */
+  total?: number;
   savedAt: number;
   failed?: boolean;
   failReason?: string;

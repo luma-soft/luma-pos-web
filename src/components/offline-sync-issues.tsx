@@ -99,7 +99,7 @@ function IssuesDialog({ failed, scopeId, onClose }: { failed: Failed; scopeId: s
               title={t("offline.issues.sale")}
               time={mobileDocumentTimestamp(queuedSaleTime(payload, item.savedAt).toISOString(), locale)}
               detail={(payload.items ?? []).map((line) => `${names.get(line.productId) ?? line.productName ?? t("offline.issues.unknownProduct")} × ${line.quantity}`).join(", ")}
-              amount={queuedSaleTotal(payload)}
+              amount={queuedSaleTotal(item)}
               error={errorText(item.failReason)}
               href={reopenQueuedSaleHref(payload)}
               action={t("offline.issues.reopenSale")}

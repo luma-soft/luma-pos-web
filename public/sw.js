@@ -214,13 +214,9 @@ function offlineTarget(url) {
   return search ? `${OFFLINE_SHELL}?${search}` : OFFLINE_SHELL;
 }
 
-/** Server unreachable: open the offline shell (same URL for reloads), else the notice page. */
+/** Server unreachable: open the offline shell, else the notice page. */
 async function offlineNavigation(url) {
-  const shell = await cachedShell();
-  if (shell) {
-    if (url.pathname === OFFLINE_SHELL) return shell;
-    return Response.redirect(offlineTarget(url), 302);
-  }
+  if (await cachedShell()) return Response.redirect(offlineTarget(url), 302);
   return (await caches.match(OFFLINE_DOCUMENT)) ?? Response.error();
 }
 
@@ -261,10 +257,13 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate" && !url.pathname.startsWith("/api/")) {
     event.respondWith((async () => {
       const shell = await cachedShell();
+      // Reached after another page failed to load: do not wait for the same
+      // server again. Signed-in pages keep the cached copy current.
+      if (shell && url.pathname === OFFLINE_SHELL) return shell;
       try {
         const response = await loadPage(event, shell ? NAVIGATION_TIMEOUT_MS : 0);
         if (response.status >= 500 && shell) {
-          return url.pathname === OFFLINE_SHELL ? shell : Response.redirect(offlineTarget(url), 302);
+          return Response.redirect(offlineTarget(url), 302);
         }
         return response;
       } catch {

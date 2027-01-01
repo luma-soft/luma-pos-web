@@ -8452,6 +8452,7 @@
   },
   "offline": {
     "savedAt": "Saved at {time}",
+    "waiting": "{count} waiting to send",
     "insightsMissing": "This data is not on the device yet. Open this screen once while online.",
     "insightsMissingTitle": "No offline data yet",
     "insightsMissingBody": "This device has not saved data for this screen. Keep the app open for a few minutes while online so it can be saved.",
@@ -8505,6 +8506,7 @@
       "total": "Total",
       "paid": "Paid",
       "paidPendingSync": "Collected, waiting to sync",
+      "soldPendingSync": "Sold on credit, waiting to sync",
       "totalSpent": "Total sales"
     },
     "listsMissingTitle": "No offline Orders and Customers yet",

@@ -34,6 +34,8 @@ export function isRelayRejection(error: unknown): error is SyncRelayRequestError
 
 /** A dead connection must end in the offline queue, not in an endless wait. */
 const RELAY_TIMEOUT_MS = 15_000;
+/** With a customer at the counter; the sale is already on the device and is sent again later. */
+export const CHECKOUT_TIMEOUT_MS = 8_000;
 
 export type SyncRelaySubmission = {
   duplicate: boolean;
@@ -58,12 +60,12 @@ async function parseEnvelope<T>(response: Response): Promise<T> {
   return envelope.data;
 }
 
-export async function submitSyncRelayEvent(input: SyncRelaySubmitInput): Promise<SyncRelaySubmission> {
+export async function submitSyncRelayEvent(input: SyncRelaySubmitInput, timeoutMs = RELAY_TIMEOUT_MS): Promise<SyncRelaySubmission> {
   const response = await fetch("/api/sync/relay", {
     method: "POST",
     headers: { "content-type": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify(input),
   });
   return parseEnvelope<SyncRelaySubmission>(response);
@@ -72,6 +74,7 @@ export async function submitSyncRelayEvent(input: SyncRelaySubmitInput): Promise
 export async function fetchSyncRelayReceipts(
   storeId: string,
   eventIds: readonly string[],
+  timeoutMs = RELAY_TIMEOUT_MS,
 ): Promise<SyncRelayReceipt[]> {
   const uniqueIds = [...new Set(eventIds)].filter(Boolean);
   const receipts: SyncRelayReceipt[] = [];
@@ -83,7 +86,7 @@ export async function fetchSyncRelayReceipts(
     const response = await fetch(`/api/sync/relay?${params.toString()}`, {
       method: "GET",
       cache: "no-store",
-      signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await parseEnvelope<{ receipts: SyncRelayReceipt[] }>(response);
     receipts.push(...data.receipts);

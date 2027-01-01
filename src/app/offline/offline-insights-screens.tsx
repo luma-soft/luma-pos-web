@@ -16,7 +16,10 @@ import { ReturnDetailMobileContent } from "@/app/(app)/sales/tabs/return-detail-
 import { MobileDocumentRow } from "@/app/(app)/sales/tabs/mobile-document-row";
 import { mobileDocumentDayGroups, mobileDocumentTimestamp } from "@/app/(app)/sales/tabs/mobile-document-day";
 import { offlineScreenParams } from "@/lib/offline/offline-routes";
-import type { OfflineInsightsSnapshot } from "@/lib/offline/pos-boot-snapshot";
+import type { OfflineInsightsSnapshot, OfflineListsSnapshot } from "@/lib/offline/pos-boot-snapshot";
+import { pendingDebtTotal, withPendingDebts, type PendingDebts } from "@/lib/offline/pending-debt";
+import { useOfflineQueue } from "@/lib/offline/use-offline-queue";
+import type { DashboardData } from "@/lib/data/dashboard";
 import type { OrderListRow } from "@/lib/data/orders";
 import type { ReturnListRow } from "@/lib/data/returns";
 import { Routes } from "@/lib/routes";
@@ -32,10 +35,33 @@ export function readDashboardRange(value: string | null): OfflineDashboardRange 
   return OFFLINE_DASHBOARD_RANGES.includes(value as OfflineDashboardRange) ? value as OfflineDashboardRange : "today";
 }
 
+const TOP_DEBTORS = 5;
+
+/**
+ * The dashboard's receivables from the customer list, which is refreshed more
+ * often and after every recorded payment, plus what waits on this device: the
+ * same debts the Customers screen shows.
+ */
+function withCurrentReceivables(data: DashboardData, lists: OfflineListsSnapshot, debts: PendingDebts): DashboardData {
+  const saved = new Map(data.topDebtors.map((debtor) => [debtor.id, debtor]));
+  const debtors = withPendingDebts(lists.customers, debts)
+    .filter((customer) => Number(customer.currentDebt) > 0)
+    .sort((a, b) => Number(b.currentDebt) - Number(a.currentDebt));
+  return {
+    ...data,
+    debt: { total: (lists.customerTotals?.debt ?? data.debt.total) + pendingDebtTotal(debts), debtors: debtors.length },
+    topDebtors: debtors.slice(0, TOP_DEBTORS).map(({ id, name, phone, address, currentDebt }) => ({
+      id, name, phone, address, currentDebt, debtLimit: saved.get(id)?.debtLimit ?? null,
+    })),
+  };
+}
+
 /** The phone dashboard, rendered from the last saved numbers for each range. */
-export function OfflineOverviewScreen({ insights, range }: { insights: OfflineInsightsSnapshot; range: OfflineDashboardRange }) {
+export function OfflineOverviewScreen({ insights, lists, range }: { insights: OfflineInsightsSnapshot; lists: OfflineListsSnapshot | null; range: OfflineDashboardRange }) {
   const t = useTranslations();
-  const data = insights.dashboard?.[range];
+  const { debts } = useOfflineQueue(insights.scopeId);
+  const saved = insights.dashboard?.[range];
+  const data = saved && lists ? withCurrentReceivables(saved, lists, debts) : saved;
   if (!data) return <OfflineEmpty>{t("offline.insightsMissing")}</OfflineEmpty>;
   return (
     <>
