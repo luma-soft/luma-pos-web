@@ -10,6 +10,7 @@ import { Button, Form, FormField, Heading, Input, Textarea } from "@/components/
 import { settleAction } from "@/lib/settle-action";
 import { createSupplier, updateSupplier } from "@/lib/actions/partners";
 import { createSupplierSchema, type CreateSupplierInput, type CreateSupplierOutput } from "@/lib/schemas/order";
+import { codeFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
 import { VietnamAddressFields } from "@/components/addresses/vietnam-address-fields";
 import { MobileFormHeader, mobileFormSectionTitle } from "@/components/mobile-form-header";
@@ -125,7 +126,7 @@ export function SupplierCreateForm({
       {sectionTitle("tax", "order-4")}
       <div className="max-lg:order-5">
         <FormField name="taxCode" labelTx="customers.fields.taxCode">
-          {(field) => <Input {...field} />}
+          {(field) => <Input {...field} {...codeFieldKeyboardProps} />}
         </FormField>
       </div>
       {sectionTitle("additional", "order-8")}
@@ -178,7 +179,7 @@ export function SupplierCreateDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="supplier-create-dialog-title"
-        className="h-dvh w-full overflow-y-auto overscroll-contain border border-border bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] shadow-e2 max-lg:border-0 max-lg:bg-canvas max-lg:px-0 max-lg:pt-0 lg:flex lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0"
+        className="h-dvh w-full overflow-y-auto overscroll-contain border border-border bg-surface px-4 pb-[calc(1rem+var(--bottom-safe))] pt-[calc(1rem+env(safe-area-inset-top))] shadow-e2 max-lg:border-0 max-lg:bg-canvas max-lg:px-0 max-lg:pt-0 lg:flex lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0"
       >
         {/* Phones: NativeSupplierFormView presented full screen. */}
         <MobileFormHeader

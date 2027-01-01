@@ -12,6 +12,9 @@ import type { BrandPriceListProduct } from "@/lib/data/brand-price-lists";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { formatCurrency } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { saveFile } from "@/lib/save-file";
+import { InstalledAppBackBar } from "@/components/mobile-back-button";
+import { Routes } from "@/lib/routes";
 
 type Palette = {
   ink: string;
@@ -227,16 +230,13 @@ export function BrandPriceListClient({
       setNotice(`Đã sao chép ảnh báo giá ${productDisplayName(product)}.`);
       return;
     }
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `bao-gia-${brand.toLocaleLowerCase("vi").replace(/\s+/g, "-")}-${product.sku}.png`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    saveFile(blob, `bao-gia-${brand.toLocaleLowerCase("vi").replace(/\s+/g, "-")}-${product.sku}.png`);
     setNotice("Trình duyệt đã tải ảnh báo giá xuống.");
   }
 
   return (
     <main className="min-h-full bg-slate-100 px-3 py-7 sm:px-6 sm:py-10">
+      <InstalledAppBackBar fallbackHref={Routes.More} />
       <div className="mx-auto max-w-6xl bg-white shadow-[0_18px_60px_rgba(15,23,42,.14)]">
         <div className="flex h-8" style={{ background: palette.ink }}>
           <div className="w-1/4" style={{ background: palette.accent }} />

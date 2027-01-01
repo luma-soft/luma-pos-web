@@ -56,7 +56,7 @@ export function MobileLargeTitleHeader({
       <div
         ref={barRef}
         className={cn(
-          "fixed inset-x-0 top-0 z-30 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 lg:hidden",
+          "fixed inset-x-0 top-(--keyboard-pan) z-30 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 lg:hidden",
           collapsed
             ? "bg-canvas/80 shadow-[0_0.5px_0_rgb(0_0_0/0.14)] backdrop-blur-xl backdrop-saturate-150 dark:shadow-[0_0.5px_0_rgb(255_255_255/0.14)]"
             : "bg-transparent",

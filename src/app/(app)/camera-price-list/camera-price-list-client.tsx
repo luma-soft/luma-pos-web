@@ -13,6 +13,8 @@ import {
 import { formatCurrency } from "@/lib/utils";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { saveFile } from "@/lib/save-file";
+import { InstalledAppBackBar } from "@/components/mobile-back-button";
 
 type Variant = {
   id: string;
@@ -245,13 +247,7 @@ export function CameraPriceListClient({
       canvas.toBlob(resolve, "image/png"),
     );
     if (!blob) return setNotice("Không tạo được ảnh.");
-    const downloadImage = () => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = downloadName;
-      link.click();
-      URL.revokeObjectURL(link.href);
-    };
+    const downloadImage = () => saveFile(blob, downloadName);
     const result = await deliverCameraQuoteImage({
       blob,
       fileName: downloadName,
@@ -628,6 +624,7 @@ export function CameraPriceListClient({
 
   return (
     <main className="min-h-full bg-slate-100 px-3 py-7 sm:px-6 sm:py-10">
+      <InstalledAppBackBar fallbackHref="/camera-quote" />
       <div
         className="mx-auto max-w-[1500px] bg-white px-5 pb-10 pt-0 shadow-[0_18px_60px_rgba(15,23,42,.14)] sm:px-10"
         style={{ fontFamily: "Arial, sans-serif" }}

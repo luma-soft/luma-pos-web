@@ -137,6 +137,27 @@
   --ios-accent: #007AFF; /* luma → systemBlue */
   /* Space reserved under scrolling content for the floating tab bar (62px bar + 8px gap). */
   --mobile-tabbar-space: calc(70px + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+  /* Set by KeyboardAvoider: `bottom-(--keyboard-inset)` keeps a page's bottom bar on the keyboard. */
+  --keyboard-inset: 0px;
+  /* How far the visible part has slid down the layout; `top-(--keyboard-pan)` keeps a top bar on screen. */
+  --keyboard-pan: 0px;
+  /* Where bars above the tab bar sit: on the tab bar, or on the keyboard while it is open. */
+  --mobile-bar-bottom: var(--mobile-tabbar-space);
+  /* Home-indicator padding of bottom bars; the keyboard covers that area. */
+  --bottom-safe: env(safe-area-inset-bottom, 0px);
+}
+:root[data-keyboard-open] {
+  --mobile-bar-bottom: var(--keyboard-inset);
+  --bottom-safe: 0px;
+}
+/* The keyboard is translucent and its accessory bar floats: a fixed bar riding on it
+   continues underneath, so no list rows show in between. */
+:root[data-keyboard-open] .keyboard-bar::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 100vh;
+  background: var(--color-surface);
 }
 [data-theme="ocean"]   { --ios-accent: #32ADE6; }
 [data-theme="terra"]   { --ios-accent: #FF9500; }

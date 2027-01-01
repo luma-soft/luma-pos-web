@@ -3,6 +3,7 @@
 import { zip } from "fflate";
 
 import type { MediaLibraryItem } from "@/lib/media/library-types";
+import { saveFile } from "@/lib/save-file";
 
 export type PreparedLibraryImages = {
   files: File[];
@@ -52,18 +53,6 @@ export async function prepareLibraryImages(
   return { files, failed };
 }
 
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.style.display = "none";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function createLibraryImageArchive(files: readonly File[]) {
   return new Promise<Uint8Array>((resolve, reject) => {
     Promise.all(
@@ -93,12 +82,12 @@ export function createLibraryImageArchive(files: readonly File[]) {
 export async function saveLibraryImages(files: readonly File[]) {
   if (files.length === 0) return;
   if (files.length === 1) {
-    saveBlob(files[0], files[0].name);
+    saveFile(files[0], files[0].name);
     return;
   }
   const archive = await createLibraryImageArchive(files);
   const archiveBuffer = Uint8Array.from(archive).buffer;
-  saveBlob(new Blob([archiveBuffer], { type: "application/zip" }), "luma-photos.zip");
+  saveFile(new Blob([archiveBuffer], { type: "application/zip" }), "luma-photos.zip");
 }
 
 export async function shareLibraryImages(files: readonly File[]) {

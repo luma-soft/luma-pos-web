@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AlertTriangle } from "lucide-react";
+import { MobileBackButton } from "@/components/mobile-back-button";
 import { MobileTopBar } from "@/components/mobile-ui";
 import { Text } from "@/components/ui/text";
 import { requireStoreRole } from "@/lib/auth/store-context";
@@ -32,7 +33,7 @@ export default async function TaxDeclarationsPage({ searchParams }: { searchPara
   const picker = <DeclarationYearPicker year={year} firstYear={FIRST_YEAR} currentYear={currentYear} />;
   return (
     <div className="min-h-full bg-canvas">
-      <MobileTopBar title={t("title")} subtitle={t("yearOf", { year: String(year) })} />
+      <MobileTopBar leading={<MobileBackButton fallbackHref={Routes.More} />} title={t("title")} subtitle={t("yearOf", { year: String(year) })} />
       <header className="hidden min-h-[64px] items-center justify-between border-b border-border bg-surface px-6 lg:flex">
         <Text as="h1" weight="bold" className="text-2xl" text={t("title")} />
         {picker}

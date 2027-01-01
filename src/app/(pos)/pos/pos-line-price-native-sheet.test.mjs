@@ -4,7 +4,7 @@ const src = readSource("./pos-client.tsx", import.meta.url);
 const editor = src.slice(src.indexOf("function LinePriceEditor("));
 test("POS price editor is a bottom sheet on phones while retaining desktop placement",()=>{
  expect(editor).toContain("fixed inset-x-0 bottom-0");
- expect(editor).toContain("env(safe-area-inset-bottom)");
+ expect(editor).toContain("var(--bottom-safe)");
  expect(editor).toContain("lg:left-1/2 lg:top-1/2 lg:w-100");
  expect(editor).toContain("lg:rounded-xl lg:p-4");
  expect(editor).toContain('t("common.done")');

@@ -210,6 +210,7 @@ export function SearchableSelect({
   const menuSurface = (
     <div
       ref={menuRef}
+      data-keyboard-aware=""
       style={isDesktop
         ? (menuStyle ?? { position: "fixed", left: 0, top: 0, visibility: "hidden" })
         // Phone sheet keeps a fixed height (not sized by the result count) and
@@ -219,7 +220,7 @@ export function SearchableSelect({
           : undefined}
       className={isDesktop
         ? "z-[1000] min-w-0 rounded-xl border border-border bg-surface shadow-e2 overflow-hidden flex flex-col"
-        : "fixed inset-x-0 bottom-0 z-[1000] h-[min(80dvh,640px)] rounded-t-2xl bg-surface border border-border shadow-e2 overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)] animate-[slideUp_180ms_ease]"}
+        : "fixed inset-x-0 bottom-0 z-[1000] h-[min(80dvh,640px)] rounded-t-2xl bg-surface border border-border shadow-e2 overflow-hidden flex flex-col pb-[var(--bottom-safe)] animate-[slideUp_180ms_ease]"}
     >
       {/* mobile header: tay nắm + tiêu đề + đóng */}
       <div className="lg:hidden">

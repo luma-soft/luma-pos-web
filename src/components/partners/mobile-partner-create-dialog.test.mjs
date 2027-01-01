@@ -7,7 +7,7 @@ test("customer and supplier creation dialogs fit the phone with desktop sizes pr
   for(const source of [customer,supplier]){
     expect(source).toContain("h-dvh w-full overflow-y-auto overscroll-contain");
     expect(source).toContain("safe-area-inset-top");
-    expect(source).toContain("safe-area-inset-bottom");
+    expect(source).toContain("var(--bottom-safe)");
     expect(source).toContain("lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl");
     expect(source).toContain("sticky top-0 z-10");
     expect(source).toContain("lg:static");

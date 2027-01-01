@@ -430,7 +430,7 @@ export function OfflineShell() {
             {/* The screens clear the status bar themselves, exactly as they do online. */}
             <main
               id="offline-scroll"
-              className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden pb-(--mobile-tabbar-space) lg:pb-0"
+              className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden pb-(--mobile-bar-bottom) lg:pb-0"
             >
               {content}
             </main>

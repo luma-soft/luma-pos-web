@@ -12,6 +12,7 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { Select } from "@/components/ui/select";
 import { buildVietQrPayload } from "@/lib/payments/vietqr";
 import { cn, formatCurrency } from "@/lib/utils";
+import { saveFile } from "@/lib/save-file";
 
 /** GET /api/mobile/customers/:id/debt-qr */
 type DebtQr = {
@@ -86,15 +87,6 @@ async function drawQrPicture(svg: string, lines: Array<{ text: string; strong?: 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("NO_IMAGE")), "image/png"));
 }
 
-function savePicture(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 /**
  * "QR thu nợ": one code for everything the customer owes, or any part of it.
  * The server writes the receipt when the money arrives; this screen only shows it.
@@ -140,7 +132,7 @@ export function CustomerDebtQrDialog({ customerId, currentDebt, onClose }: { cus
 
   async function download() {
     try {
-      savePicture(await picture(), fileName);
+      saveFile(await picture(), fileName);
     } catch {
       fail();
     }
@@ -158,7 +150,7 @@ export function CustomerDebtQrDialog({ customerId, currentDebt, onClose }: { cus
   async function share() {
     try {
       const file = new File([await picture()], fileName, { type: "image/png" });
-      if (!navigator.canShare?.({ files: [file] })) return savePicture(file, fileName);
+      if (!navigator.canShare?.({ files: [file] })) return saveFile(file, fileName);
       await navigator.share({ files: [file] });
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === "AbortError")) fail();

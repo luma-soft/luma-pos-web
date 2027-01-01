@@ -82,8 +82,12 @@ function PrintShareDialog({ purpose, ready, failed, onShare, onClose }: { purpos
   const t = useTranslations();
   const surfaceRef = useRef<HTMLDivElement>(null);
   useModalLayer({ onEscape: onClose, elementRef: surfaceRef });
-  const sharing = purpose === "share";
-  const Icon = sharing ? Share : Printer;
+  const text = {
+    print: { title: t("print.printBtn"), preparing: t("print.pdfPreparing"), ready: t("print.pdfReady"), failed: t("print.pdfFailed"), action: t("print.pdfOpen") },
+    share: { title: t("print.shareBtn"), preparing: t("print.pdfPreparing"), ready: t("print.pdfShareReady"), failed: t("print.pdfFailed"), action: t("print.pdfSend") },
+    file: { title: t("print.fileTitle"), preparing: t("print.filePreparing"), ready: t("print.fileReady"), failed: t("print.fileFailed"), action: t("print.fileOpen") },
+  }[purpose];
+  const Icon = purpose === "print" ? Printer : Share;
 
   return createPortal(
     <div className="ios-fade-in fixed inset-0 z-[200] flex items-end bg-black/35 print:hidden lg:items-center">
@@ -95,9 +99,9 @@ function PrintShareDialog({ purpose, ready, failed, onShare, onClose }: { purpos
         className="ios-sheet-in mx-auto w-full max-w-xl rounded-t-[26px] bg-canvas px-ios-inset pb-[max(22px,env(safe-area-inset-bottom))] pt-2 lg:max-w-md lg:rounded-b-[26px] lg:pt-5"
       >
         <div className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-ios-label-tertiary/70 lg:hidden" aria-hidden="true" />
-        <h2 id="print-share-title" className="text-[22px] font-bold leading-7 text-ios-label">{sharing ? t("print.shareBtn") : t("print.printBtn")}</h2>
+        <h2 id="print-share-title" className="text-[22px] font-bold leading-7 text-ios-label">{text.title}</h2>
         <p className="mt-1.5 text-[15px] leading-5 text-ios-label-secondary" aria-live="polite">
-          {failed ? t("print.pdfFailed") : !ready ? t("print.pdfPreparing") : sharing ? t("print.pdfShareReady") : t("print.pdfReady")}
+          {failed ? text.failed : ready ? text.ready : text.preparing}
         </p>
         <div className="mt-5 space-y-2">
           {!failed && (
@@ -108,7 +112,7 @@ function PrintShareDialog({ purpose, ready, failed, onShare, onClose }: { purpos
               className="flex h-ios-control w-full items-center justify-center gap-2 rounded-[14px] bg-ios-accent text-[17px] font-semibold text-white disabled:opacity-50"
             >
               {ready ? <Icon className="size-5" aria-hidden="true" /> : <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
-              {sharing ? t("print.pdfSend") : t("print.pdfOpen")}
+              {text.action}
             </button>
           )}
           <button type="button" onClick={onClose} className="h-ios-control w-full rounded-[14px] text-[17px] text-ios-accent">

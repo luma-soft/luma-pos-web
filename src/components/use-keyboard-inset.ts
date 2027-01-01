@@ -1,32 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { readKeyboardFrame, type KeyboardFrame } from "@/lib/keyboard-frame";
 
-export type KeyboardFrame = {
-  /** Height of the software keyboard over the layout viewport (0 when closed). */
-  inset: number;
-  /** Height of the visual viewport that stays visible above the keyboard. */
-  visibleHeight: number;
-};
+const CLOSED: KeyboardFrame = { open: false, inset: 0, height: 0, visibleHeight: 0 };
 
 /**
- * Tracks the iOS software keyboard. Safari keeps `position: fixed` surfaces on
- * the layout viewport, so bars and sheets that must sit on the keyboard (like
- * SwiftUI's safeAreaInset) offset themselves by `inset` and cap their height
- * at `visibleHeight`.
+ * Tracks the iOS software keyboard, for surfaces that size themselves around it
+ * (mark those with `data-keyboard-aware`). Everything else is handled by
+ * KeyboardAvoider and the `--keyboard-inset` / `--mobile-bar-bottom` variables.
  */
 export function useKeyboardFrame(): KeyboardFrame {
-  const [frame, setFrame] = useState<KeyboardFrame>({ inset: 0, visibleHeight: 0 });
+  const [frame, setFrame] = useState<KeyboardFrame>(CLOSED);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const update = () => {
-      const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
-      // Ignore browser chrome shifts; only a substantial loss is the keyboard.
-      const inset = covered >= 100 ? covered : 0;
-      const visibleHeight = Math.round(viewport.height);
+      const next = readKeyboardFrame(viewport);
       setFrame((current) =>
-        current.inset === inset && current.visibleHeight === visibleHeight ? current : { inset, visibleHeight },
+        current.open === next.open && current.inset === next.inset && current.visibleHeight === next.visibleHeight ? current : next,
       );
     };
     update();
@@ -38,9 +30,4 @@ export function useKeyboardFrame(): KeyboardFrame {
     };
   }, []);
   return frame;
-}
-
-/** Height of the iOS software keyboard over the layout viewport (0 when closed). */
-export function useKeyboardInset() {
-  return useKeyboardFrame().inset;
 }

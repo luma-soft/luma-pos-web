@@ -32,7 +32,7 @@ export function MobileDetailNav({ title, actions, trailing }: {
   const circle = DETAIL_NAV_CIRCLE;
   return (
     <>
-      <div className="sticky top-0 z-20 flex items-center gap-3 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
+      <div className="sticky top-(--keyboard-pan) z-20 flex items-center gap-3 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
         <button
           type="button"
           onClick={() => (close ? close() : router.back())}

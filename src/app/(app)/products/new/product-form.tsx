@@ -1,5 +1,6 @@
 "use client";
 
+import { codeFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { usePhoneLayout } from "@/components/use-phone-layout";
 
 import { settleAction } from "@/lib/settle-action";
@@ -642,7 +643,7 @@ export function NewProductForm({
         "z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6 lg:gap-3",
         // Phones: ProductEditorView's bar — capsule Hủy / Lưu around a centred title.
         "max-lg:border-0 max-lg:bg-canvas max-lg:pt-[calc(0.5rem+env(safe-area-inset-top))] dark:max-lg:bg-canvas",
-        !isModal && "sticky top-0",
+        !isModal && "sticky top-(--keyboard-pan)",
       )}>
         <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none lg:gap-3">
           <Button type="button" variant="ghost" onClick={close} tx="common.cancel"
@@ -1510,12 +1511,14 @@ function BasicInfoSection({
         <Field labelTx="products.fields.sku">
           <Input
             {...register("sku")}
+            {...codeFieldKeyboardProps}
             placeholderTx="products.fields.skuPlaceholder"
           />
         </Field>
         <Field labelTx="products.fields.barcode">
           <Input
             {...register("barcode")}
+            {...codeFieldKeyboardProps}
             placeholderTx="products.fields.barcodePlaceholder"
           />
         </Field>

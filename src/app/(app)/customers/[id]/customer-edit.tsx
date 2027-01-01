@@ -2,6 +2,7 @@
 
 import { MobileFormHeader, mobileFormSectionTitle } from "@/components/mobile-form-header";
 import { settleAction } from "@/lib/settle-action";
+import { codeFieldKeyboardProps, phoneFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -97,9 +98,9 @@ export function CustomerEdit({ customer, open: controlledOpen, onOpenChange, hid
               <h3 className={cn(mobileFormSectionTitle, "order-5 pt-2")}>{t("mobile.customers.editor.relationship")}</h3>
               <h3 className={cn(mobileFormSectionTitle, "order-8 pt-2")}>{t("mobile.customers.editor.additional")}</h3>
               <div className="sm:col-span-2"><label className={lbl}>{t("customers.fields.name")}</label><input className={input} value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <div><label className={lbl}>{t("customers.cols.phone")}</label><input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-              <div><label className={lbl}>Email</label><input className={input} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className={lbl}>{t("customers.fields.zaloUserId")}</label><input className={`${input} font-mono`} value={zaloUserId} onChange={(e) => setZaloUserId(e.target.value)} /></div>
+              <div><label className={lbl}>{t("customers.cols.phone")}</label><input className={input} {...phoneFieldKeyboardProps} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+              <div><label className={lbl}>Email</label><input className={input} {...codeFieldKeyboardProps} inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className={lbl}>{t("customers.fields.zaloUserId")}</label><input className={`${input} font-mono`} {...codeFieldKeyboardProps} value={zaloUserId} onChange={(e) => setZaloUserId(e.target.value)} /></div>
               <VietnamAddressFields
                 idPrefix="customer-edit-address"
                 className="sm:col-span-2"
@@ -118,7 +119,7 @@ export function CustomerEdit({ customer, open: controlledOpen, onOpenChange, hid
                   options={(["retail", "wholesale", "contractor", "agent"] as CustomerType[]).map((ty) => ({ value: ty, label: t(`customers.types.${ty}`) }))}
                 />
               </div>
-              <div className="max-lg:order-9"><label className={lbl}>{t("customers.fields.taxCode")}</label><input className={input} value={taxCode} onChange={(e) => setTaxCode(e.target.value)} /></div>
+              <div className="max-lg:order-9"><label className={lbl}>{t("customers.fields.taxCode")}</label><input className={input} {...codeFieldKeyboardProps} value={taxCode} onChange={(e) => setTaxCode(e.target.value)} /></div>
               <div className="max-lg:order-7"><label className={lbl}>{t("customers.fields.debtLimit")}</label><MoneyInput className={`no-spinner text-right ${input}`} value={debtLimit} onChange={(v) => setDebtLimit(String(v ?? 0))} /></div>
               <div className="sm:col-span-2 max-lg:order-10"><label className={lbl}>{t("customers.fields.note")}</label><input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></div>
             </div>

@@ -9,6 +9,8 @@ import { SafariChromeColorSync } from "@/components/safari-chrome-color-sync";
 import { PageScrollbarWidth } from "@/components/page-scrollbar-width";
 import { ConfirmDialogProvider } from "@/components/confirm-dialog-provider";
 import { PrintShareSheet } from "@/components/print/print-share-sheet";
+import { InstalledAppLinks } from "@/components/installed-app-links";
+import { KeyboardAvoider } from "@/components/keyboard-avoider";
 import { DismissKeyboardOnOutsidePress } from "@/components/dismiss-keyboard-on-outside-press";
 import { DATA_TABLE_FILL_INIT } from "@/lib/data-table-fill";
 import { PWA_LAUNCH_IMAGES } from "@/lib/pwa-launch-images";
@@ -66,6 +68,8 @@ export default async function RootLayout({
         <PageScrollbarWidth />
         <IntlClientProvider locale={locale} timeZone={timeZone} messages={clientMessages(messages)}>
           <DismissKeyboardOnOutsidePress />
+          <KeyboardAvoider />
+          <InstalledAppLinks />
           <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
           <PrintShareSheet />
         </IntlClientProvider>

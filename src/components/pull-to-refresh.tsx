@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAppDataRefresh } from "@/components/app-data-sync-provider";
 import { useProductCatalog } from "@/components/product-catalog-provider";
+import { isInstalledApp } from "@/lib/installed-app";
 
 const TRIGGER_DISTANCE = 72;
 const MAX_PULL = 120;
@@ -19,8 +20,7 @@ function pullToRefreshEnabled() {
   try {
     if (localStorage.getItem("luma:pull-to-refresh") === "1") return true;
   } catch {}
-  return window.matchMedia("(display-mode: standalone)").matches
-    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return isInstalledApp();
 }
 
 /** A touch may start a refresh only when nothing between it and the page is scrolled or modal. */

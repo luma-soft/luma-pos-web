@@ -1,5 +1,6 @@
 "use client";
 
+import { codeFieldKeyboardProps, phoneFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -72,7 +73,7 @@ export function SupplierDetailClient({ supplier, purchases }: { supplier: Suppli
           <h2 className="font-semibold text-sm mb-4">{t("suppliers.cols.name")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2"><label className={lbl}>{t("suppliers.cols.name")}</label><input className={input} value={name} onChange={(e) => setName(e.target.value)} /></div>
-            <div><label className={lbl}>{t("customers.cols.phone")}</label><input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+            <div><label className={lbl}>{t("customers.cols.phone")}</label><input className={input} {...phoneFieldKeyboardProps} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
             <div><label className={lbl}>Email</label><input className={input} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <VietnamAddressFields
               idPrefix="supplier-detail-address"
@@ -84,7 +85,7 @@ export function SupplierDetailClient({ supplier, purchases }: { supplier: Suppli
                 setAddressWardCode(value.addressWardCode);
               }}
             />
-            <div><label className={lbl}>{t("customers.fields.taxCode")}</label><input className={input} value={taxCode} onChange={(e) => setTaxCode(e.target.value)} /></div>
+            <div><label className={lbl}>{t("customers.fields.taxCode")}</label><input className={input} {...codeFieldKeyboardProps} value={taxCode} onChange={(e) => setTaxCode(e.target.value)} /></div>
             <div className="md:col-span-2"><label className={lbl}>{t("customers.fields.note")}</label><input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></div>
           </div>
         </section>

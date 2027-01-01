@@ -408,7 +408,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
   return (
     <div className="min-h-full flex flex-col lg:h-dvh max-lg:bg-canvas">
       {/* Phones: iOS navigation bar — Cancel / Back, centred title per step. */}
-      <div className="sticky top-0 z-30 flex items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
+      <div className="sticky top-(--keyboard-pan) z-30 flex items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
         {mobileStep === "payment" ? (
           <button type="button" onClick={() => setMobileStep("items")} className="inline-flex min-h-11 w-20 shrink-0 items-center text-[17px] text-ios-accent">
             {t("common.back")}
@@ -764,7 +764,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
           <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder={t("orders.detail.notePlaceholder")} rows={3} className="resize-none" />
           {error && <Text as="p" variant="destructive" text={error} />}
 
-          <div className="sticky bottom-0 z-10 -mx-3 mt-auto grid grid-cols-2 gap-3 bg-surface px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:static lg:mx-0 lg:bg-transparent lg:p-0 max-lg:fixed max-lg:inset-x-0 max-lg:z-30 max-lg:mx-0 max-lg:border-t max-lg:border-black/[0.08] max-lg:bg-surface/90 max-lg:px-ios-inset max-lg:backdrop-blur-xl dark:max-lg:border-white/10">
+          <div className="sticky bottom-(--keyboard-inset) z-10 -mx-3 mt-auto grid grid-cols-2 gap-3 bg-surface px-3 pt-3 pb-[calc(var(--bottom-safe)+0.75rem)] lg:static lg:mx-0 lg:bg-transparent lg:p-0 max-lg:fixed max-lg:inset-x-0 max-lg:z-30 max-lg:mx-0 max-lg:border-t max-lg:border-black/[0.08] max-lg:bg-surface/90 max-lg:px-ios-inset max-lg:backdrop-blur-xl dark:max-lg:border-white/10">
               {savedHref ? (
                 <div role="status" className="col-span-2 rounded-card border border-primary-600/20 bg-primary-600/5 p-3">
                   <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">{t("purchaseReturns.savedMessage")}</p>
@@ -788,7 +788,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
 
       {/* Phones, step 1: refund total and Continue, like the iOS return editor's action bar. */}
       {mobileStep === "items" && !savedHref && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-black/[0.08] bg-surface/90 px-ios-inset pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 lg:hidden">
+        <div className="keyboard-bar fixed inset-x-0 bottom-(--keyboard-inset) z-30 flex items-center gap-3 border-t border-black/[0.08] bg-surface/90 px-ios-inset pb-[calc(var(--bottom-safe)+0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 lg:hidden">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] text-ios-label-secondary">{t("purchaseReturns.supplierNeedReturn")} · {selectedLines.length}</p>
             <p className="truncate text-[17px] font-semibold tabular-nums">{formatCurrency(totalRefund)}</p>

@@ -19,6 +19,8 @@ function isStaleDeploymentError(error: Error) {
   if (unstable_isUnrecognizedActionError(error)) return true;
   const { name, message } = error as Error;
   return name === "UnrecognizedActionError"
+    // Lazy-loaded parts of the old build are gone from the server.
+    || name === "ChunkLoadError" || /Loading chunk|Failed to load chunk/i.test(message ?? "")
     || /Server Action "[^"]*" was not found on the server/.test(message ?? "");
 }
 

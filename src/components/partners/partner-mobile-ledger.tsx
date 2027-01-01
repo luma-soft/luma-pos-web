@@ -276,7 +276,7 @@ export function MobileLedgerContent({
         </MobileGroupedSection>
       </div>
 
-      <div className="sticky bottom-0 z-10 flex gap-2.5 border-t border-border bg-surface/90 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl">
+      <div className="sticky bottom-0 z-10 flex gap-2.5 border-t border-border bg-surface/90 px-4 pb-[calc(0.5rem+var(--bottom-safe))] pt-2.5 backdrop-blur-xl">
         <button
           type="button"
           onClick={onCollect}

@@ -1,5 +1,6 @@
 "use client";
 
+import { codeFieldKeyboardProps, phoneFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { settleAction } from "@/lib/settle-action";
 import { DETAIL_TAB_PARAM, useUrlTab } from "@/lib/use-url-tab";
 import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load-more";
@@ -684,7 +685,7 @@ function SupplierInfoPanel({
           <Info label={t("customers.cols.code")} value={supplier.code ?? "—"} />
           <label>
             <span className={labelClassName}>{t("customers.cols.phone")}</span>
-            <input className={inputClassName} value={draft.phone} onChange={(event) => onDraftChange("phone", event.target.value)} />
+            <input className={inputClassName} {...phoneFieldKeyboardProps} value={draft.phone} onChange={(event) => onDraftChange("phone", event.target.value)} />
           </label>
           <label>
             <span className={labelClassName}>Email</span>
@@ -706,7 +707,7 @@ function SupplierInfoPanel({
           />
           <label>
             <span className={labelClassName}>{t("customers.fields.taxCode")}</span>
-            <input className={inputClassName} value={draft.taxCode} onChange={(event) => onDraftChange("taxCode", event.target.value)} />
+            <input className={inputClassName} {...codeFieldKeyboardProps} value={draft.taxCode} onChange={(event) => onDraftChange("taxCode", event.target.value)} />
           </label>
           <label className="md:col-span-2">
             <span className={labelClassName}>{t("customers.fields.note")}</span>

@@ -62,6 +62,7 @@ export function PhoneFileInfoSheet({ keepOpen = false, onClose, children }: {
   const keyboard = useKeyboardFrame();
   return (
     <div
+      data-keyboard-aware=""
       className="fixed inset-0 z-10 flex items-end bg-black/40 lg:hidden"
       style={keyboard.inset ? { paddingBottom: keyboard.inset } : undefined}
       onClick={() => { if (!keepOpen) onClose(); }}

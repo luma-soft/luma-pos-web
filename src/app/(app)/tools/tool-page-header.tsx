@@ -24,7 +24,7 @@ export function ToolPageHeader({
       {/* Phones: iOS 26 bar (back to the tools list, centred title), then the caption and actions. */}
       {/* `contents` so the bar sticks to the page, not to this wrapper. */}
       <div className="contents md:hidden print:hidden">
-        <div className="sticky top-0 z-20 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
+        <div className="sticky top-(--keyboard-pan) z-20 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
           <HistoryBackLink fallbackHref={Routes.Tools} aria-label={t("common.back")} data-button-radius="pill" className="grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 text-ios-label shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10">
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
           </HistoryBackLink>

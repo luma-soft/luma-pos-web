@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { settleAction } from "@/lib/settle-action";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { DataTableShell, stopRowToggle, type DataTableColumn } from "@/components/data-table";
+import { searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
 import { createCategoryNode, updateCategory, deleteCategory } from "@/lib/actions/products";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
@@ -161,6 +162,7 @@ export function CategoriesManager({ categories: initial, parentOptions: initialP
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          {...searchFieldKeyboardProps}
           placeholder={t("mobile.categories.search")}
           aria-label={t("mobile.categories.search")}
           className="h-12 w-full rounded-2xl border border-ios-stroke/50 bg-[rgb(118_118_128/0.12)] pl-11 pr-14 text-[17px] outline-none placeholder:text-ios-label-secondary focus:border-ios-accent dark:bg-[rgb(118_118_128/0.24)]"

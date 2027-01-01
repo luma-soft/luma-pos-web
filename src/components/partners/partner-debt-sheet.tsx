@@ -63,7 +63,7 @@ export function DebtSheet({
             {pending ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : confirmLabel}
           </button>
         </div>
-        <div className="min-h-0 flex-1 space-y-ios-section overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3">
+        <div className="min-h-0 flex-1 space-y-ios-section overflow-y-auto overscroll-contain px-4 pb-[calc(var(--bottom-safe)+1rem)] pt-3">
           {children}
         </div>
       </section>

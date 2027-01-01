@@ -3105,6 +3105,8 @@
     "wip": "Đang phát triển..."
   },
   "appError": {
+    "notFoundTitle": "Không tìm thấy trang",
+    "notFoundDescription": "Trang hoặc dữ liệu này không còn, hoặc đường dẫn không đúng.",
     "title": "Không tải được dữ liệu",
     "descriptionBefore": "Máy chủ phản hồi chậm hoặc kết nối cơ sở dữ liệu bị gián đoạn. Thử lại sau giây lát — nếu vẫn lỗi, kiểm tra mạng hoặc cấu hình",
     "tabDescription": "Không thể tải dữ liệu cho tab {tab}. Hãy thử lại sau giây lát.",
@@ -5205,6 +5207,11 @@
     "pdfFailed": "Không tạo được PDF. Đóng rồi thử lại.",
     "pdfShareReady": "PDF đã sẵn sàng để gửi cho khách.",
     "pdfSend": "Gửi PDF",
+    "fileTitle": "Lưu file",
+    "filePreparing": "Đang tải file…",
+    "fileReady": "File đã sẵn sàng. Mở bảng chia sẻ rồi chọn Lưu vào Tệp, hoặc gửi đi.",
+    "fileFailed": "Không tải được file. Đóng rồi thử lại.",
+    "fileOpen": "Mở bảng chia sẻ",
     "shareBtn": "Chia sẻ",
     "invoiceTitle": "HÓA ĐƠN BÁN HÀNG",
     "number": "Số",

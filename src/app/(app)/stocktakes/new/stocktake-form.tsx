@@ -569,7 +569,7 @@ export function StocktakeForm({
             {error && <p className="mt-2 text-xs text-er">{error}</p>}
           </div>
 
-          <div className="sticky bottom-0 z-10 -mx-5 mt-4 grid gap-2 bg-surface px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+          <div className="sticky bottom-(--keyboard-inset) z-10 -mx-5 mt-4 grid gap-2 bg-surface px-5 pt-3 pb-[calc(var(--bottom-safe)+0.75rem)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">
             {savedResult ? (
               <div role="status" className="rounded-card border border-primary-600/20 bg-primary-600/5 p-3">
                 <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">

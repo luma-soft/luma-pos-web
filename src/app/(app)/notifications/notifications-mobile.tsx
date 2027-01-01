@@ -178,7 +178,7 @@ export function NotificationsMobile({
 
   return (
     <div className="min-h-full bg-canvas pb-6 lg:hidden">
-      <header className="sticky top-0 z-20 bg-canvas/85 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
+      <header className="sticky top-(--keyboard-pan) z-20 bg-canvas/85 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl">
         <div className="flex items-center gap-3 px-ios-inset">
           {/* Opened from the Home bell or the More list: back returns there. */}
           <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${notificationsNavCircle} text-ios-label`}>

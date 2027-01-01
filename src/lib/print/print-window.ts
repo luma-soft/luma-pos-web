@@ -1,5 +1,8 @@
+import { isInstalledApp } from "@/lib/installed-app";
+
 export interface PdfJob {
-  purpose: "print" | "share";
+  /** "file": any file to save or send, not a PDF of a document. */
+  purpose: "print" | "share" | "file";
   create: () => Promise<File>;
   onClose?: () => void;
 }
@@ -16,7 +19,7 @@ export function setPdfSheet(open: ((job: PdfJob) => void) | null) {
  * window.print() there: no dialog, and no beforeprint/afterprint events.
  */
 export function printsThroughPdf(): boolean {
-  return (navigator as Navigator & { standalone?: boolean }).standalone === true
+  return isInstalledApp()
     && typeof navigator.canShare === "function";
 }
 
@@ -48,4 +51,11 @@ export function sharePrintPage(href: string, name: string) {
     purpose: "share",
     create: async () => (await import("./share-pdf")).createPrintPagePdf(href, name),
   });
+}
+
+/** Prepares a file and opens the share sheet for it; false where files cannot be shared. */
+export function openFileSheet(create: () => Promise<File>): boolean {
+  if (!openPdfSheet || typeof navigator.canShare !== "function") return false;
+  openPdfSheet({ purpose: "file", create });
+  return true;
 }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
+import { codeFieldKeyboardProps } from "@/lib/mobile-keyboard";
 
 export type QuickPosLineInput = {
   name: string;
@@ -73,7 +74,7 @@ export function PosQuickLineDialog({ onClose, onAdd }: PosQuickLineDialogProps) 
         role="dialog"
         aria-modal="true"
         aria-labelledby="pos-quick-line-title"
-        className="max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl border border-border bg-surface px-4 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl lg:max-h-[calc(100dvh-2rem)] lg:rounded-2xl lg:py-5"
+        className="max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl border border-border bg-surface px-4 pt-5 pb-[calc(1.25rem+var(--bottom-safe))] shadow-2xl lg:max-h-[calc(100dvh-2rem)] lg:rounded-2xl lg:py-5"
       >
         <div className="mb-4">
           <h2 id="pos-quick-line-title" className="text-lg font-semibold">{t("title")}</h2>
@@ -82,7 +83,7 @@ export function PosQuickLineDialog({ onClose, onAdd }: PosQuickLineDialogProps) 
         <form onSubmit={submit} className="space-y-4">
           <label className="block space-y-1.5 text-sm font-medium">
             <span>{t("sku")}</span>
-            <Input value={sku} onChange={(event) => { setSku(event.target.value); setInvalid(false); }} autoComplete="off" autoCapitalize="characters" />
+            <Input value={sku} onChange={(event) => { setSku(event.target.value); setInvalid(false); }} autoComplete="off" {...codeFieldKeyboardProps} autoCapitalize="characters" />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             <span>{t("name")}</span>

@@ -17,6 +17,7 @@ import type { CameraQuoteSettings } from "@/lib/camera-quote-settings";
 import { formatCurrency } from "@/lib/utils";
 import { useModalLayer } from "@/components/ui/use-modal-layer";
 import { printWindow } from "@/lib/print/print-window";
+import { saveFile } from "@/lib/save-file";
 
 type SystemSize = "4" | "8" | "16";
 type CameraType = "bullet2" | "bullet4" | "dome4" | "ptz4";
@@ -235,13 +236,7 @@ export function HikvisionQuoteClient({ backLabel, catalogReady, cameraQuoteSetti
     context.fillText(t("copy.contact"), 70, y + 152 + noteLines.length * 24);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) return setNotice(t("copy.failed"));
-    const download = () => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `bao-gia-hikvision-${cameraCount}-camera.png`;
-      link.click();
-      URL.revokeObjectURL(link.href);
-    };
+    const download = () => saveFile(blob, `bao-gia-hikvision-${cameraCount}-camera.png`);
     if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);

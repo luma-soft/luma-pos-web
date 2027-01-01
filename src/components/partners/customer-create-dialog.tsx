@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import { Button, Form, FormField, Heading, Input, MoneyInput, Select, Textarea } from "@/components/ui";
 import { createCustomer } from "@/lib/actions/partners";
 import { createCustomerSchema, type CreateCustomerInput, type CreateCustomerOutput } from "@/lib/schemas/order";
+import { codeFieldKeyboardProps, phoneFieldKeyboardProps } from "@/lib/mobile-keyboard";
 import { cn } from "@/lib/utils";
 import { AI_WORKFLOW_DRAFT_STORAGE_KEY, tenantStorageKey } from "@/components/ai-assistant/utils";
 import { useTenantClientScope } from "@/components/tenant-client-scope";
@@ -144,7 +145,7 @@ export function CustomerCreateForm({
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2 max-lg:contents">
         <FormField name="phone" labelTx="customers.cols.phone">
-          {(field) => <Input {...field} />}
+          {(field) => <Input {...field} {...phoneFieldKeyboardProps} />}
         </FormField>
         <div className="max-lg:order-6">
         <FormField name="type" labelTx="customers.cols.type">
@@ -167,7 +168,7 @@ export function CustomerCreateForm({
           {(field) => <Input {...field} type="email" />}
         </FormField>
         <FormField name="zaloUserId" labelTx="customers.fields.zaloUserId">
-          {(field) => <Input {...field} />}
+          {(field) => <Input {...field} {...codeFieldKeyboardProps} />}
         </FormField>
       </div>
       <VietnamAddressFields
@@ -189,7 +190,7 @@ export function CustomerCreateForm({
       <div className="grid gap-4 sm:grid-cols-2 max-lg:contents">
         <div className="max-lg:order-9">
         <FormField name="taxCode" labelTx="customers.fields.taxCode">
-          {(field) => <Input {...field} />}
+          {(field) => <Input {...field} {...codeFieldKeyboardProps} />}
         </FormField>
         </div>
         <div className="max-lg:order-7">
@@ -257,7 +258,7 @@ export function CustomerCreateDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="customer-create-dialog-title"
-        className="h-dvh w-full overflow-y-auto overscroll-contain border border-border bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] shadow-e2 max-lg:border-0 max-lg:bg-canvas max-lg:px-0 max-lg:pt-0 lg:flex lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0"
+        className="h-dvh w-full overflow-y-auto overscroll-contain border border-border bg-surface px-4 pb-[calc(1rem+var(--bottom-safe))] pt-[calc(1rem+env(safe-area-inset-top))] shadow-e2 max-lg:border-0 max-lg:bg-canvas max-lg:px-0 max-lg:pt-0 lg:flex lg:h-auto lg:max-h-[min(92dvh,760px)] lg:max-w-2xl lg:flex-col lg:overflow-hidden lg:rounded-card lg:p-0"
       >
         {/* Phones: NativeCustomerEditorView presented full screen. */}
         <MobileFormHeader

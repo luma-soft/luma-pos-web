@@ -86,7 +86,7 @@ export function StocktakeMobileForm({
 
   return (
     <div className="min-h-dvh bg-canvas pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:hidden">
-      <header className="sticky top-0 z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <header className="sticky top-(--keyboard-pan) z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="grid h-11 grid-cols-[88px_minmax(0,1fr)_88px] items-center px-ios-inset">
           <button type="button" onClick={onCancel} className="justify-self-start text-[17px] text-ios-accent">
             {t("common.cancel")}
@@ -219,7 +219,7 @@ export function StocktakeMobileForm({
         {error && <p role="alert" className="text-[15px] text-ios-red">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-surface px-ios-inset pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 dark:border-white/10">
+      <div className="keyboard-bar fixed inset-x-0 bottom-(--keyboard-inset) z-30 border-t border-black/10 bg-surface px-ios-inset pb-[calc(var(--bottom-safe)+0.75rem)] pt-3 dark:border-white/10">
         {savedHref ? (
           <a href={savedHref} className="flex h-[50px] items-center justify-center rounded-[14px] bg-ios-accent text-[17px] font-semibold text-white">
             {t("stocktakes.openSavedStocktake")}

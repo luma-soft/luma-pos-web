@@ -467,7 +467,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
             className="mt-6 min-h-28 bg-canvas"
           />
 
-          <div className="sticky bottom-0 z-10 -mx-3 mt-auto grid grid-cols-2 gap-3 bg-surface px-3 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0">
+          <div className="sticky bottom-(--keyboard-inset) z-10 -mx-3 mt-auto grid grid-cols-2 gap-3 bg-surface px-3 pt-6 pb-[calc(var(--bottom-safe)+0.75rem)] lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0">
             {savedResult ? (
               <div role="status" className="col-span-2 w-full rounded-card border border-primary-600/20 bg-primary-600/5 p-3">
                 <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">{savedResult.message}</p>

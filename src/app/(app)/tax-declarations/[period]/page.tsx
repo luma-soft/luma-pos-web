@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { BookText, ChevronLeft, Download, Printer } from "lucide-react";
+import { MobileBackButton } from "@/components/mobile-back-button";
 import { MobileTopBar } from "@/components/mobile-ui";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { viDay, lastDay } from "@/lib/accounting/declaration-form";
@@ -46,7 +47,7 @@ export default async function DeclarationPage({ params }: { params: Promise<{ pe
   ].filter((text): text is string => Boolean(text));
   return (
     <div className="min-h-full bg-canvas">
-      <MobileTopBar title={title} subtitle={t("title")} />
+      <MobileTopBar leading={<MobileBackButton fallbackHref={`${Routes.TaxDeclarations}?year=${detail.period.year}`} />} title={title} subtitle={t("title")} />
       <header className="hidden min-h-[64px] items-center gap-3 border-b border-border bg-surface px-6 lg:flex">
         <Link href={`${Routes.TaxDeclarations}?year=${detail.period.year}`} aria-label={t("back")} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-surface-2"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></Link>
         <h1 className="text-2xl font-bold">{title}</h1>

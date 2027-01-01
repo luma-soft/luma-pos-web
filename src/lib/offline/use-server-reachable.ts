@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const CHECK_INTERVAL_MS = 20_000;
 const CHECK_TIMEOUT_MS = 8_000;
 
-async function serverAnswers() {
+export async function serverAnswers() {
   try {
     const response = await fetch("/api/health/live", { cache: "no-store", signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
     return response.ok && ((await response.json()) as { status?: unknown }).status === "ok";

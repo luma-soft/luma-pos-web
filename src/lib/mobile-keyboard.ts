@@ -37,3 +37,13 @@ export const searchFieldKeyboardProps = {
   spellCheck: false,
   enterKeyHint: "search",
 } as const;
+
+/** Codes and identifiers (tax code, SKU, Zalo id): typed exactly, never "corrected". */
+export const codeFieldKeyboardProps = {
+  autoCorrect: "off",
+  autoCapitalize: "none",
+  spellCheck: false,
+} as const;
+
+/** Phone numbers open the phone pad, like the native forms. */
+export const phoneFieldKeyboardProps = { ...codeFieldKeyboardProps, inputMode: "tel" } as const;

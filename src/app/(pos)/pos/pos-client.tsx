@@ -131,6 +131,7 @@ import { formatCheckoutTime } from "@/lib/pos/checkout-details-summary";
 import { recentlySoldResults } from "@/lib/pos/recently-sold";
 import { PosPrintPreviewScreen } from "@/components/pos/pos-print-preview-screen";
 import { usePhoneLayout } from "@/components/use-phone-layout";
+import { useKeyboardFrame } from "@/components/use-keyboard-inset";
 import { buildExpectedPosPricing, requestPosOrder } from "@/lib/pos/checkout-pricing";
 import { defaultPosSellableUnitName, isPosUnitSellable, resolvePosCartUnit } from "@/lib/pos/cart-unit";
 import { movePosCartLine, restorePosCartLine, upsertPosCartLine } from "@/lib/pos/cart-line-order";
@@ -143,6 +144,7 @@ import {
   type PosSearchUnitResult,
 } from "@/lib/pos/search-unit-results";
 import { narrowsSearch, searchTokens } from "@/lib/normalize";
+import { saveFile } from "@/lib/save-file";
 import {
   createLinePriceEditorState,
   posLineTotal,
@@ -753,7 +755,7 @@ export function PosClient({
   const [mobileInvoicePickerOpen, setMobileInvoicePickerOpen] = useState(false);
   const mobileInvoicePickerRef = useRef<HTMLDivElement>(null);
   useModalLayer({ open: mobileInvoicePickerOpen, onEscape: () => setMobileInvoicePickerOpen(false), elementRef: mobileInvoicePickerRef });
-  const [keyboardInset, setKeyboardInset] = useState(0);
+  const keyboardOpen = useKeyboardFrame().open;
   /** Customers added and debts changed by sales here, until the server's list has them. */
   const [customerChanges, setCustomerChanges] = useState<PosCustomer[]>([]);
   const [changesBase, setChangesBase] = useState(data.customers);
@@ -796,29 +798,6 @@ export function PosClient({
   const [printJob, setPrintJob] = useState<PosPrintJob | null>(null);
   // Phones show the iOS-style preview first; printing starts from there.
   const [previewJob, setPreviewJob] = useState<PosPrintJob | null>(null);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (viewport == null) return;
-
-    const updateKeyboardInset = () => {
-      const inset = Math.max(
-        0,
-        Math.round(window.innerHeight - viewport.height - viewport.offsetTop),
-      );
-      // Ignore browser chrome shifts; only treat a substantial viewport loss as a keyboard.
-      setKeyboardInset(inset >= 100 ? inset : 0);
-    };
-
-    updateKeyboardInset();
-    viewport.addEventListener("resize", updateKeyboardInset);
-    viewport.addEventListener("scroll", updateKeyboardInset);
-    window.addEventListener("resize", updateKeyboardInset);
-    return () => {
-      viewport.removeEventListener("resize", updateKeyboardInset);
-      viewport.removeEventListener("scroll", updateKeyboardInset);
-      window.removeEventListener("resize", updateKeyboardInset);
-    };
-  }, []);
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
@@ -1695,14 +1674,7 @@ export function PosClient({
         records,
       }, null, 2),
     ], { type: "application/json" });
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = `lumapos-legacy-offline-orders-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+    saveFile(blob, `lumapos-legacy-offline-orders-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   /** Khi chỉ có một tab, nút X sẽ làm trống hóa đơn thay vì đóng tab. */
@@ -3744,7 +3716,6 @@ export function PosClient({
   return (
     <div
       className="relative flex h-full min-h-0 overflow-hidden"
-      style={keyboardInset > 0 ? { height: `calc(100% - ${keyboardInset}px)` } : undefined}
     >
       {/* trạng thái offline / đồng bộ */}
       {heldSaved && (
@@ -3790,7 +3761,7 @@ export function PosClient({
       {/* left: catalog */}
       <div className={cn("flex-1 flex flex-col p-3 sm:p-4 min-w-0 min-h-0 overflow-y-auto overscroll-contain max-lg:bg-canvas max-lg:p-0", mobileView === "cart" && "hidden lg:flex")} data-pos-catalog>
         {/* iOS POSBottomBar: count and total, "More" (order note), and the primary action. */}
-        <div className={cn("fixed inset-x-0 bottom-(--mobile-tabbar-space) z-50 flex items-center gap-2 border-t border-border bg-surface px-ios-inset py-3 lg:hidden", keyboardInset > 0 && "hidden")}>
+        <div className={cn("fixed inset-x-0 bottom-(--mobile-tabbar-space) z-50 flex items-center gap-2 border-t border-border bg-surface px-ios-inset py-3 lg:hidden", keyboardOpen && "hidden")}>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold text-ios-label-secondary">{t("mobile.pos.itemCount", { count: cart.length })}</div>
             <FitText className="block truncate text-[20px] font-bold leading-7 tabular-nums" minScale={0.7}>{formatCurrency(total)}</FitText>
@@ -5222,7 +5193,7 @@ function LinePriceEditor({
             />
           </section>
         </div>
-        <div className="shrink-0 space-y-3 border-t border-border bg-canvas px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="shrink-0 space-y-3 border-t border-border bg-canvas px-5 pb-[max(0.5rem,var(--bottom-safe))] pt-3">
           <div className="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border border-ios-accent/20 bg-ios-accent/12 px-4 text-ios-accent">
             <span className="text-[17px] font-bold">{t("mobile.pos.lineTotal")}</span>
             <span className="text-[20px] font-extrabold tabular-nums">{formatCurrency(posLineTotal(screen.quantity, resolved.sellPrice))}</span>
@@ -5257,7 +5228,7 @@ function LinePriceEditor({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pos-price-editor-title"
-        className="fixed inset-x-0 bottom-0 z-60 max-h-[calc(100dvh-env(safe-area-inset-top))] w-full space-y-3 overflow-y-auto overscroll-contain rounded-t-2xl border border-border bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm shadow-e2 lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-100 lg:max-w-[calc(100vw-32px)] lg:max-h-none lg:-translate-x-1/2 lg:-translate-y-1/2 lg:overflow-visible lg:rounded-xl lg:p-4"
+        className="fixed inset-x-0 bottom-0 z-60 max-h-[calc(100dvh-env(safe-area-inset-top))] w-full space-y-3 overflow-y-auto overscroll-contain rounded-t-2xl border border-border bg-surface px-4 pt-4 pb-[calc(1rem+var(--bottom-safe))] text-sm shadow-e2 lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-100 lg:max-w-[calc(100vw-32px)] lg:max-h-none lg:-translate-x-1/2 lg:-translate-y-1/2 lg:overflow-visible lg:rounded-xl lg:p-4"
       >
         {priceError && <p role="alert" className="text-sm text-red-600">{priceError}</p>}
         <div className="flex items-start justify-between gap-3 lg:block">

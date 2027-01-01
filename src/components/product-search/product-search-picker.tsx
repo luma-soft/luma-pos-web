@@ -15,6 +15,7 @@ import { pickScannedItem, type ScanFields } from "@/lib/scan-match";
 import { ProductSearchScanButton } from "./product-search-scan-button";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { isPhoneLayout, keyboardManagedListProps, searchFieldKeyboardProps } from "@/lib/mobile-keyboard";
+import { readKeyboardFrame } from "@/lib/keyboard-frame";
 import { cn } from "@/lib/utils";
 import { controlHeightClassName } from "@/components/ui/button-variants";
 import {
@@ -42,12 +43,10 @@ function useVisualViewportFrame(active: boolean): ViewportFrame | null {
         setFrame(null);
         return;
       }
-      const covered = window.innerHeight - viewport.height - viewport.offsetTop;
       setFrame({
         top: Math.round(viewport.offsetTop),
         height: Math.round(viewport.height),
-        // Ignore browser chrome shifts; only a substantial loss is the keyboard.
-        keyboardOpen: covered >= 100,
+        keyboardOpen: readKeyboardFrame(viewport).open,
       });
     };
     update();
@@ -411,6 +410,7 @@ export function ProductSearchPicker<T>({
       style={viewportFrame ? { top: viewportFrame.top, bottom: "auto", height: viewportFrame.height } : undefined}
       data-testid={testId}
       data-fullscreen={fullScreen || undefined}
+      data-keyboard-aware={fullScreen ? "" : undefined}
       data-keyboard-open={viewportFrame?.keyboardOpen || undefined}
     >
       {fullScreen && mobileFullScreen && (

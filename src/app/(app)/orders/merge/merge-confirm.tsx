@@ -9,6 +9,7 @@ import { settleAction } from "@/lib/settle-action";
 import { withListFilters } from "@/lib/list-return-navigation";
 import { Routes } from "@/lib/routes";
 import { mergeOrders } from "@/lib/actions/order-edit";
+import { isInstalledApp } from "@/lib/installed-app";
 
 export function MergeConfirm({ ids, disabled }: { ids: string[]; disabled: boolean }) {
   const t = useTranslations();
@@ -45,7 +46,9 @@ export function MergeConfirm({ ids, disabled }: { ids: string[]; disabled: boole
     if (disabled || busy || confirming) return;
     const sp = new URLSearchParams({ sourceMode: "merge", mergeOrderIds: ids.join(",") });
     // Same as "Sửa đơn" on an invoice: POS opens in its own tab.
-    window.open(`${Routes.POS}?${sp.toString()}`, "_blank", "noopener,noreferrer");
+    const href = `${Routes.POS}?${sp.toString()}`;
+    if (isInstalledApp()) router.push(href);
+    else window.open(href, "_blank", "noopener,noreferrer");
   }
 
   const locked = disabled || busy || confirming;

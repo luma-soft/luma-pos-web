@@ -276,7 +276,7 @@ export function PosMobileCheckout({
         </fieldset>
       </div>
 
-      <footer className="shrink-0 border-t border-border bg-surface px-ios-inset pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
+      <footer className="shrink-0 border-t border-border bg-surface px-ios-inset pb-[max(0.75rem,var(--bottom-safe))] pt-2.5">
         {error && <div role="alert" className="pb-2 text-[13px] text-ios-red">{error}</div>}
         <div className="flex gap-2">
           <button

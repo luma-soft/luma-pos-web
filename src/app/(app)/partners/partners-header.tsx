@@ -1,7 +1,6 @@
-import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { GroupTabs } from "@/components/group-tabs";
-import { HistoryBackLink } from "@/components/history-back-link";
+import { MobileBackButton } from "@/components/mobile-back-button";
 import { MobileTopBar } from "@/components/mobile-ui";
 import { Text } from "@/components/ui/text";
 import { Routes } from "@/lib/routes";
@@ -22,16 +21,7 @@ export function PartnersHeader({ tab }: { tab: string }) {
       {/* Phones: pushed from "Thêm" like CustomersView/SuppliersView — back button and large title. */}
       <MobileTopBar
         className="-mx-4 bg-surface pb-[3px]"
-        leading={(
-          <HistoryBackLink
-            fallbackHref={Routes.More}
-            aria-label={t("common.back")}
-            data-button-radius="pill"
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 text-ios-label shadow-[0_2px_10px_rgb(0_0_0/0.08)] dark:border-white/10"
-          >
-            <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />
-          </HistoryBackLink>
-        )}
+        leading={<MobileBackButton fallbackHref={Routes.More} />}
         title={tab === "suppliers" ? t("mobile.suppliers.title") : t("mobile.customers.title")}
       />
       <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-5 bg-surface border-b border-border max-lg:hidden">

@@ -339,7 +339,7 @@ export function MediaLibraryClient({
   return (
     <div className={cn("min-h-full bg-canvas", selectedIds.size > 0 && "pb-24")}>
       {/* Phones: NativeMediaLibraryView nav bar (back, inline title, + button) and usage caption. */}
-      <div className="sticky top-0 z-20 flex items-center gap-3 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
+      <div className="sticky top-(--keyboard-pan) z-20 flex items-center gap-3 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
         <button
           type="button"
           onClick={() => router.back()}

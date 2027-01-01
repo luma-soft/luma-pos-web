@@ -690,7 +690,7 @@ export function PurchaseForm({
   return (
     <div className="min-h-full flex flex-col lg:h-dvh max-lg:bg-canvas">
       {/* Phones: iOS navigation bar — Cancel / Back, centred title per step. */}
-      <div className="sticky top-0 z-30 flex items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
+      <div className="sticky top-(--keyboard-pan) z-30 flex items-center gap-2 bg-canvas/85 px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur-xl lg:hidden">
         {mobileStep === "payment" ? (
           <button type="button" onClick={() => setMobileStep("items")} className="inline-flex min-h-11 w-20 shrink-0 items-center text-[17px] text-ios-accent">
             {t("common.back")}
@@ -1137,7 +1137,7 @@ export function PurchaseForm({
           )}
           </div>
 
-          <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 shrink-0 border-t border-border bg-surface p-3 sm:p-4 lg:static max-lg:bottom-0 max-lg:border-black/[0.08] dark:max-lg:border-white/10 max-lg:bg-surface/90 max-lg:px-ios-inset max-lg:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] max-lg:backdrop-blur-xl">
+          <div className="keyboard-bar fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 shrink-0 border-t border-border bg-surface p-3 sm:p-4 lg:static max-lg:bottom-(--keyboard-inset) max-lg:border-black/[0.08] dark:max-lg:border-white/10 max-lg:bg-surface/90 max-lg:px-ios-inset max-lg:pb-[calc(var(--bottom-safe)+0.75rem)] max-lg:backdrop-blur-xl">
             {savedReceipt ? (
               <div role="status" className="rounded-card border border-primary-600/20 bg-primary-600/5 p-3">
                 <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">
@@ -1166,7 +1166,7 @@ export function PurchaseForm({
 
       {/* Phones, step 1: amount due and Continue, like the iOS receiving action bar. */}
       {mobileStep === "items" && !savedReceipt && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-black/[0.08] bg-surface/90 dark:border-white/10 px-ios-inset pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl lg:hidden">
+        <div className="keyboard-bar fixed inset-x-0 bottom-(--keyboard-inset) z-30 flex items-center gap-3 border-t border-black/[0.08] bg-surface/90 dark:border-white/10 px-ios-inset pb-[calc(var(--bottom-safe)+0.75rem)] pt-3 backdrop-blur-xl lg:hidden">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] text-ios-label-secondary">{t("purchases.needPay")} · {lines.length}</p>
             <p className="truncate text-[17px] font-semibold tabular-nums">{formatCurrency(total)}</p>

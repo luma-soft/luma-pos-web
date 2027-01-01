@@ -88,7 +88,7 @@ export function ServiceProjectsMobile({
 
   return (
     <div className="min-h-dvh bg-surface lg:hidden">
-      <header className="sticky top-0 z-20 bg-surface px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+      <header className="sticky top-(--keyboard-pan) z-20 bg-surface px-ios-inset pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
           <HistoryBackLink fallbackHref={Routes.More} aria-label={tc("common.back")} data-button-radius="pill" className={`${circle} text-ios-label`}>
             <ChevronLeft className="size-6" strokeWidth={2.4} aria-hidden="true" />

@@ -3105,6 +3105,8 @@
     "wip": "Work in progress..."
   },
   "appError": {
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "This page or record no longer exists, or the link is wrong.",
     "title": "Could not load data",
     "descriptionBefore": "The server is slow or the database connection was interrupted. Try again shortly — if it still fails, check the network or",
     "tabDescription": "We couldn't load data for the {tab} tab. Please try again shortly.",
@@ -5205,6 +5207,11 @@
     "pdfFailed": "Could not create the PDF. Close this and try again.",
     "pdfShareReady": "The PDF is ready to send to the customer.",
     "pdfSend": "Send PDF",
+    "fileTitle": "Save file",
+    "filePreparing": "Downloading the file…",
+    "fileReady": "The file is ready. Open the share sheet, then choose Save to Files or send it.",
+    "fileFailed": "Could not download the file. Close this and try again.",
+    "fileOpen": "Open share sheet",
     "shareBtn": "Share",
     "invoiceTitle": "SALES INVOICE",
     "number": "No.",

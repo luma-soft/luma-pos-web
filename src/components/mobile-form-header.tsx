@@ -25,7 +25,7 @@ export function MobileFormHeader({
 }) {
   const t = useTranslations();
   return (
-    <div className="sticky top-0 z-10 grid grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-2 bg-canvas/90 px-ios-inset pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+    <div className="sticky top-(--keyboard-pan) z-10 grid grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-2 bg-canvas/90 px-ios-inset pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
       <button type="button" onClick={onCancel} disabled={submitting} className="min-h-11 justify-self-start text-[17px] text-ios-accent disabled:opacity-40">
         {t("common.cancel")}
       </button>

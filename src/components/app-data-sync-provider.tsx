@@ -2,7 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { shouldRefreshDeferredAppPath } from "@/lib/sync/deferred-app-route-refresh";
+import { isInstalledApp } from "@/lib/installed-app";
+import { serverAnswers } from "@/lib/offline/use-server-reachable";
+import { shouldRefreshDeferredAppPath, shouldRefreshOnResume } from "@/lib/sync/deferred-app-route-refresh";
 import { rememberListLocation } from "@/lib/list-return-navigation";
 import { setRouterRefreshing } from "@/lib/modal-url-query";
 
@@ -96,6 +98,40 @@ export function AppDataSyncProvider({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [hasProductModal, routeKey, router]);
+
+  // Home Screen app: revalidate the screen it comes back to (browser tabs have reload).
+  useEffect(() => {
+    if (!isInstalledApp()) return;
+    let checking = false;
+    const due = () => shouldRefreshOnResume({
+      age: Date.now() - (routeFetchedAt.get(routeKey) ?? 0),
+      staleAfter: BACKGROUND_REVALIDATE_AFTER_MS,
+      currentPath: pathname,
+      modalOpen: hasProductModal || document.body.hasAttribute("data-scroll-locked")
+        || [...document.querySelectorAll('[aria-modal="true"]')].some((element) => element.getClientRects().length > 0),
+      editing: Boolean(document.activeElement?.matches("input, textarea, select, [contenteditable='true']")),
+    });
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible" || checking || !due()) return;
+      checking = true;
+      // A refresh the server cannot answer makes Next reload the page, which
+      // would drop a readable screen for the offline one.
+      const answers = await serverAnswers();
+      checking = false;
+      if (!alive || !answers || document.visibilityState !== "visible" || !due()) return;
+      routeFetchedAt.set(routeKey, Date.now());
+      startRevalidate(() => {
+        setLocalRevision((current) => current + 1);
+        router.refresh();
+      });
+    };
+    let alive = true;
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [hasProductModal, pathname, routeKey, router]);
 
   useEffect(() => {
     routeFetchedAt.set(previousRouteKeyRef.current, Date.now());
