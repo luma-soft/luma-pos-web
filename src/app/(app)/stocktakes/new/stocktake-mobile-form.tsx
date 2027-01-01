@@ -125,7 +125,7 @@ export function StocktakeMobileForm({
                         unitName={unit.unitName}
                         deleted={isDeletedProductName(line.product.name)}
                         newTab
-                        className="line-clamp-2 text-[17px] font-semibold leading-[22px]"
+                        className="break-words text-[17px] font-semibold leading-[22px]"
                         linkClassName="text-ios-accent"
                       >
                         {productDisplayName(line.product)}

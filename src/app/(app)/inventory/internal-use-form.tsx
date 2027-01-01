@@ -321,7 +321,7 @@ export function InternalUseForm({ warehouse, initial, canCompletePending = false
                     key={l.key}
                     title={(
                       <ProductRecordLink productId={l.productId} unitName={l.unitName} deleted={isDeletedProductName(l.productName)} newTab className="inline-flex min-h-11 min-w-11 max-w-full items-center font-semibold" linkClassName="text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-                        <span className="truncate">{l.productName}</span>
+                        <span className="min-w-0 break-words">{l.productName}</span>
                       </ProductRecordLink>
                     )}
                     subtitle={lineSku(l)}

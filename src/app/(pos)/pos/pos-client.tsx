@@ -3995,7 +3995,7 @@ export function PosClient({
                     leading={<PosProductThumbnail product={p} />}
                     summary={(
                       <>
-                        <div className={cn(productSearchNameClass, "whitespace-normal break-words font-medium max-lg:line-clamp-none")}>{productDisplayName(p)}{resultUnit != null && <span className="max-lg:hidden"> · {resultUnit}</span>}</div>
+                        <div className={cn(productSearchNameClass, "whitespace-normal break-words font-medium")}>{productDisplayName(p)}{resultUnit != null && <span className="max-lg:hidden"> · {resultUnit}</span>}</div>
                         {p.isVariantParent ? (
                           <div className={productSearchMetaClass}>{children.length} SKU con</div>
                         ) : null}

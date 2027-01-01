@@ -101,8 +101,8 @@ export function ProductSearchResultLayout({
   );
 }
 
-/** Product name in a search row: 15pt bold, two lines on phones (POSProductSearchRow). */
-export const productSearchNameClass = "text-sm font-semibold max-lg:line-clamp-2 max-lg:text-[15px] max-lg:font-bold max-lg:leading-5";
+/** Product name in a search row: 15pt bold on phones, all of it — a long name makes its row taller (POSProductSearchRow). */
+export const productSearchNameClass = "text-sm font-semibold max-lg:break-words max-lg:text-[15px] max-lg:font-bold max-lg:leading-5";
 /** Secondary line (SKU / unit) in a search row. */
 export const productSearchMetaClass = "text-xs text-slate-400 max-lg:text-[13px] max-lg:leading-[18px] max-lg:text-ios-label-secondary";
 /** Price label in a search row: accent, heavy and tabular on phones. */

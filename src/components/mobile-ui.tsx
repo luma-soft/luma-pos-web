@@ -66,7 +66,7 @@ export function MobileFormLineCard({ title, subtitle, amount, children, actions 
     <section className="rounded-[22px] bg-surface p-ios-inset lg:hidden">
       <div className="flex min-w-0 items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[17px] font-semibold leading-[22px]">{title}</h3>
+          <h3 className="break-words text-[17px] font-semibold leading-[22px]">{title}</h3>
           {subtitle != null && <p className="mt-0.5 truncate text-[13px] text-ios-label-secondary">{subtitle}</p>}
         </div>
         {amount != null && <div className="max-w-[55%] shrink-0 text-right text-[17px] font-semibold tabular-nums [overflow-wrap:anywhere]">{amount}</div>}

@@ -545,7 +545,7 @@ export function PurchaseReturnForm({ options, initial, initialPurchase }: { opti
                             className="inline-flex min-h-11 min-w-11 max-w-full items-center font-semibold"
                             linkClassName="text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                           >
-                            <span className="truncate">{lineName(line)}</span>
+                            <span className="min-w-0 break-words">{lineName(line)}</span>
                           </ProductRecordLink>
                         )}
                         subtitle={lineSku(line)}
