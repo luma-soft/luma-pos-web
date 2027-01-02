@@ -1150,26 +1150,17 @@ export function ProductDetailView({
   const shownVariant = (member: ProductRow) => productInUnit(member, requestedUnit ?? member.baseUnit);
   const variantPicker = group ? (
     group.count <= VARIANT_CHIP_LIMIT ? (
-            <div role="radiogroup" aria-labelledby={variantPickerId} className="flex w-full min-w-0 flex-wrap gap-2 lg:max-w-3xl lg:flex-1">
-              {group.members.map((member) => {
-                const active = member.id === activeVariantId;
-                return <button
-                  key={member.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  title={`${shownVariant(member).sku} · ${formatCurrency(Number(shownVariant(member).retailPrice))}`}
-                  onClick={() => selectVariant(member.id)}
-                  className={cn(
-                    "min-h-11 max-w-full break-words rounded-lg border px-3.5 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 lg:min-h-9",
-                    active
-                      ? "border-primary-600 bg-primary-600 text-white"
-                      : "border-border bg-surface text-slate-700 hover:border-primary-400 dark:text-slate-200",
-                    !member.isActive && !active && "text-slate-400 line-through decoration-slate-300 dark:text-slate-500",
-                  )}
-                >{productVariantLabel(member)}</button>;
-              })}
-            </div>
+            <VariantChips
+              labelId={variantPickerId}
+              activeId={activeVariantId}
+              options={group.members.map((member) => ({
+                id: member.id,
+                label: productVariantLabel(member),
+                title: `${shownVariant(member).sku} · ${formatCurrency(Number(shownVariant(member).retailPrice))}`,
+                isActive: member.isActive,
+              }))}
+              onSelect={selectVariant}
+            />
           ) : (
           <Select
             id={variantPickerId}
@@ -1318,6 +1309,65 @@ export function ProductDetailView({
       </div>
 
       <ProductActionBar product={product} unitName={unit?.unitName} />
+    </div>
+  );
+}
+
+/** The SKUs of a group. Phones: one row that scrolls sideways edge to edge, kept on the chosen SKU, like iOS. */
+function VariantChips({
+  labelId,
+  activeId,
+  options,
+  onSelect,
+}: {
+  labelId: string;
+  activeId: string | null;
+  options: Array<{ id: string; label: string; title: string; isActive: boolean }>;
+  onSelect: (id: string) => void;
+}) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const centeredRef = useRef(false);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !chip) return;
+    // Moves only this row: scrollIntoView could also move the page.
+    const rowBox = row.getBoundingClientRect();
+    const chipBox = chip.getBoundingClientRect();
+    const offset = chipBox.left + chipBox.width / 2 - (rowBox.left + rowBox.width / 2);
+    row.scrollTo({ left: row.scrollLeft + offset, behavior: centeredRef.current ? "smooth" : "instant" });
+    centeredRef.current = true;
+  }, [activeId]);
+
+  return (
+    <div
+      ref={rowRef}
+      role="radiogroup"
+      aria-labelledby={labelId}
+      className="flex min-w-0 gap-2 max-lg:-mx-ios-inset max-lg:-my-1 max-lg:overflow-x-auto max-lg:overscroll-x-contain max-lg:px-ios-inset max-lg:py-1 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:w-full lg:max-w-3xl lg:flex-1 lg:flex-wrap"
+    >
+      {options.map((option) => {
+        const active = option.id === activeId;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={option.title}
+            onClick={() => onSelect(option.id)}
+            className={cn(
+              "min-h-11 rounded-lg border px-3.5 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 max-lg:shrink-0 max-lg:whitespace-nowrap lg:min-h-9 lg:max-w-full lg:break-words",
+              active
+                ? "border-primary-600 bg-primary-600 text-white"
+                : "border-border bg-surface text-slate-700 hover:border-primary-400 dark:text-slate-200",
+              !option.isActive && !active && "text-slate-400 line-through decoration-slate-300 dark:text-slate-500",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
