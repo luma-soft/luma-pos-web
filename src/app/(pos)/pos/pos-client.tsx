@@ -95,6 +95,7 @@ import {
   stableSyncEventId,
   submitSyncRelayEvent,
 } from "@/lib/sync/relay-client";
+import { markRoutesChanged } from "@/lib/sync/route-freshness";
 import { buildPrintDocumentBaseName } from "@/lib/print/share-document";
 import { Routes } from "@/lib/routes";
 import type { PosData, PosProduct, PosUnit } from "@/lib/data/pos";
@@ -1404,6 +1405,7 @@ export function PosClient({
         setError(t("pos.held.saveFailed"));
         return;
       }
+      markRoutesChanged();
       serverDraftIdsRef.current.delete(draft.id);
       setInvoices((list) => {
         const position = list.findIndex((item) => item.id === draft.id);

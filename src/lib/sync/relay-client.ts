@@ -1,6 +1,7 @@
 // Types only from relay.ts: its zod schemas stay out of the POS bundle.
 import type { SyncRelayReceipt, SyncRelaySubmitInput } from "@/lib/sync/relay";
 import { SYNC_RELAY_STATUS_LIMIT } from "@/lib/sync/relay-constants";
+import { markRoutesChanged } from "@/lib/sync/route-freshness";
 
 export async function stableSyncEventId(localId: string): Promise<string> {
   const bytes = new TextEncoder().encode(`lumapos-pos-order:${localId}`);
@@ -68,7 +69,9 @@ export async function submitSyncRelayEvent(input: SyncRelaySubmitInput, timeoutM
     signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify(input),
   });
-  return parseEnvelope<SyncRelaySubmission>(response);
+  const submission = await parseEnvelope<SyncRelaySubmission>(response);
+  markRoutesChanged();
+  return submission;
 }
 
 export async function fetchSyncRelayReceipts(
@@ -91,5 +94,6 @@ export async function fetchSyncRelayReceipts(
     const data = await parseEnvelope<{ receipts: SyncRelayReceipt[] }>(response);
     receipts.push(...data.receipts);
   }
+  if (receipts.length > 0) markRoutesChanged();
   return receipts;
 }

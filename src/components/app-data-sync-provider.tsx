@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { isInstalledApp } from "@/lib/installed-app";
 import { serverAnswers } from "@/lib/offline/use-server-reachable";
+import { markRouteFetched, routeFetchedAt, routeFreshnessKey, routerCacheEmptied } from "@/lib/sync/route-freshness";
 import { shouldRefreshDeferredAppPath, shouldRefreshOnResume } from "@/lib/sync/deferred-app-route-refresh";
 import { rememberListLocation } from "@/lib/list-return-navigation";
 import { setRouterRefreshing } from "@/lib/modal-url-query";
@@ -21,8 +22,12 @@ const RefreshNowContext = createContext<{ refresh: () => void; refreshing: boole
 const BACKGROUND_REVALIDATE_AFTER_MS = 30_000;
 /** How often a refresh still pending is given another render (see below). */
 const REFRESH_NUDGE_MS = 400;
-/** Module scope: survives the (app) ↔ (pos) layout switch. */
-const routeFetchedAt = new Map<string, number>();
+
+/** Before router.refresh(): this screen is new again, every other one leaves the router cache. */
+function markRefreshed(routeKey: string) {
+  markRouteFetched(routeKey);
+  routerCacheEmptied(routeKey);
+}
 
 /** A new server render invalidates client-owned read models, not edit drafts. */
 export function AppDataSyncProvider({
@@ -37,7 +42,7 @@ export function AppDataSyncProvider({
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const hasProductModal = searchParams.has("productModal");
-  const routeKey = query ? `${pathname}?${query}` : pathname;
+  const routeKey = routeFreshnessKey(pathname, query);
   const previousRouteKeyRef = useRef(routeKey);
   const pendingRefreshPathsRef = useRef<Set<string>>(new Set());
   const [localRevision, setLocalRevision] = useState(0);
@@ -70,7 +75,7 @@ export function AppDataSyncProvider({
   }, [pathname, query]);
 
   const refresh = useCallback(() => {
-    routeFetchedAt.set(routeKey, Date.now());
+    markRefreshed(routeKey);
     startRefresh(() => {
       setLocalRevision((current) => current + 1);
       router.refresh();
@@ -79,17 +84,17 @@ export function AppDataSyncProvider({
 
   // Stale-while-revalidate for screens served from the router cache.
   useEffect(() => {
-    const fetchedAt = routeFetchedAt.get(routeKey);
+    const fetchedAt = routeFetchedAt(routeKey);
     const now = Date.now();
     if (fetchedAt === undefined) {
-      routeFetchedAt.set(routeKey, now);
+      markRouteFetched(routeKey, now);
       return;
     }
     if (now - fetchedAt < BACKGROUND_REVALIDATE_AFTER_MS || hasProductModal) return;
     // Offline the refetch can only fail; keep the cached screen and leave the
     // timestamp alone so the next visit online revalidates it.
     if (!navigator.onLine) return;
-    routeFetchedAt.set(routeKey, now);
+    markRefreshed(routeKey);
     const frame = window.requestAnimationFrame(() => {
       startRevalidate(() => {
         setLocalRevision((current) => current + 1);
@@ -104,7 +109,7 @@ export function AppDataSyncProvider({
     if (!isInstalledApp()) return;
     let checking = false;
     const due = () => shouldRefreshOnResume({
-      age: Date.now() - (routeFetchedAt.get(routeKey) ?? 0),
+      age: Date.now() - (routeFetchedAt(routeKey) ?? 0),
       staleAfter: BACKGROUND_REVALIDATE_AFTER_MS,
       currentPath: pathname,
       modalOpen: hasProductModal || document.body.hasAttribute("data-scroll-locked")
@@ -119,7 +124,7 @@ export function AppDataSyncProvider({
       const answers = await serverAnswers();
       checking = false;
       if (!alive || !answers || document.visibilityState !== "visible" || !due()) return;
-      routeFetchedAt.set(routeKey, Date.now());
+      markRefreshed(routeKey);
       startRevalidate(() => {
         setLocalRevision((current) => current + 1);
         router.refresh();
@@ -134,7 +139,7 @@ export function AppDataSyncProvider({
   }, [hasProductModal, pathname, routeKey, router]);
 
   useEffect(() => {
-    routeFetchedAt.set(previousRouteKeyRef.current, Date.now());
+    markRouteFetched(previousRouteKeyRef.current);
   }, [revision]);
 
   useEffect(() => {
@@ -148,6 +153,7 @@ export function AppDataSyncProvider({
     })) return;
 
     pendingRefreshPathsRef.current.delete(pathname);
+    markRefreshed(routeKey);
     const frame = window.requestAnimationFrame(() => {
       startRevalidate(() => {
         setLocalRevision((current) => current + 1);

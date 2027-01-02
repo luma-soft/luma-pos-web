@@ -14,6 +14,7 @@ import { KeyboardAvoider } from "@/components/keyboard-avoider";
 import { DismissKeyboardOnOutsidePress } from "@/components/dismiss-keyboard-on-outside-press";
 import { DATA_TABLE_FILL_INIT } from "@/lib/data-table-fill";
 import { PWA_LAUNCH_IMAGES } from "@/lib/pwa-launch-images";
+import { REVEAL_STREAMED_CONTENT_INIT } from "@/lib/streamed-content-reveal";
 import { PREFERENCE_INIT } from "@/lib/theme/client-preference";
 import "./globals.css";
 
@@ -61,6 +62,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        <script dangerouslySetInnerHTML={{ __html: REVEAL_STREAMED_CONTENT_INIT }} />
         <Script id="mode-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: PREFERENCE_INIT }} />
         <Script id="data-table-fill-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: DATA_TABLE_FILL_INIT }} />
         <ServiceWorkerRegister />

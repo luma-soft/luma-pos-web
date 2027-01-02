@@ -9,6 +9,7 @@ import { Routes } from "@/lib/routes";
 import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { useMobileTabBarHideRequested } from "@/components/mobile-tabbar-visibility";
+import { useWarmTabs } from "@/components/use-warm-tabs";
 
 type Tab = {
   id: "overview" | "sales" | "inventory" | "invoices" | "more";
@@ -38,6 +39,10 @@ const TAB_ROOT_ROUTES: readonly string[] = [
   Routes.Sales, Routes.Orders, Routes.Quotes, "/returns", "/bookings", "/invoices",
   Routes.More,
 ];
+
+const TAB_HREFS = TABS.map((tab) => tab.href);
+/** A technician has the More tab only. */
+const NO_TABS: readonly string[] = [];
 
 /**
  * Native tab roots keep their scroll position while another tab is shown, and
@@ -84,6 +89,7 @@ export function MobileTabBar({ role }: { role: Role }) {
   const isTabRoot = TAB_ROOT_ROUTES.includes(pathname);
   const hidden = hideRequested || !isTabRoot;
   useTabScrollRestore(pathname);
+  useWarmTabs(isTechnician ? NO_TABS : TAB_HREFS);
 
   const sectionActive: Record<Tab["id"], boolean> = {
     overview: matches(Routes.Dashboard),
