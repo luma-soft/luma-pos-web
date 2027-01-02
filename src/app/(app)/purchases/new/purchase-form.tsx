@@ -960,10 +960,10 @@ export function PurchaseForm({
                   <tr className="text-left text-xs uppercase text-slate-500">
                     <th className="px-3 py-2.5 font-semibold">{t("orders.cols.product")}</th>
                     <th className="px-2 py-2.5 font-semibold w-28">{t("products.fields.baseUnit")}</th>
-                    <th className="px-2 py-2.5 font-semibold text-right w-20">{t("purchases.cols.qty")}</th>
-                    <th className="px-2 py-2.5 font-semibold text-right w-28">{t("purchases.cols.unitCost")}</th>
-                    <th className="px-2 py-2.5 font-semibold text-right w-36">{t("orders.cols.discount")}</th>
-                    <th className="px-3 py-2.5 font-semibold text-right w-32">{t("orders.cols.lineTotal")}</th>
+                    <th className="px-2 py-2.5 font-semibold w-20">{t("purchases.cols.qty")}</th>
+                    <th className="px-2 py-2.5 font-semibold w-28">{t("purchases.cols.unitCost")}</th>
+                    <th className="px-2 py-2.5 font-semibold w-36">{t("orders.cols.discount")}</th>
+                    <th className="px-3 py-2.5 font-semibold w-32">{t("orders.cols.lineTotal")}</th>
                     <th className="w-9"></th>
                   </tr>
                 </thead>
