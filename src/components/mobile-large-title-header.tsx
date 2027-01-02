@@ -55,6 +55,7 @@ export function MobileLargeTitleHeader({
     <header className={cn("bg-canvas lg:hidden", className)}>
       <div
         ref={barRef}
+        data-large-title-bar=""
         className={cn(
           "fixed inset-x-0 top-(--keyboard-pan) z-30 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 lg:hidden",
           collapsed

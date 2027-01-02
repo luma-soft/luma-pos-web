@@ -60,11 +60,11 @@ export function MoreMenu({ access, isAvailable = () => true, children }: {
     { href: Routes.Notifications, label: t("nav.notifications"), subtitle: t("mobile.more.notificationsHint") },
     ...(manager ? [{ href: Routes.Reports, label: t("nav.reports"), subtitle: t("mobile.more.reportsHint") }] : []),
     ...(sales ? [
-      { href: Routes.Customers, label: t("nav.customers"), subtitle: t("mobile.more.customersHint") },
+      { href: `${Routes.Partners}?tab=customers`, label: t("nav.customers"), subtitle: t("mobile.more.customersHint") },
       { href: Routes.Projects, label: t("nav.projects"), subtitle: t("mobile.more.projectsHint") },
     ] : []),
     ...(stock ? [
-      { href: Routes.Suppliers, label: t("nav.suppliers"), subtitle: t("mobile.more.suppliersHint") },
+      { href: `${Routes.Partners}?tab=suppliers`, label: t("nav.suppliers"), subtitle: t("mobile.more.suppliersHint") },
       { href: `${Routes.Inventory}?tab=products`, label: t("nav.products"), subtitle: t("mobile.more.productsHint") },
       { href: `${Routes.Inventory}?tab=purchases`, label: t("nav.purchases"), subtitle: t("mobile.more.purchasesHint") },
       { href: `${Routes.Inventory}?tab=stock`, label: t("nav.stocktakes"), subtitle: t("mobile.more.stocktakesHint") },
@@ -101,8 +101,8 @@ export function MoreMenu({ access, isAvailable = () => true, children }: {
     >
       {(sales || stock) && (
         <MobileListSection title={t("nav.groups.partners")}>
-          {sales && row(Routes.Customers, Users, t("nav.customers"))}
-          {stock && row(Routes.Suppliers, Truck, t("nav.suppliers"))}
+          {sales && row(`${Routes.Partners}?tab=customers`, Users, t("nav.customers"))}
+          {stock && row(`${Routes.Partners}?tab=suppliers`, Truck, t("nav.suppliers"))}
         </MobileListSection>
       )}
 

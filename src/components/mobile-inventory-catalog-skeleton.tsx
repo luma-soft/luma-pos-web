@@ -17,14 +17,14 @@ export function MobileInventoryCatalogSkeleton() {
           <div className="rounded-full bg-surface" />
           <div />
         </div>
-        <div className="mt-[18px] flex gap-2">
-          <div className={`h-[46px] min-w-0 flex-1 rounded-xl ${fill}`} />
-          <div className={`size-[46px] rounded-full ${fill}`} />
-          <div className={`size-[46px] rounded-full ${fill}`} />
+        <div className="mt-4 flex gap-ios-search">
+          <div className={`h-12 min-w-0 flex-1 rounded-2xl ${fill}`} />
+          <div className="size-12 rounded-[15px] border border-ios-stroke/60" />
+          <div className="size-12 rounded-[15px] border border-ios-stroke/60" />
         </div>
       </div>
-      <div className="-mx-ios-inset mt-[18px] border-t border-border lg:hidden">
-        <MobileProductListSkeleton label={t("common.loading")} className="mx-0" />
+      <div className="-mx-ios-inset mt-4 border-t border-border lg:hidden">
+        <MobileProductListSkeleton label={t("common.loading")} className="mx-0 [&>div]:py-[27px]" />
       </div>
       <div className="hidden lg:block" aria-hidden="true">
         <DesktopTableSkeleton cols={8} rows={10} />

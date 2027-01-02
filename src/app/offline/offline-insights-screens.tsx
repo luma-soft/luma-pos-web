@@ -7,7 +7,8 @@ import { MobileListRow, MobileListSection, MobileTopBar } from "@/components/mob
 import { MobileGroupedSection } from "@/components/mobile-pushed-screen";
 import { MobileDashboardView } from "@/app/(app)/dashboard/mobile-dashboard";
 import { MoreMenu, MoreSettingsRow } from "@/app/(app)/more/more-menu";
-import { LabeledRow, MobileListTotalsCard, nativeCurrency } from "@/app/(app)/partners/tabs/customer-mobile";
+import { LabeledRow, nativeCurrency } from "@/app/(app)/partners/tabs/customer-mobile";
+import { MobileListTotalsCard } from "@/components/partners/mobile-list-totals-card";
 import { SupplierIdentityCard, SupplierMobileRow } from "@/app/(app)/partners/tabs/supplier-mobile";
 import { CustomersReport, InventoryReport, OrdersReport, OverviewReport, ProductsReport } from "@/app/(app)/reports/report-dashboard";
 import { REPORTS_MAIN_CLASS, ReportsHeader } from "@/app/(app)/reports/reports-header";

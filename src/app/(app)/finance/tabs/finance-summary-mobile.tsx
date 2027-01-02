@@ -74,7 +74,12 @@ export function FinanceSummaryMobile() {
         </div>
       )}
       {!data ? (
-        !error && <div className="grid grid-cols-2 gap-2" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[126px] animate-pulse rounded-[15px] bg-black/[0.06]" />)}</div>
+        !error && (
+          <div aria-hidden="true">
+            <div className="mb-2 text-[17px] text-ios-label-secondary">{t("metrics")}</div>
+            <div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[126px] animate-pulse rounded-[15px] bg-black/[0.06] dark:bg-white/[0.06]" />)}</div>
+          </div>
+        )
       ) : (
         <>
           <section>

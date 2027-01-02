@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { Pagination } from "@/components/pagination";
 import { DesktopPagination, useMobileGrowingPages } from "@/components/mobile-load-more";
-import { TableSkeleton } from "@/components/table-skeleton";
+import { MobilePricingSkeleton } from "@/components/mobile-skeletons";
+import { DesktopTableSkeleton } from "@/components/table-skeleton";
 import { parsePageSize } from "@/lib/pagination";
 import { parsePricingSort } from "@/lib/pricing/pricing-policy";
 import { parsePriceComparisonParams } from "@/lib/pricing/price-comparison";
@@ -115,7 +116,7 @@ export function PricingCatalogContent({
   [books, canViewPurchasePrices, sliceEnd, sliceStart, sortedProducts]);
 
   if (!catalog.snapshot) {
-    if (catalog.status === "loading") return <TableSkeleton cols={4} rows={10} mobile="products" />;
+    if (catalog.status === "loading") return <><MobilePricingSkeleton label={t("common.loading")} /><DesktopTableSkeleton cols={4} rows={10} /></>;
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center">
         <p className="font-semibold">Không có danh mục sản phẩm ngoại tuyến</p>

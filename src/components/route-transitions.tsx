@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { iosMotionEnabled } from "@/components/ios-motion";
 import { routeSlideSuppressed } from "@/components/mobile-push-stack";
 import { notePathname } from "@/lib/back-navigation";
+import { pinBarsWhileSliding } from "@/lib/route-slide-pins";
 
 type NavKind = "push" | "back" | "none";
 
@@ -97,9 +98,15 @@ export function RouteTransitions({ children }: { children: ReactNode }) {
     layer.classList.remove("ios-route-push-in", "ios-route-pop-in");
     void layer.offsetWidth; // restart the animation if one is still running
     layer.classList.add(motion);
+    const unpin = pinBarsWhileSliding(layer);
     const onEnd = (event: AnimationEvent) => { if (event.target === layer) finish(); };
+    let finished = false;
     const finish = () => {
+      // A newer slide may be running on the same layer by the time the fallback timer fires.
+      if (finished) return;
+      finished = true;
       layer.classList.remove(motion);
+      unpin();
       layer.removeEventListener("animationend", onEnd);
     };
     layer.addEventListener("animationend", onEnd);

@@ -217,7 +217,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             <DashboardDebtCard
               kind="customer"
               title={t("dashboard.topDebtors")}
-              href={`${Routes.Customers}?owing=1`}
+              href={`${Routes.Partners}?tab=customers&owing=1`}
               linkLabel={t("dashboard.debtLink")}
               totalLabel={t("dashboard.totalReceivable")}
               rows={debtorRows}
@@ -228,7 +228,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             <DashboardDebtCard
               kind="supplier"
               title={t("dashboard.topSuppliers")}
-              href={`${Routes.Suppliers}?owing=owing`}
+              href={`${Routes.Partners}?tab=suppliers&owing=owing`}
               linkLabel={t("dashboard.supplierDebtLink")}
               totalLabel={t("dashboard.totalPayables")}
               rows={supplierRows}

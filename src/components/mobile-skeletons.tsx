@@ -34,40 +34,22 @@ function Loading({ label, className, children }: { label: string; className?: st
   );
 }
 
-/** Tab strip + search row placeholder (Sales / Inventory chrome) shown while a whole tab route streams in. */
-export function MobileListScreenSkeleton({ label, rows = 6 }: { label: string; rows?: number }) {
-  return (
-    <Loading label={label} className="min-h-full bg-surface">
-      <div className="flex h-14 items-center gap-6 border-b border-border px-ios-inset">
-        {[64, 64, 56, 64].map((w, index) => <Bar key={index} w={w} h={16} />)}
-      </div>
-      <div className="flex gap-2 p-ios-inset">
-        <Bar h={46} r={12} className="min-w-0 flex-1" />
-        <Bar w={46} h={46} r={999} />
-        <Bar w={46} h={46} r={999} />
-      </div>
-      <div className="border-t border-border">
-        <MobileDocumentRowsSkeleton rows={rows} />
-      </div>
-    </Loading>
-  );
-}
-
-/** NativeInvoiceHistorySkeleton rows (day header + document rows). */
+/** NativeInvoiceHistorySkeleton rows (day header + document rows), as tall as the loaded ones. */
 function MobileDocumentRowsSkeleton({ rows }: { rows: number }) {
   return (
     <>
-      <div className="flex items-center justify-between px-ios-inset py-3">
+      <div className="mt-6 flex h-[42.5px] items-center justify-between border-t border-border px-ios-inset">
         <Bar w={90} h={12} r={4} />
         <Bar w={110} h={12} r={4} />
       </div>
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className={cn("space-y-2.5 px-ios-inset py-3.5", index < rows - 1 && "border-b border-border")}>
+        <div key={index} className={cn("space-y-2.5 px-ios-inset py-[15px]", index < rows - 1 && "border-b border-border")}>
           <div className="flex items-center justify-between gap-4">
             <Bar w={140} h={16} r={4} />
             <Bar w={80} h={16} r={4} />
           </div>
           <Bar w={180} h={13} r={4} />
+          <Bar h={11} r={4} />
           <Bar h={11} r={4} />
           <Bar w={120} h={10} r={4} />
         </div>
@@ -103,6 +85,80 @@ export function MobileProductListSkeleton({ label, rows = 7, className }: { labe
           </div>
         </div>
       ))}
+    </Loading>
+  );
+}
+
+/** Stock tab body: totals, the four stock-level cards, the count button and its list. */
+export function MobileStockSkeleton({ label }: { label: string }) {
+  const title = "flex h-6 items-center";
+  return (
+    <Loading label={label}>
+      <div className="h-[82px] rounded-[20px] border border-border" />
+      <div className={cn("mt-5", title)}><Bar w={150} h={14} /></div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="h-[131px] space-y-3 rounded-[16px] border border-border p-3.5">
+            <Bar w={100} h={16} />
+            <Bar w={56} h={22} />
+            <Bar w={88} h={11} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-5 h-[52px] rounded-[18px] bg-ios-accent/50" />
+      <div className={cn("mt-5", title)}><Bar w={170} h={14} /></div>
+      <div className={cn("mt-4 h-12 rounded-2xl", tertiaryFill)} />
+    </Loading>
+  );
+}
+
+/** Stock movements tab body: search row, count line and movement rows. */
+export function MobileMovementsSkeleton({ label, rows = 8 }: { label: string; rows?: number }) {
+  return (
+    <Loading label={label} className="-mx-ios-inset -mt-4">
+      <div className="flex h-[60px] items-end gap-ios-search px-ios-inset">
+        <span className="h-12 flex-1 rounded-2xl border border-border" />
+        <span className="size-12 rounded-[15px] border border-border" />
+      </div>
+      <div className="flex h-9 items-center border-b border-border px-ios-inset"><Bar w={96} h={11} /></div>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex h-[84px] items-center gap-3 border-b border-border px-ios-inset">
+          <Bar w={36} h={36} r={999} />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Bar w={index % 2 === 0 ? 210 : 180} h={14} className="max-w-full" />
+            <Bar w={150} h={11} />
+          </div>
+          <Bar w={48} h={14} />
+        </div>
+      ))}
+    </Loading>
+  );
+}
+
+/** Price list tab body: search row, price list picker and product price rows. */
+export function MobilePricingSkeleton({ label, rows = 6 }: { label: string; rows?: number }) {
+  return (
+    <Loading label={label}>
+      <div className="flex gap-ios-search">
+        <span className={cn("h-12 flex-1 rounded-2xl", tertiaryFill)} />
+        <span className="size-12 rounded-[15px] border border-border" />
+      </div>
+      <div className="-mx-ios-inset mt-4 border-t border-border">
+        <div className="flex gap-ios-search px-ios-inset">
+          <span className="h-11 flex-1 rounded-xl border border-border" />
+          <span className="size-11 rounded-xl border border-border" />
+        </div>
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="flex h-[111px] items-center justify-between gap-4 border-b border-border px-ios-inset">
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <Bar w={index % 2 === 0 ? 180 : 150} h={15} className="max-w-full" />
+              <Bar w={92} h={11} />
+              <Bar w={104} h={11} />
+            </div>
+            <Bar w={84} h={14} />
+          </div>
+        ))}
+      </div>
     </Loading>
   );
 }

@@ -52,7 +52,7 @@ export function SupplierDetailClient({ supplier, purchases }: { supplier: Suppli
     <div className="min-h-dvh bg-slate-50 dark:bg-slate-950">
       <MobileDetailHeader
         flush
-        backHref={Routes.Suppliers}
+        backHref={`${Routes.Partners}?tab=suppliers`}
         backLabel={t("common.back")}
         title={supplier.name}
         subtitle={<>{supplier.code}{debt > 0 ? ` · ${t("suppliers.cols.debt")}: ${formatCurrency(debt)}` : ""}</>}

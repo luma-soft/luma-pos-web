@@ -7,7 +7,8 @@ import { useMobileLoadMore, type LoadMoreSource } from "@/components/mobile-load
 import { usePhoneLayout } from "@/components/use-phone-layout";
 import { MobileBottomSearchBar } from "@/components/mobile-bottom-bar";
 import { SupplierCreateDialog, type SupplierCreateResult } from "@/components/partners/supplier-create-dialog";
-import { MobileListTotalsCard, nativeCurrency } from "./customer-mobile";
+import { nativeCurrency } from "./customer-mobile";
+import { MobileListTotalsCard } from "@/components/partners/mobile-list-totals-card";
 import { MobileSupplierDetail, MobileSupplierFilterScreen, SupplierMobileRow } from "./supplier-mobile";
 import { useMemo, useState, useRef } from "react";
 import Link from "next/link";

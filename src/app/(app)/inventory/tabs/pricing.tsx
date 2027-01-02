@@ -1,6 +1,8 @@
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { getPriceBooks } from "@/lib/data/price-books";
-import { TableSkeleton } from "@/components/table-skeleton";
+import { MobilePricingSkeleton } from "@/components/mobile-skeletons";
+import { DesktopTableSkeleton } from "@/components/table-skeleton";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { canViewPurchasePrices, comparePriceBooks } from "@/lib/pricing/system-price-books";
 import { priceFormulaFiltersSchema } from "@/lib/pricing/price-edit";
@@ -25,6 +27,7 @@ export function inventoryPricingFilters(params: SP) {
 export async function PricingTab({ searchParams }: { searchParams: SP }) {
   const context = await requireStoreContext();
   const canSeePurchasePrices = canViewPurchasePrices(context.role);
+  const t = await getTranslations();
   const [books] = await Promise.all([
     getPriceBooks(context.storeId, { includeManagerOnly: canSeePurchasePrices }),
   ]);
@@ -34,7 +37,7 @@ export async function PricingTab({ searchParams }: { searchParams: SP }) {
     : { ...requestedFilters, priceCondition: undefined, priceAgainst: undefined };
 
   return (
-    <Suspense fallback={<TableSkeleton cols={4} rows={10} mobile="products" />}>
+    <Suspense fallback={<><MobilePricingSkeleton label={t("common.loading")} /><DesktopTableSkeleton cols={4} rows={10} /></>}>
       <PricingCatalogContent
         books={[...books].sort(comparePriceBooks)
           // The formula and staff list are management data.

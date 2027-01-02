@@ -476,6 +476,9 @@ textarea.ai-composer-scrollbar-hidden::-webkit-scrollbar-corner {
 @media (max-width: 1023px) {
   .ios-route-push-in { animation: ios-push-in var(--ios-nav-duration) var(--ios-nav-ease) backwards; box-shadow: -12px 0 32px rgb(0 0 0 / 0.12); }
   .ios-route-pop-in { animation: ios-under-in var(--ios-nav-duration) var(--ios-nav-ease) backwards; }
+  /* Bars fixed inside the sliding layer stay at the screen's edges (lib/route-slide-pins). */
+  :is(.ios-route-push-in, .ios-route-pop-in) .keyboard-bar { translate: 0 var(--route-slide-bottom, 0); }
+  :is(.ios-route-push-in, .ios-route-pop-in) [data-large-title-bar] { translate: 0 var(--route-slide-top, 0); }
 }
 
 

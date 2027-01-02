@@ -1,15 +1,18 @@
+import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { getRecentMovements } from "@/lib/data/inventory";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { serializeMovementCreatedAt } from "@/lib/inventory/movement-serialization";
-import { TableSkeleton } from "@/components/table-skeleton";
+import { MobileMovementsSkeleton } from "@/components/mobile-skeletons";
+import { DesktopTableSkeleton } from "@/components/table-skeleton";
 import { RecentMovements } from "./stock-actions";
 import { InventoryMovementsMobile } from "./movements-mobile";
 
 /** iOS InventoryTab.movements: the latest 100 stock movements. */
 export function MovementsTab() {
+  const t = useTranslations();
   return (
-    <Suspense fallback={<TableSkeleton cols={5} rows={8} mobile="products" />}>
+    <Suspense fallback={<><MobileMovementsSkeleton label={t("common.loading")} /><DesktopTableSkeleton cols={5} rows={8} /></>}>
       <MovementsContent />
     </Suspense>
   );

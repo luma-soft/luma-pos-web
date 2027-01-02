@@ -95,6 +95,26 @@ async function fetchFigures<T>(path: string, signal?: AbortSignal) {
   return json.data as T;
 }
 
+/** Placeholder of a tab's figures; `picker` also holds the year picker's place until the first answer. */
+export function AccountingFiguresSkeleton({ picker = true }: { picker?: boolean }) {
+  const fill = "rounded bg-black/[0.08] dark:bg-white/[0.08]";
+  return (
+    <div aria-hidden="true">
+      {picker && <div className="px-4 pt-4"><div className="h-11 w-40 rounded-[10px] border border-border" /></div>}
+      <div className="space-y-2.5 px-4 pb-5 pt-5">
+        <div className={cn("h-3 w-28", fill)} />
+        <div className={cn("h-5 w-40", fill)} />
+        <div className={cn("h-3 w-56", fill)} />
+      </div>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex h-[50px] items-center justify-between border-t border-border px-4">
+          <div className={cn("h-4 w-28", fill)} /><div className={cn("h-4 w-20", fill)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Figures<T>({ from, children }: { from: ReturnType<typeof useFigures<T>>; children: (data: T) => ReactNode }) {
   const t = useTranslations("mobile.accounting");
   if (from.failed) {
@@ -105,7 +125,7 @@ function Figures<T>({ from, children }: { from: ReturnType<typeof useFigures<T>>
       </div>
     );
   }
-  if (!from.data) return <div className="mx-4 mt-6 space-y-3" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-black/[0.06]" />)}</div>;
+  if (!from.data) return <AccountingFiguresSkeleton picker={!from.latest} />;
   return children(from.data);
 }
 

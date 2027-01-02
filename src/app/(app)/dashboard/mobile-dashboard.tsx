@@ -89,7 +89,7 @@ export function MobileDashboardView({ data, range, storeName, className }: {
                 label={t("mobile.dashboard.receivablesFull")}
                 value={formatCompactCurrency(data.debt.total, locale)}
                 detail={t("mobile.dashboard.debtorsCount", { count: data.debt.debtors })}
-                href={`${Routes.Customers}?owing=1`}
+                href={`${Routes.Partners}?tab=customers&owing=1`}
               />
             </div>
           </section>
@@ -189,7 +189,7 @@ export function MobileDashboardView({ data, range, storeName, className }: {
               mobile
               kind="customer"
               title={t("mobile.dashboard.debtTitle")}
-              href={`${Routes.Customers}?owing=1`}
+              href={`${Routes.Partners}?tab=customers&owing=1`}
               linkLabel={t("mobile.dashboard.seeAll")}
               totalLabel={t("mobile.dashboard.totalReceivable")}
               rows={debtorRows}
@@ -201,7 +201,7 @@ export function MobileDashboardView({ data, range, storeName, className }: {
               mobile
               kind="supplier"
               title={t("mobile.dashboard.payablesTitle")}
-              href={`${Routes.Suppliers}?owing=owing`}
+              href={`${Routes.Partners}?tab=suppliers&owing=owing`}
               linkLabel={t("mobile.dashboard.seeAll")}
               totalLabel={t("mobile.dashboard.totalPayable")}
               rows={supplierRows}

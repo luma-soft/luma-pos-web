@@ -1,17 +1,14 @@
 import { useTranslations } from "next-intl";
-import { MobileDocumentListSkeleton, MobileProductListSkeleton } from "@/components/mobile-skeletons";
+import { MobileDocumentListSkeleton } from "@/components/mobile-skeletons";
 
 /**
- * Desktop table placeholder. On phones it renders the native list skeleton instead:
- * `documents` for invoice-style lists, `products` for catalog-style lists.
+ * Desktop table placeholder. On phones it renders the native list skeleton.
  */
-export function TableSkeleton({ cols = 5, rows = 8, mobile = "documents" }: { cols?: number; rows?: number; mobile?: "documents" | "products" }) {
+export function TableSkeleton({ cols = 5, rows = 8 }: { cols?: number; rows?: number }) {
   const t = useTranslations();
   return (
     <>
-      {mobile === "products"
-        ? <MobileProductListSkeleton label={t("common.loading")} />
-        : <MobileDocumentListSkeleton label={t("common.loading")} />}
+      <MobileDocumentListSkeleton label={t("common.loading")} />
       <DesktopTableSkeleton cols={cols} rows={rows} />
     </>
   );

@@ -13,7 +13,8 @@ import { Pagination } from "@/components/pagination";
 import { loadStockPage } from "./load-more-actions";
 import { parsePageSize } from "@/lib/pagination";
 import { getProductFormOptions } from "@/lib/data/products";
-import { TableSkeleton } from "@/components/table-skeleton";
+import { MobileStockSkeleton } from "@/components/mobile-skeletons";
+import { DesktopTableSkeleton } from "@/components/table-skeleton";
 import { StockTable } from "./stock-table";
 import { InstantFilterForm } from "@/components/instant-filter-form";
 import { serializeMovementCreatedAt } from "@/lib/inventory/movement-serialization";
@@ -42,9 +43,10 @@ export function parseStockStatus(value: string | undefined) {
 
 export async function StockTab({ searchParams }: { searchParams: SP }) {
   const status = parseStockStatus(searchParams.stockStatus);
+  const t = await getTranslations();
 
   return (
-    <Suspense fallback={<TableSkeleton cols={6} rows={8} mobile="products" />}>
+    <Suspense fallback={<><MobileStockSkeleton label={t("common.loading")} /><DesktopTableSkeleton cols={6} rows={8} /></>}>
       <>
         <StockOverviewContent searchParams={status ? { tab: "stock" } : searchParams} />
         {status && <StockStatusDetail searchParams={searchParams} status={status} />}

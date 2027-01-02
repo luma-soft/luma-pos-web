@@ -41,11 +41,11 @@ import {
   CustomerIdentityCard,
   CustomerMobileRow,
   LabeledRow,
-  MobileListTotalsCard,
   RowChevron,
   WalkInMobileRow,
   nativeCurrency,
 } from "@/app/(app)/partners/tabs/customer-mobile";
+import { MobileListTotalsCard } from "@/components/partners/mobile-list-totals-card";
 import type { OfflineInsightsSnapshot, OfflineListsSnapshot } from "@/lib/offline/pos-boot-snapshot";
 import type { OfflineOrderTab } from "@/lib/offline/offline-routes";
 import { Routes } from "@/lib/routes";
