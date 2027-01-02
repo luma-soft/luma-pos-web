@@ -273,3 +273,58 @@ self.addEventListener("fetch", (event) => {
   }
   // All RSC, API and data requests pass through directly without CacheStorage.
 });
+
+/* Notifications (src/lib/notifications/web-push-client.ts). The text comes ready
+   from the backend and names no customer and no amount: the lock screen shows it. */
+const OPEN_NOTIFICATION = "/notifications/open";
+/** An app that iOS froze may never answer. */
+const OPEN_ANSWER_MS = 1_500;
+
+const appWindows = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+
+self.addEventListener("push", (event) => {
+  let message = null;
+  try { message = event.data?.json(); } catch { /* shown without text below */ }
+  // Safari takes the permission back when a push shows nothing.
+  event.waitUntil((async () => {
+    await self.registration.showNotification(message?.title || "Hải Đăng POS", {
+      body: message?.body || "",
+      icon: "/icon-192.png",
+      ...(message?.tag ? { tag: message.tag } : {}),
+      data: { open: message?.open ?? null },
+    });
+    for (const client of await appWindows()) client.postMessage({ type: "notification-received" });
+  })());
+});
+
+function notificationUrl(open) {
+  if (!open?.target) return "/notifications";
+  const params = new URLSearchParams({ target: open.target });
+  if (open.entityType) params.set("entityType", open.entityType);
+  if (open.id) params.set("id", open.id);
+  return `${OPEN_NOTIFICATION}?${params}`;
+}
+
+/** Asks the running app to go to `url`; false when it does not answer. */
+function openInApp(client, url) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), OPEN_ANSWER_MS);
+    channel.port1.onmessage = () => { clearTimeout(timer); resolve(true); };
+    client.postMessage({ type: "open-notification", url }, [channel.port2]);
+  });
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = notificationUrl(event.notification.data?.open);
+  event.waitUntil((async () => {
+    const windows = await appWindows();
+    const client = windows.find((item) => item.focused) ?? windows[0];
+    if (!client) return self.clients.openWindow(url);
+    const shown = await client.focus().catch(() => client);
+    if (await openInApp(shown, url)) return;
+    // No answer (login page, frozen app): load the screen in that window.
+    await shown.navigate(url).catch(() => self.clients.openWindow(url));
+  })());
+});

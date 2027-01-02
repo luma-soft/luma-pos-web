@@ -8745,5 +8745,21 @@
         "ward": "Chọn xã/phường để biết cơ quan thuế nhận tờ khai."
       }
     }
+  },
+  "webPush": {
+    "title": "Thông báo trên máy này",
+    "subtitle": "Notifications on this device",
+    "toggle": "Nhận thông báo",
+    "toggleDesc": "Báo khi có đơn mới, tiền về và việc cần xử lý, cả khi đang đóng app.",
+    "needsInstall": "Chỉ bật được khi mở app từ biểu tượng trên Màn hình chính. Trong Safari, bấm Chia sẻ rồi chọn Thêm vào Màn hình chính.",
+    "blocked": "Máy đang chặn thông báo của app này. Mở Cài đặt của máy, vào Thông báo, chọn app rồi cho phép.",
+    "unsupported": "Trình duyệt này không nhận được thông báo.",
+    "unavailable": "Máy chủ chưa gửi được thông báo đẩy vì chưa có địa chỉ https công khai.",
+    "test": "Gửi thử",
+    "testSent": "Đã gửi. Thông báo sẽ hiện sau vài giây.",
+    "error": "Chưa làm được. Kiểm tra mạng rồi thử lại.",
+    "loadError": "Chưa kiểm tra được trạng thái thông báo. Kiểm tra mạng rồi mở lại trang.",
+    "promptTitle": "Bật thông báo trên máy này",
+    "promptBody": "Biết ngay khi có đơn mới và tiền về."
   }
 }

@@ -8,6 +8,7 @@ import { MobileTabBar } from "@/components/mobile-tabbar";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { StaleVersionNotice } from "@/components/stale-version-notice";
 import { TenantClientScopeProvider } from "@/components/tenant-client-scope";
+import { WebPushHost } from "@/components/web-push-host";
 import { OfflineSessionRecorder } from "@/components/offline-session-recorder";
 import { productCatalogScopeId } from "@/lib/product-catalog";
 import { getProductSortPreference } from "@/lib/product-sort-preference-server";
@@ -40,6 +41,7 @@ export default async function PosLayout({ children }: { children: React.ReactNod
         <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} initialDefaultSort={initialDefaultSort}>
           <div className="h-dvh overflow-hidden bg-canvas pb-(--mobile-bar-bottom) lg:pb-0">
             <OfflineSessionRecorder scopeId={catalogScopeId} storeId={storeContext.storeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
+            <WebPushHost userId={user.id} />
             {children}
             <MobileTabBar role={role} />
             <PullToRefresh />

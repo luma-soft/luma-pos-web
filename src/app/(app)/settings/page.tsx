@@ -28,6 +28,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       canManage={canManage}
       canEditAi={canEditAi}
       canViewPurchasePrices={canViewPurchasePrices(context.role)}
+      userId={context.userId}
       notificationChannels={resolveNotificationChannels()}
       cameraQuoteOptions={cameraQuoteOptions}
       initialTab={params.tab}

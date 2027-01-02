@@ -10,6 +10,7 @@ import { MobileListRowContent, mobileListRowClass } from "@/components/mobile-ui
 import { clearProductCatalogSnapshotsForUser } from "@/lib/offline/product-catalog-store";
 import { clearCachedStockHistoryForUser } from "@/lib/offline/product-stock-history-store";
 import { clearPosBootSnapshotsForUser } from "@/lib/offline/pos-boot-snapshot";
+import { endWebPushSession } from "@/lib/notifications/web-push-client";
 
 function useLogout(userId: string) {
   const router = useRouter();
@@ -27,6 +28,7 @@ function useLogout(userId: string) {
       clearProductCatalogSnapshotsForUser(userId),
       clearCachedStockHistoryForUser(userId),
       clearPosBootSnapshotsForUser(userId),
+      endWebPushSession(),
     ]);
     router.push(Routes.Login);
     router.refresh();

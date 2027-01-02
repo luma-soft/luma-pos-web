@@ -18,6 +18,7 @@ import { ProductCatalogProvider } from "@/components/product-catalog-provider";
 import { requireStoreContext } from "@/lib/auth/store-context";
 import { getProductCatalogRevision } from "@/lib/data/product-catalog";
 import { AppDataSyncProvider } from "@/components/app-data-sync-provider";
+import { WebPushHost } from "@/components/web-push-host";
 import { OfflineSessionRecorder } from "@/components/offline-session-recorder";
 import { productCatalogScopeId } from "@/lib/product-catalog";
 import { getProductSortPreference } from "@/lib/product-sort-preference-server";
@@ -68,6 +69,7 @@ export default async function AppLayout({
     <ProductCatalogProvider key={catalogScopeId} userId={user.id} scopeId={catalogScopeId} serverRevision={catalogRevision} initialDefaultSort={initialDefaultSort}>
     <div className="flex min-h-dvh bg-canvas">
       <OfflineSessionRecorder scopeId={catalogScopeId} storeId={context.storeId} userId={user.id} role={role} initialDefaultSort={initialDefaultSort} />
+      <WebPushHost userId={user.id} />
       <MobileNavBackdrop />
 
       <AppSidebar

@@ -31,6 +31,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { normalizeSearch } from "@/lib/normalize";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import { settingsTextByFlag } from "@/lib/i18n/settings-text";
+import { useWebPush } from "@/components/use-web-push";
 import { useAppDataQuery } from "@/components/use-app-data-query";
 import { useProductCatalog } from "@/components/product-catalog-provider";
 import { PRODUCT_SORTS, type ProductSort } from "@/lib/product-sort-policy";
@@ -280,6 +281,7 @@ export function SettingsClient({
   canManage,
   canEditAi,
   canViewPurchasePrices,
+  userId,
   notificationChannels,
   initialTab,
   cameraQuoteOptions,
@@ -288,6 +290,7 @@ export function SettingsClient({
   canManage: boolean;
   canEditAi: boolean;
   canViewPurchasePrices: boolean;
+  userId: string;
   notificationChannels: { id: string; configured: boolean }[];
   initialTab?: string;
   cameraQuoteOptions: CameraQuoteFormOptions;
@@ -393,7 +396,7 @@ export function SettingsClient({
         {active === "payments" && <PaymentsSection L={L} prefs={store.prefs.payments} canManage={canManage} bankAccounts={bankAccounts ?? []} accountsLoading={Boolean(lazyLoading.payments) && !bankAccounts} accountsError={lazyError.payments} />}
         {active === "print" && <PrintSection L={L} />}
         {active === "tax" && <TaxSection L={L} prefs={store.prefs.tax} canManage={canManage} />}
-        {active === "notifications" && <NotificationsSection L={L} prefs={store.prefs.notifications} canManage={canManage} availableChannels={notificationChannels} />}
+        {active === "notifications" && <NotificationsSection userId={userId} L={L} prefs={store.prefs.notifications} canManage={canManage} availableChannels={notificationChannels} />}
         {active === "zalo" && <ZaloSection L={L} prefs={store.prefs.zalo} canEdit={canEditAi} />}
         {ONLINE_SALES_ENABLED && active === "shopee" && <ShopeeSettingsSection L={L} prefs={store.prefs.shopee} canEdit={canEditAi} />}
         {active === "ai" && (aiUsage ? <AiSection L={L} prefs={store.prefs.ai} canEdit={canEditAi} usage={aiUsage} /> : <LazySectionState L={L} loading={Boolean(lazyLoading.ai)} error={lazyError.ai} />)}
@@ -2562,12 +2565,45 @@ function TaxSection({ L, prefs, canManage }: { L: boolean; prefs: StorePrefs["ta
   );
 }
 
+/** Push to the device in hand: each person switches it on for themselves, whatever their role. */
+function WebPushCard({ userId }: { userId: string }) {
+  const t = useTranslations("webPush");
+  const { state, busy, notice, toggle, test } = useWebPush(userId);
+  const canToggle = state === "on" || state === "off";
+  const status = state === "needs-install" ? t("needsInstall")
+    : state === "blocked" ? t("blocked")
+    : state === "unsupported" ? t("unsupported")
+    : state === "unavailable" ? t("unavailable")
+    : null;
+  const message = notice === "error" ? t("error") : notice === "load-error" ? t("loadError") : notice === "test-sent" ? t("testSent") : null;
+  return (
+    <Card title={t("title")} vi={t("subtitle")}>
+      <div className="p-4.5 flex flex-col gap-3" data-testid="web-push-settings">
+        <div className={ROW}>
+          <div className="mr-3 flex-1">
+            <div className="text-xs font-bold max-lg:text-[17px] max-lg:font-normal max-lg:leading-[22px]">{t("toggle")}</div>
+            <div className="mt-px text-[10px] italic text-slate-500 max-lg:mt-0.5 max-lg:text-[13px] max-lg:not-italic max-lg:leading-[18px] max-lg:text-ios-label-secondary">{t("toggleDesc")}</div>
+          </div>
+          <TouchTargetToggle checked={state === "on"} disabled={!canToggle || busy} onChange={(on) => void toggle(on)} aria-label={t("toggle")} />
+        </div>
+        {status && <p className="text-xs text-slate-600 max-lg:text-[15px] max-lg:leading-5 max-lg:text-ios-label-secondary">{status}</p>}
+        {state === "on" && (
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void test()} className="max-lg:min-h-11 lg:self-start">{t("test")}</Button>
+        )}
+        {message && <p role="status" className={cn("text-xs max-lg:text-[15px] max-lg:leading-5", notice === "test-sent" ? "text-slate-600 max-lg:text-ios-label-secondary" : "text-er")}>{message}</p>}
+      </div>
+    </Card>
+  );
+}
+
 function NotificationsSection({
+  userId,
   L,
   prefs,
   canManage,
   availableChannels,
 }: {
+  userId: string;
   L: boolean;
   prefs: StorePrefs["notifications"];
   canManage: boolean;
@@ -2622,6 +2658,7 @@ function NotificationsSection({
       : { ico: "🔌", name: id };
   return (
     <>
+      <WebPushCard userId={userId} />
       <Card title={settingsTextByFlag(L, "legacy.887bc4bc8781")} vi={settingsTextByFlag(L, "legacy.f147727dcede")}>
         <div className="p-4.5 flex flex-col gap-1.5">
           {types.map((tp) => <CtrlRow key={tp.k} title={tp.title} desc={tp.desc} checked={form[tp.k]} onChange={canManage ? (v) => setType(tp.k, v) : undefined} />)}

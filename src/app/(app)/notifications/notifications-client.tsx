@@ -64,8 +64,10 @@ const NOTIFICATION_TABS: readonly NotificationTab[] = ["all", "action", "activit
 
 export function NotificationsClient({
   activities: initialActivities,
+  userId,
 }: {
   activities: ActivityPage;
+  userId: string;
 }) {
   const t = useTranslations("notifications.inbox");
   const activityT = useTranslations("notifications.activity");
@@ -338,6 +340,7 @@ export function NotificationsClient({
   return (
     <>
     <NotificationsMobile
+      userId={userId}
       tab={tab}
       onTabChange={setTab}
       allCount={rows.length}

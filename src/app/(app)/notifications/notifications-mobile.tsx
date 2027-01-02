@@ -22,6 +22,7 @@ import { MobileActionSheet } from "@/components/mobile-detail-nav";
 import { MobileFullScreenModal } from "@/components/mobile-full-screen-modal";
 import { LabeledRow, MenuAction } from "@/app/(app)/partners/tabs/customer-mobile";
 import { Routes } from "@/lib/routes";
+import { useWebPush } from "@/components/use-web-push";
 import { HistoryBackLink } from "@/components/history-back-link";
 import { cn } from "@/lib/utils";
 import { notificationHref } from "./notification-actions";
@@ -99,6 +100,28 @@ export function NotificationsLoadingRows({ label }: { label: string }) {
   );
 }
 
+/** Offers push on this device while it is possible but off; gone once switched on. */
+function WebPushPrompt({ userId }: { userId: string }) {
+  const t = useTranslations("webPush");
+  const { state, busy, notice, toggle } = useWebPush(userId);
+  if (state !== "off") return null;
+  return (
+    <div className="px-ios-inset pt-4">
+      <button type="button" disabled={busy} onClick={() => void toggle(true)} className="flex min-h-[60px] w-full items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-left disabled:opacity-60">
+        <span className="grid size-[38px] shrink-0 place-items-center rounded-lg bg-ios-accent/12 text-ios-accent">
+          <Bell className="size-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] leading-[22px] text-ios-label">{t("promptTitle")}</span>
+          <span role="status" className={cn("mt-0.5 block text-[13px] leading-[18px]", notice === "error" ? "text-ios-red" : "text-ios-label-secondary")}>
+            {notice === "error" ? t("error") : t("promptBody")}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 export const notificationsNavCircle = "grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-surface/90 shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-md dark:border-white/10";
 
 /**
@@ -106,6 +129,7 @@ export const notificationsNavCircle = "grid size-11 shrink-0 place-items-center 
  * capsule, the All · Action · Activity segmented control, and the inbox rows.
  */
 export function NotificationsMobile({
+  userId,
   tab,
   onTabChange,
   allCount,
@@ -124,6 +148,7 @@ export function NotificationsMobile({
   activity,
   activityTotal,
 }: {
+  userId: string;
   tab: NotificationTab;
   onTabChange: (tab: NotificationTab) => void;
   allCount: number;
@@ -228,6 +253,7 @@ export function NotificationsMobile({
           ))}
         </div>
       </div>
+      {tab !== "activity" && <WebPushPrompt userId={userId} />}
 
       {tab === "activity" ? (
         <section>

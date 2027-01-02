@@ -11,7 +11,7 @@ export default async function NotificationsPage() {
 
   return (
     <RouteMessages paths={["notifications.activity"]}>
-      <NotificationsClient activities={activities} />
+      <NotificationsClient activities={activities} userId={userId} />
     </RouteMessages>
   );
 }

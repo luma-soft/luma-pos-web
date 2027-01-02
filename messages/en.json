@@ -8745,5 +8745,21 @@
         "ward": "Choose the ward to know which tax office takes the return."
       }
     }
+  },
+  "webPush": {
+    "title": "Notifications on this device",
+    "subtitle": "Thông báo trên máy này",
+    "toggle": "Get notifications",
+    "toggleDesc": "New sales, money received and things to handle, even while the app is closed.",
+    "needsInstall": "Only available in the app opened from its Home Screen icon. In Safari, tap Share, then Add to Home Screen.",
+    "blocked": "This device blocks notifications from the app. Open the device Settings, go to Notifications, choose the app and allow them.",
+    "unsupported": "This browser cannot receive notifications.",
+    "unavailable": "The server cannot send push notifications because it has no public https address.",
+    "test": "Send a test",
+    "testSent": "Sent. It should appear in a few seconds.",
+    "error": "That did not work. Check the connection and try again.",
+    "loadError": "Could not check the notification status. Check the connection and reopen this page.",
+    "promptTitle": "Turn on notifications on this device",
+    "promptBody": "Know right away about new sales and money received."
   }
 }
