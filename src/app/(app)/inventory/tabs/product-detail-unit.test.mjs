@@ -75,6 +75,22 @@ test("the base unit of the product stays named as such", () => {
   expect(rendered[rendered.indexOf("mobile.products.baseUnitHint") + 1]).toBe("m");
 });
 
+test("phones list every unit with its conversion, and mark the shown one", () => {
+  const units = () => [...renderToStaticMarkup(createElement(ProductDetailView, { product: pipe }))
+    .matchAll(/<button type="button" aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)]
+    .map(([, pressed, html]) => [pressed, html.split(/<[^>]*>/).map((text) => text.replaceAll("\u00a0", " ").trim()).filter(Boolean).join(" ")]);
+  query = "unit=C%C3%A2y";
+  const rows = units();
+  expect(rows.map(([pressed]) => pressed)).toEqual(["false", "true", "false"]);
+  expect(rows[0][1]).toStartWith("m products.expand.unitConversion.base");
+  expect(rows[1][1]).toStartWith("Cây 1 Cây = 4 m");
+  expect(rows[1][1]).toContain("52.000đ");
+  expect(rows[2][1]).toContain("500.000đ");
+  // The unit can still be changed from a converted one, in the phone header and on computers.
+  const markup = renderToStaticMarkup(createElement(ProductDetailView, { product: pipe }));
+  expect(markup.split('aria-label="Đơn vị tính Ống 21 C2"').length - 1).toBe(2);
+});
+
 test("a unit without a code of its own keeps the product's code and shows its own barcode and price", () => {
   query = "unit=B%C3%B3";
   const rendered = detail();

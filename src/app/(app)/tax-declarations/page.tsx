@@ -46,7 +46,7 @@ export default async function TaxDeclarationsPage({ searchParams }: { searchPara
             <div>
               <div className="font-bold">{t("unconfiguredTitle")}</div>
               <p className="mt-1 text-slate-500">{t("unconfiguredHint")}</p>
-              <Link className="mt-2 inline-block font-bold text-primary-700 hover:underline" href={`${Routes.Settings}?tab=tax`}>{t("openSettings")}</Link>
+              <Link className="mt-2 inline-flex items-center font-bold max-lg:mt-0 max-lg:min-h-11 text-primary-700 hover:underline" href={`${Routes.Settings}?tab=tax`}>{t("openSettings")}</Link>
             </div>
           </div>
         ) : <DeclarationOverview data={overview} perOccurrence={prefs.tax.filingFrequency === "per_occurrence"} />}

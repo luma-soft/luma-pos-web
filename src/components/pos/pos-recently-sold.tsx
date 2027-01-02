@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { FitText } from "@/components/fit-text";
 
 /** Fills the empty order with what sells now; search and scan stay above it. */
 export function PosRecentlySold({ items }: {
@@ -30,7 +31,7 @@ export function PosRecentlySold({ items }: {
             <span className="pointer-events-none shrink-0 [&>*]:!size-10 [&>*]:!rounded-[10px]" aria-hidden="true">{thumbnail}</span>
             <span className="min-w-0 flex-1">
               <span className="block break-words text-[15px] font-semibold leading-5 lg:text-sm">{name}</span>
-              <span className="mt-0.5 block text-[13px] font-bold tabular-nums text-ios-accent lg:text-primary-600">{price}</span>
+              <FitText className="mt-0.5 block text-[13px] font-bold tabular-nums text-ios-accent max-lg:truncate lg:text-primary-600" minScale={0.7}>{price}</FitText>
             </span>
           </div>
         ))}

@@ -321,7 +321,7 @@ function MobileRevenueBook() {
         {(data) => !data.book ? (
           <div className="px-4 py-10 text-center">
             <div className="text-[17px] font-semibold">{t("unconfiguredTitle")}</div>
-            <Link href={`${Routes.Settings}?tab=tax`} className="mt-2 inline-block text-[15px] font-semibold text-ios-accent">{t("openTaxSettings")}</Link>
+            <Link href={`${Routes.Settings}?tab=tax`} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-ios-accent">{t("openTaxSettings")}</Link>
           </div>
         ) : (
           <>

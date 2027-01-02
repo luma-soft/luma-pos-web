@@ -2263,6 +2263,7 @@
       "unitsAndPrices": "Đơn vị & bảng giá",
       "baseUnit": "Đơn vị cơ bản",
       "baseUnitHint": "Đơn vị theo dõi tồn kho",
+      "convertedUnits": "Đơn vị quy đổi",
       "costPrice": "Giá vốn",
       "retailPrice": "Giá bán",
       "stock": "Tồn kho",

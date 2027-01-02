@@ -2263,6 +2263,7 @@
       "unitsAndPrices": "Units & prices",
       "baseUnit": "Base unit",
       "baseUnitHint": "Unit used to track stock",
+      "convertedUnits": "Converted units",
       "costPrice": "Cost",
       "retailPrice": "Price",
       "stock": "Stock",

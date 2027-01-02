@@ -70,7 +70,7 @@ export function OverviewReport({ data }: { data: ReportsData }) {
         />
       </ReportSurface>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CollectionCard data={data} />
         <PaymentMethodCard data={data} />
       </div>
@@ -124,7 +124,7 @@ export function ProductsReport({ data, rows }: { data: ReportsData; rows: Report
         <KpiCard label={t("kpi.grossProfit")} value={f.money(data.summary.grossProfit)} delta={data.comparison.grossProfit} thirdMobile />
         <KpiCard label={t("kpi.margin")} value={f.percent(data.summary.grossMargin)} delta={data.comparison.grossMargin} point thirdMobile />
       </KpiGrid>
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_0.8fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.3fr_0.8fr]">
         <ReportSurface title={t("products.contribution")}>
           <ChartLegend items={[[t("kpi.netRevenue"), COLORS.revenue], [t("kpi.grossProfit"), COLORS.profit]]} />
           <ContributionBars rows={data.topProducts} />
@@ -135,7 +135,7 @@ export function ProductsReport({ data, rows }: { data: ReportsData; rows: Report
           </ReportSurface>
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <HighlightCard icon={<Trophy />} title={t("products.bestProfit")} name={bestProfit?.productName} value={bestProfit ? f.money(bestProfit.profit) : "—"} note={bestProfit ? t("products.marginOf", { value: f.percent(bestProfit.margin) }) : undefined} tone="success" />
         <HighlightCard icon={<TriangleAlert />} title={t("products.lowMargin")} name={lowestMargin?.productName} value={lowestMargin ? f.percent(lowestMargin.margin) : "—"} note={lowestMargin ? f.money(lowestMargin.revenue) : undefined} tone="danger" />
         <HighlightCard icon={<RotateCcw />} title={t("products.mostReturned")} name={mostReturned?.productName} value={mostReturned ? t("products.returnedQty", { qty: f.number(mostReturned.qtyReturned) }) : "—"} note={mostReturned ? t("products.marginOf", { value: f.percent(mostReturned.margin) }) : undefined} tone="warning" />
@@ -167,7 +167,7 @@ export function CustomersReport({ data, rows }: { data: ReportsData; rows: Repor
         <KpiCard label={t("kpi.grossProfit")} value={f.money(data.summary.grossProfit)} delta={data.comparison.grossProfit} wideMobile />
       </KpiGrid>
       <ReportSurface title={t("customers.segmentTitle")}>
-        <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr]">
           <table className="w-full text-sm">
             <thead><tr><th className="pb-3 text-left" /><th className="pb-3 text-right text-slate-500">{t("kpi.newCustomers")}</th><th className="pb-3 text-right text-slate-500">{t("kpi.returning")}</th></tr></thead>
             <tbody className="divide-y divide-border-soft">
@@ -186,7 +186,7 @@ export function CustomersReport({ data, rows }: { data: ReportsData; rows: Repor
           />
         </div>
       </ReportSurface>
-      <div className="grid gap-3 lg:grid-cols-[1fr_1fr_1fr_1.2fr]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_1fr_1fr_1.2fr]">
         <InsightMetric icon={<Users />} label={t("customers.repeatShare")} value={f.percent(repeatShare)} note={t("customers.repeatShareNote")} />
         <InsightMetric icon={<UserRound />} label={t("customers.avgPerCustomer")} value={f.money(averageCustomer)} />
         <InsightMetric icon={<UserRound />} label={t("customers.frequency")} value={f.number(frequency, 2)} note={t("customers.frequencyNote")} />
@@ -395,7 +395,7 @@ const cardClassName = reportKpiCardClass;
 function CardLabel({ label, hint }: { label: string; hint?: string }) {
   return (
     <div className={reportKpiLabelClass}>
-      <span className="truncate">{label}</span>
+      <FitText className="block min-w-0 truncate" minScale={0.75}>{label}</FitText>
       {hint && <span title={hint} aria-label={hint} className="inline-flex shrink-0 cursor-help text-slate-400"><Info className="h-3.5 w-3.5" aria-hidden="true" /></span>}
     </div>
   );

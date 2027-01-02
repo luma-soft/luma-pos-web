@@ -26,8 +26,8 @@ export default function MoreLoading() {
   const t = useTranslations();
   const sections: [string | undefined, number[]][] = [
     [t("nav.groups.partners"), [96, 112]],
-    [undefined, [104, 80, 72, 120]],
-    [undefined, [88]],
+    [undefined, [88, 72, 80, 96, 104]],
+    [undefined, [80, 88]],
     [t("nav.tools"), [80]],
     [t("nav.groups.system"), [96]],
     [t("mobile.more.account"), [88, 104]],

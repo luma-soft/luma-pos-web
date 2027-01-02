@@ -322,6 +322,12 @@ body[data-scroll-locked] {
   outline-offset: 2px;
 }
 
+/* Opening a picker moves focus to its current option. After a tap Safari still
+   draws the keyboard ring there, cut off by the list; the row is tinted anyway. */
+@media (max-width: 1023.98px) and (pointer: coarse) {
+  :where(button)[role="option"]:focus-visible { outline: none; }
+}
+
 /* Legacy action controls used several pill/card radii directly in JSX. Keep
    status badges and switches untouched, while bringing clickable text controls
    back to the shared 8px radius until each one is moved to Button. */
@@ -587,6 +593,9 @@ input[type="number"] {
   select {
     min-height: 44px;
   }
+
+  /* A hint too long for its field ends in "…" instead of half a letter. */
+  input:placeholder-shown { text-overflow: ellipsis; }
 }
 
 /* In phiếu tạm từ POS: ẩn toàn app, chỉ hiện phiếu (portal .pos-print-root ở body) */

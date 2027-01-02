@@ -34,6 +34,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { selectAllInputOnClick } from "@/lib/input-selection";
 import {
+  Check,
   Ban,
   Barcode,
   Package,
@@ -706,10 +707,28 @@ export function ProductUnitSelector({
         size="sm"
         menuMinWidth={160}
         rootClassName="max-w-full"
-        className="max-w-full text-slate-600 dark:text-slate-300"
+        // NativeInventoryUnitMenu on phones: a small tinted chip inside a full-size touch target.
+        className="max-w-full text-slate-600 max-lg:-my-2 max-lg:border-transparent max-lg:bg-transparent max-lg:pl-2 max-lg:pr-6 max-lg:text-right max-lg:text-[12px] max-lg:font-medium max-lg:text-ios-accent max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:inset-y-[8px] max-lg:before:rounded-[8px] max-lg:before:bg-ios-accent/[0.08] max-lg:before:content-[''] max-lg:[&>svg]:size-3 max-lg:[&>svg]:text-ios-accent dark:text-slate-300"
       />
     </div>
   );
+}
+
+/** The base unit and every converted unit with its price, cost and stock; empty without a converted unit. */
+function unitConversionRows(product: ProductRow) {
+  const base = product.baseUnit;
+  const seen = new Set<string>([base]);
+  const units = product.unitDefinitions.filter((unit) => {
+    if (seen.has(unit.unitName)) return false;
+    seen.add(unit.unitName);
+    return true;
+  });
+  if (units.length === 0) return [];
+  return [base, ...units.map((unit) => unit.unitName)].map((unitName) => ({
+    ...unitProjection(product, unitName),
+    unitName,
+    isBase: unitName === base,
+  }));
 }
 
 /** Small conversion table: every unit expressed in the base unit and back. */
@@ -724,18 +743,8 @@ export function ProductUnitConversionTable({
 }) {
   const t = useTranslations();
   const base = product.baseUnit;
-  const seen = new Set<string>([base]);
-  const units = product.unitDefinitions.filter((unit) => {
-    if (seen.has(unit.unitName)) return false;
-    seen.add(unit.unitName);
-    return true;
-  });
-  if (units.length === 0) return null;
-
-  const rows = [base, ...units.map((unit) => unit.unitName)].map((unitName) => {
-    const projected = unitProjection(product, unitName);
-    return { ...projected, unitName, isBase: unitName === base };
-  });
+  const rows = unitConversionRows(product);
+  if (rows.length === 0) return null;
   const cell = "px-3 py-1.5 text-right tabular-nums";
 
   return (
@@ -886,9 +895,9 @@ export function ProductMobileRow({
               <div className="mt-0.5 truncate text-[15px] leading-5 text-ios-label-secondary">{product.categoryName}</div>
             )}
             {variantRow && (
-              <div className="mt-0.5 truncate text-[13px] text-ios-label-secondary">
-                {t("products.list.colCost")}: {formatCurrency(projected.costPrice)}
-              </div>
+              <FitText className="mt-0.5 block truncate text-[13px] text-ios-label-secondary" minScale={0.8}>
+                {`${t("products.list.colCost")}: ${formatCurrency(projected.costPrice)}`}
+              </FitText>
             )}
           </div>
           <div className="flex min-w-[90px] max-w-[43%] shrink-0 flex-col items-end gap-1.5 self-stretch text-right">
@@ -1271,8 +1280,7 @@ export function ProductDetailView({
       <div className={cn("pt-3 sm:pt-4 max-lg:pt-0", surface === "modal" && "min-h-0 flex-1 overflow-y-auto")}>
         {/* Phones: compact summary and variant chips scroll with the tab content, like iOS. */}
         <div className="lg:hidden">
-          <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={displayProduct} headlineStock={headlineStock} /></div>
-          <div className="bg-surface px-ios-inset pb-3">{unitBlock}</div>
+          <div aria-busy={switchingVariant || undefined} className={cn(variantBusyClass)}><ProductMobileHero product={displayProduct} stored={product} headlineStock={headlineStock} activeUnitName={activeUnitName} onUnitChange={setUnitName} /></div>
           {group && <div className="bg-surface px-ios-inset pb-3.5">
             <p id={group.count <= VARIANT_CHIP_LIMIT ? undefined : `${variantPickerId}-hint`} className="mb-2 text-[12px] text-ios-label-secondary">{t("mobile.products.chooseVariantHint")}</p>
             {variantPicker}
@@ -1287,6 +1295,8 @@ export function ProductDetailView({
             stored={product}
             unit={unit}
             headlineStock={headlineStock}
+            activeUnitName={activeUnitName}
+            onUnitChange={setUnitName}
             unitPicker={<div className="max-lg:hidden">{unitBlock}</div>}
             imageUrls={product.imageUrls ?? []}
             specs={specs}
@@ -1395,6 +1405,8 @@ function ProductInfoPanel({
   imageUrls,
   specs,
   effectiveActive,
+  activeUnitName,
+  onUnitChange,
   unitPicker,
 }: {
   /** The product in the shown unit. */
@@ -1405,6 +1417,8 @@ function ProductInfoPanel({
   imageUrls: string[];
   specs: Array<readonly [string, string]>;
   effectiveActive: boolean;
+  activeUnitName: string;
+  onUnitChange: (unitName: string) => void;
   unitPicker?: ReactNode;
 }) {
   const t = useTranslations();
@@ -1535,7 +1549,7 @@ function ProductInfoPanel({
           />
         </div>
 
-        <ProductMobileInfo product={product} stored={stored} unit={unit} specs={specs} />
+        <ProductMobileInfo product={product} stored={stored} unit={unit} specs={specs} activeUnitName={activeUnitName} onUnitChange={onUnitChange} />
         <div className="grid grid-cols-2 gap-2 max-lg:hidden lg:grid-cols-4 lg:gap-x-8 lg:gap-y-3">
           <InfoItem label={t("products.fields.sku")} value={product.sku} />
           <InfoItem className="lg:hidden"
@@ -2816,16 +2830,17 @@ function ProductMetric({
       <div className="mt-1 text-[15px] leading-5 text-ios-label-secondary">
         {label}
       </div>
-      <div
+      <FitText
         className={cn(
-          "break-words text-[19px] font-bold leading-6 tabular-nums text-ios-label [overflow-wrap:anywhere]",
+          "block truncate text-[19px] font-bold leading-6 tabular-nums text-ios-label",
           tone === "primary" && "text-ios-accent",
           tone === "success" && "text-ios-green",
           tone === "warning" && "text-ios-orange",
         )}
+        minScale={0.65}
       >
         {value}
-      </div>
+      </FitText>
     </div>
   );
 }
@@ -2916,14 +2931,22 @@ function specEntries(specs: unknown) {
 }
 
 /** ProductDetailView header on phones: image (or placeholder) beside name, SKU, stock pill, category. */
-function ProductMobileHero({ product, headlineStock }: { product: ProductRow; headlineStock: string }) {
+function ProductMobileHero({ product, stored, headlineStock, activeUnitName, onUnitChange }: {
+  /** The product in the shown unit. */
+  product: ProductRow;
+  /** With all its units to pick from. */
+  stored: ProductRow;
+  headlineStock: string;
+  activeUnitName: string;
+  onUnitChange: (unitName: string) => void;
+}) {
   const t = useTranslations();
   const image = product.imageUrls?.[0];
   const imageCount = product.imageUrls?.length ?? 0;
   const tracked = isProductStockManaged(product.categoryName, product.productKind);
   const stock = Number(product.totalStock);
   const tone = NATIVE_STOCK_PILL[nativeStockTone(tracked, stock, Number(product.minLevel))];
-  // ProductDetailView.compactHero: 76pt image, name, "SKU · category", stock pill.
+  // ProductDetailView.compactHero: 76pt image, name, "SKU · category", stock pill and unit menu.
   return (
     <div className="flex items-start gap-3.5 bg-surface px-ios-inset py-3.5">
       <div className="relative grid size-[76px] shrink-0 place-items-center overflow-hidden rounded-[12px] border border-border-soft bg-canvas">
@@ -2937,21 +2960,34 @@ function ProductMobileHero({ product, headlineStock }: { product: ProductRow; he
       <div className="min-w-0 flex-1 space-y-1.5">
         <h2><FitText className="line-clamp-2 text-[17px] font-bold leading-[22px] [overflow-wrap:anywhere]">{productDisplayName(product)}</FitText></h2>
         <p className="truncate text-[15px] text-ios-label-secondary">{[product.sku || "—", product.categoryName].filter(Boolean).join(" · ")}</p>
-        <span className={cn("inline-flex rounded-full px-2 py-[3px] text-[13px] font-semibold leading-[18px]", tone)}>
-          {!tracked ? t("products.stock.notTracked") : stock === 0 ? t("mobile.products.stockOut") : t("mobile.products.stockLeft", { stock: headlineStock })}
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <span className={cn("inline-flex rounded-full px-2 py-[3px] text-[13px] font-semibold leading-[18px]", tone)}>
+            {!tracked ? t("products.stock.notTracked") : stock === 0 ? t("mobile.products.stockOut") : t("mobile.products.stockLeft", { stock: headlineStock })}
+          </span>
+          {stored.unitDefinitions.length > 0 && (
+            <ProductUnitSelector
+              productName={stored.name}
+              baseUnit={stored.baseUnit}
+              units={stored.unitDefinitions}
+              value={activeUnitName}
+              onChange={onUnitChange}
+            />
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
 /** Phone sections of the info tab: "Thông tin cơ bản" and "Đơn vị & bảng giá" as plain labelled rows. */
-function ProductMobileInfo({ product, stored, unit, specs }: {
+function ProductMobileInfo({ product, stored, unit, specs, activeUnitName, onUnitChange }: {
   /** The product in the shown unit. */
   product: ProductRow;
   stored: ProductRow;
   unit?: ProductListUnit;
   specs: ReadonlyArray<readonly [string, string]>;
+  activeUnitName: string;
+  onUnitChange: (unitName: string) => void;
 }) {
   const t = useTranslations();
   const tracked = isProductStockManaged(product.categoryName, product.productKind);
@@ -2984,12 +3020,15 @@ function ProductMobileInfo({ product, stored, unit, specs }: {
       {Number(product.weight) > 0 ? row(t("mobile.products.weight"), formatNumber(Number(product.weight))) : null}
       {product.dimensions ? row(t("mobile.products.dimensions"), product.dimensions) : null}
       <h3 className="flex min-h-[42px] items-center border-b border-border-soft px-ios-inset text-[17px] font-extrabold">{t("mobile.products.unitsAndPrices")}</h3>
-      <div className="mx-ios-inset my-3 flex items-center justify-between gap-3 rounded-[16px] bg-black/[0.04] px-4 py-3 dark:bg-white/[0.06]">
-        <span>
-          <span className="block text-[17px] font-semibold">{t("mobile.products.baseUnit")}</span>
-          <span className="block text-[13px] text-ios-label-secondary">{t("mobile.products.baseUnitHint")}</span>
-        </span>
-        <span className="text-[17px] text-ios-label-secondary">{stored.baseUnit}</span>
+      <div className="mx-ios-inset my-3 rounded-[16px] bg-black/[0.04] px-4 py-3 dark:bg-white/[0.06]">
+        <div className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block text-[17px] font-semibold">{t("mobile.products.baseUnit")}</span>
+            <span className="block text-[13px] text-ios-label-secondary">{t("mobile.products.baseUnitHint")}</span>
+          </span>
+          <span className="text-[17px] text-ios-label-secondary">{stored.baseUnit}</span>
+        </div>
+        <ProductMobileUnitConversions product={stored} activeUnitName={activeUnitName} onSelect={onUnitChange} />
       </div>
       {bookRows
         ? bookRows.map((book) => {
@@ -3008,6 +3047,55 @@ function ProductMobileInfo({ product, stored, unit, specs }: {
           {specs.map(([key, value]) => row(key.toLocaleUpperCase("vi"), value))}
         </>
       )}
+    </div>
+  );
+}
+
+/** NativeProductDetailUnitOverview's converted units: tapping a row shows the product in that unit. */
+function ProductMobileUnitConversions({ product, activeUnitName, onSelect }: {
+  product: ProductRow;
+  activeUnitName: string;
+  onSelect: (unitName: string) => void;
+}) {
+  const t = useTranslations();
+  const rows = unitConversionRows(product);
+  if (rows.length === 0) return null;
+  const metric = (label: string, value: string) => (
+    <span className="min-w-0 flex-1">
+      <span className="block text-[11px] leading-[14px] text-ios-label-secondary">{label}</span>
+      <FitText className="block truncate text-[13px] font-semibold leading-[18px] tabular-nums" minScale={0.75}>{value}</FitText>
+    </span>
+  );
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <div className="text-[13px] font-semibold text-ios-label-secondary">{t("mobile.products.convertedUnits")}</div>
+      <div className="divide-y divide-border">
+        {rows.map((row) => {
+          const active = row.unitName === activeUnitName;
+          return (
+            <button
+              key={row.unitName}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onSelect(row.unitName)}
+              className="block w-full py-2.5 text-left last:pb-0 active:opacity-60"
+            >
+              <span className="flex items-baseline gap-2 text-[15px] leading-5">
+                <span className={cn("font-semibold", active && "text-ios-accent")}>{row.unitName}</span>
+                {active && <Check className="size-3.5 shrink-0 self-center text-ios-accent" strokeWidth={3} aria-hidden="true" />}
+                {row.isBase
+                  ? <span className="text-[11px] text-ios-label-secondary">{t("products.expand.unitConversion.base")}</span>
+                  : <span className="ml-auto text-right tabular-nums text-ios-label-secondary">1 {row.unitName} = {formatNumber(row.multiplier)} {product.baseUnit}</span>}
+              </span>
+              <span className="mt-1 flex gap-3">
+                {metric(t("products.expand.unitConversion.price"), formatNativeCurrency(row.retailPrice))}
+                {metric(t("products.expand.unitConversion.cost"), formatNativeCurrency(row.costPrice))}
+                {metric(t("products.expand.unitConversion.stock"), formatNumber(displayedUnitStock(row)))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
